@@ -1,0 +1,112 @@
+import Link from "next/link";
+import { PRODUCTS } from "../../lib/catalog";
+
+export const metadata = {
+  title: "料金プラン | 四柱推命◆ほしよみ堂の占い",
+  description:
+    "四柱推命鑑定の料金プラン一覧。ライト¥3,800〜フルパッケージ¥19,800。Paddle・PayPay(KOMOJU)決済対応。",
+};
+
+const yen = (n: number) => "¥" + n.toLocaleString("en-US");
+
+export default function PricingPage() {
+  return (
+    <main
+      style={{
+        maxWidth: 480,
+        margin: "0 auto",
+        padding: "28px 20px 60px",
+        fontFamily:
+          '"Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif',
+        background: "#fff",
+        minHeight: "100vh",
+      }}
+    >
+      <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 10 }}>料金プラン</h1>
+      <p style={{ fontSize: 14, color: "#555", lineHeight: 1.8, marginBottom: 24 }}>
+        韓国伝統・四柱推命の本格鑑定。全プランPDFレポート付き（メールでお届け）。
+        表示価格は税込です。
+      </p>
+      {PRODUCTS.map((p) => (
+        <section
+          key={p.id}
+          style={{
+            border: "1px solid #E5E5E5",
+            borderRadius: 14,
+            padding: "18px 16px",
+            marginBottom: 14,
+          }}
+        >
+          {p.badge && (
+            <span
+              style={{
+                display: "inline-block",
+                background: "#111",
+                color: "#fff",
+                fontSize: 11,
+                padding: "3px 8px",
+                borderRadius: 999,
+                marginBottom: 8,
+              }}
+            >
+              {p.badge}
+            </span>
+          )}
+          <h2 style={{ fontSize: 17, fontWeight: 800, margin: "2px 0 4px" }}>{p.name}</h2>
+          <p style={{ fontSize: 13, color: "#666", margin: "0 0 10px" }}>{p.desc}</p>
+          <p style={{ margin: "0 0 12px" }}>
+            <span
+              style={{
+                textDecoration: "line-through",
+                color: "#aaa",
+                fontSize: 13,
+                marginRight: 8,
+              }}
+            >
+              {yen(p.orig)}
+            </span>
+            <span style={{ fontSize: 22, fontWeight: 800 }}>{yen(p.price)}</span>
+            <span style={{ color: "#D64545", fontSize: 12, marginLeft: 8 }}>
+              {p.discount}% OFF
+            </span>
+          </p>
+          <ul style={{ paddingLeft: 18, margin: "0 0 14px" }}>
+            {p.features.slice(0, 4).map((f, i) => (
+              <li key={i} style={{ fontSize: 13, color: "#444", lineHeight: 1.7 }}>
+                {f}
+              </li>
+            ))}
+          </ul>
+          <Link
+            href={`/product/${p.id}`}
+            style={{
+              display: "block",
+              textAlign: "center",
+              background: "#111",
+              color: "#fff",
+              borderRadius: 10,
+              padding: "12px 0",
+              fontSize: 14,
+              fontWeight: 700,
+              textDecoration: "none",
+            }}
+          >
+            このプランを選ぶ
+          </Link>
+        </section>
+      ))}
+      <p style={{ marginTop: 28, fontSize: 13, color: "#888" }}>
+        お支払い：クレジットカード（Paddle）／PayPay・コンビニ決済（KOMOJU）
+      </p>
+      <p style={{ fontSize: 13, color: "#888" }}>
+        <Link href="/terms" style={{ color: "#555" }}>利用規約</Link>
+        　
+        <Link href="/privacy" style={{ color: "#555" }}>個人情報処理方針</Link>
+        　
+        <Link href="/refunds" style={{ color: "#555" }}>返金ポリシー</Link>
+        　
+        <Link href="/tokushoho" style={{ color: "#555" }}>特定商取引法表記</Link>
+      </p>
+    </main>
+  );
+}

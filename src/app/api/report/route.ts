@@ -32,6 +32,9 @@ export async function POST(req: NextRequest) {
       | undefined;
 
     if (!saju && !compat) return err("saju 데이터가 필요합니다");
+    if (saju && (!saju.yearPillar || !saju.dayPillar)) {
+      return err("saju 데이터가 올바르지 않습니다 (사주 계산을 먼저 수행하세요)");
+    }
 
     const openai = new OpenAI({ apiKey });
 

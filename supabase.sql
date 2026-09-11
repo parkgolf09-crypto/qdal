@@ -14,16 +14,26 @@ create table if not exists public.customer_emails (
 -- 2) ROW LEVEL SECURITY 활성화
 alter table public.customer_emails enable row level security;
 
--- 정책 없음 = 일반 키(anon key)는 읽기/쓰기 모두 불가
--- 서버는 SERVICE_ROLE 키로 접근하므로 RLS를 우회해 insert 가능
--- → 이메일은 오직 서버(API route)를 통해서만 저장됨 (보안)
+-- 3) 공개 키(sb_publishable_...)로 서버가 insert할 수 있는 정책
+--    - insert만 허용 (읽기/수정/삭제 불가 → 이메일 유출 방지)
+--    - 이메일 형식 체크 포함
+drop policy if exists "server can insert emails" on public.customer_emails;
+create policy "server can insert emails"
+  on public.customer_emails
+  for insert
+  to anon, authenticated
+  with check (
+    email ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+  );
 
--- 3) (선택) 관리자 확인용 뷰 — Service Role로만 접근 가능
+-- select/update/delete 정책은 만들지 않음 → 외부 키로는 조회 자체가 불가
+
+-- 4) (선택) 관리자 확인용 집계 뷰
 create or replace view public.customer_emails_count as
   select count(*) as total, min(created_at) as first_signup, max(created_at) as last_signup
   from public.customer_emails;
 
--- 4) (선택) 인덱스 — 이메일 조회 최적화
+-- 5) 인덱스
 create index if not exists idx_customer_emails_email on public.customer_emails(email);
 create index if not exists idx_customer_emails_created on public.customer_emails(created_at desc);
 

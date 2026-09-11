@@ -1,27 +1,27 @@
 /**
  * Supabase 고객 이메일 저장 (이메일만 저장)
  *
- * .env.local에 설정:
- *   NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
- *   SUPABASE_SERVICE_ROLE_KEY=service_role 키 (서버 전용!)
+ * .env.local에 설정 (둘 중 하나):
+ *   SUPABASE_SERVICE_ROLE_KEY=service_role 키   ← 서버 전용, RLS 우회 (권장)
+ *   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...  ← 공개키 (RLS insert policy 필요)
  *
- * Supabase SQL Editor에서 1회 실행:
- *   create table if not exists customer_emails (
- *     id uuid primary key default gen_random_uuid(),
- *     email text not null unique,
- *     source text default 'checkout',
- *     created_at timestamptz default now()
- *   );
- *   alter table customer_emails enable row level security;
- *   -- service_role은 RLS 우회하므로 별도 policy 불필요 (서버에서만 insert)
+ * Supabase SQL Editor에서 1회 실행: supabase.sql (이메일 테이블 + insert policy 포함)
  */
 import { createHash } from "node:crypto";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const PUBLISHABLE_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+
+function apiKey(): string | undefined {
+  if (SERVICE_KEY && SERVICE_KEY.length > 100 && !SERVICE_KEY.includes("YOUR_")) return SERVICE_KEY;
+  if (PUBLISHABLE_KEY && PUBLISHABLE_KEY.length > 20 && !PUBLISHABLE_KEY.includes("YOUR_")) return PUBLISHABLE_KEY;
+  return undefined;
+}
 
 export function supabaseConfigured(): boolean {
-  return Boolean(URL && KEY && !URL.includes("YOUR_PROJECT") && KEY.length > 100);
+  return Boolean(URL && !URL.includes("YOUR_PROJECT") && apiKey());
 }
 
 export async function saveCustomerEmail(email: string, source = "checkout"): Promise<{ saved: boolean; reason?: string }> {
@@ -33,12 +33,13 @@ export async function saveCustomerEmail(email: string, source = "checkout"): Pro
     return { saved: false, reason: "invalid email" };
   }
 
+  const key = apiKey()!;
   try {
     const res = await fetch(`${URL}/rest/v1/customer_emails`, {
       method: "POST",
       headers: {
-        apikey: KEY!,
-        Authorization: `Bearer ${KEY!}`,
+        apikey: key,
+        Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
         Prefer: "resolution=merge-duplicates", // 이메일 unique — 중복 시 skip
       },
@@ -46,7 +47,7 @@ export async function saveCustomerEmail(email: string, source = "checkout"): Pro
     });
     if (res.ok || res.status === 409) return { saved: true };
     const text = await res.text();
-    return { saved: false, reason: `supabase ${res.status}: ${text.slice(0, 120)}` };
+    return { saved: false, reason: `supabase ${res.status}: ${text.slice(0, 160)}` };
   } catch (e) {
     return { saved: false, reason: e instanceof Error ? e.message : "supabase error" };
   }

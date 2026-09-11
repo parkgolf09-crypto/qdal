@@ -47,14 +47,16 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
 .stab.on{background:#111;color:#fff;border-color:#111}
 .bdy{margin-top:60px;margin-bottom:80px;padding-top:24px}
 .sw-box{position:relative;overflow:hidden}
-.sw-track{display:flex;transition:transform .4s ease}
+.sw-track{display:flex;transition:transform .55s cubic-bezier(.22,.61,.36,1);will-change:transform}
 .sw-item{flex-shrink:0;width:calc(100% - 32px);margin:0 16px;border-radius:16px;overflow:hidden;transition:transform .5s,opacity .5s;transform:scale(0.9);opacity:0.4;position:relative;background:#111}
 .sw-item.on{transform:scale(1);opacity:1;z-index:2}
 .sw-item.pr{transform:translateX(-15%) scale(0.88);opacity:0.5;z-index:1}
 .sw-item.nx{transform:translateX(15%) scale(0.88);opacity:0.5;z-index:1}
 .sw-media{width:100%;height:541px;object-fit:cover;display:block}
 .sw-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.45),transparent 45%);pointer-events:none}
-.sw-cap{position:absolute;left:18px;bottom:14px;color:#fff;font-size:15px;font-weight:700;letter-spacing:-0.02em;text-shadow:0 1px 6px rgba(0,0,0,0.5)}
+.sw-cap{position:absolute;left:18px;bottom:14px;color:#fff;font-size:15px;font-weight:700;letter-spacing:-0.02em;text-shadow:0 1px 6px rgba(0,0,0,0.5);z-index:4}
+.sw-item::after{content:"";position:absolute;inset:0;background:rgba(10,10,14,0);transition:background .5s;pointer-events:none;z-index:3}
+.sw-item:not(.on)::after{background:rgba(10,10,14,0.52)}
 .sw-dots{display:flex;justify-content:center;gap:6px;padding:14px 0}
 .sw-dot{width:10px;height:10px;border-radius:50%;background:#E1E1E1;border:none;cursor:pointer;transition:all .3s}
 .sw-dot.on{background:#111;width:22px;border-radius:5px}
@@ -404,9 +406,11 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
     <div style="text-align:center;margin-top:4px;font-size:11px;color:#999">※ 電話相談は対応しておりません。チャットでお問い合わせください。</div>
   </div>
   <div class="ft-l">
-    <a onclick="goPage('terms')">利用規約</a>
-    <a onclick="goPage('privacy')">個人情報処理方針</a>
-    <a onclick="goPage('refunds')">返金ポリシー</a>
+    <a href="/pricing">料金プラン</a>
+    <a href="/terms">利用規約</a>
+    <a href="/privacy">個人情報処理方針</a>
+    <a href="/refunds">返金ポリシー</a>
+    <a href="/tokushoho">特定商取引法表記</a>
   </div>
   <div class="ft-c">Copyright © 2025 seoul star - All rights reserved.</div>
 </footer>
@@ -523,18 +527,18 @@ var D={
   ]
 };
 var MG=["四柱で見る金運上位1%の特徴","紫微斗数で見る2026年運勢総整理","桃花殺とは？生まれ持った魅力の秘密","大運が変わる年起こる出来事","十星で読む私の職業適性"];
-var MG_THUMBS=["재테크","자미두수운세","도화살","전통사주월간","커리어이직사주"];
+var MG_THUMBS=["재테크카리나","자미두수운","도화살","전통사주","커리어사주"];
 var HERO=[
   {v:"전통사주월간",g:"전통사주월간운지아이",cap:"韓国伝統・四柱推命 本格鑑定",p:"saju-premium"},
   {v:"연애운사주",g:"연애운없는사주지아이",cap:"恋愛運 - あの人の本心がわかる",p:"saju-light"},
   {v:"귀인사주",g:"귀인사주지아이",cap:"貴人運 - あなたを助ける人は誰？",p:"saju-standard"},
   {v:"커플궁합2",g:"커플궁합지아이2",cap:"相性鑑定 - 二人の運命の絆",p:"saju-compat"},
-  {v:"길흉화복",g:"길흉화복지아이",cap:"吉凶禍福 - 残り人生の大きな流れ",p:"saju-yearly"},
+  {v:"전통사주 월간",g:"길흉화복지아이",cap:"吉凶禍福 - 残り人生の大きな流れ",p:"saju-yearly"},
   {v:"자미두수운세",g:"자미두수지아이",cap:"紫微斗数 命盤分析",p:"saju-premium"},
   {v:"재물운사주",g:"재물운사주지아이",cap:"金運 - 2026年お金の流れ",p:"saju-wealth"},
   {v:"수능시험운",g:"수능시험운 지아이",cap:"試験運 - 合格タイミング",p:"saju-monthly"},
-  {v:"사주종합",g:"사주종합지아이",cap:"一生四柱 - 生まれた瞬間の運命",p:"saju-full"},
-  {v:"임신자녀운",g:"임신자녀운지아이",cap:"子宝運 - 妊娠と出産の時期",p:"saju-light"}
+  {v:"사주종합최상위",g:"사주종합지아이",cap:"一生四柱 - 生まれた瞬間の運命",p:"saju-full"},
+  {v:"임신자녀운",g:"자녀운세지아이",cap:"子宝運 - 妊娠と出産の時期",p:"saju-light"}
 ];
 var AD_M=["재테크","도화살","커플궁합2","전통사주월간"];
 
@@ -566,8 +570,22 @@ function initSw(){
   document.getElementById("dots").innerHTML=d;
   setInterval(function(){swG((si+1)%st)},3500);
   autoplayVideos(document.getElementById("sw"));
+  updateSw();
+  window.addEventListener("resize",updateSw);
+  var x0=null,box=document.querySelector(".sw-box");
+  if(box){
+    box.addEventListener("touchstart",function(e){x0=e.touches[0].clientX;},{passive:true});
+    box.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40){if(dx<0)swG((si+1)%st);else swG((si-1+st)%st);}},{passive:true});
+  }
 }
-function swG(n){si=n;var it=document.querySelectorAll(".sw-item");for(var i=0;i<it.length;i++){it[i].className="sw-item";if(i===n)it[i].className+=" on";else if(i===(n-1+st)%st)it[i].className+=" pr";else if(i===(n+1)%st)it[i].className+=" nx";}var dt=document.querySelectorAll(".sw-dot");for(var d=0;d<dt.length;d++)dt[d].className="sw-dot"+(d===n?" on":"");}
+function updateSw(){
+  var box=document.querySelector(".sw-box"),tr=document.getElementById("sw");
+  if(!box||!tr)return;
+  var item=tr.querySelector(".sw-item");if(!item)return;
+  var step=item.offsetWidth+32;
+  tr.style.transform="translateX("+(-si*step)+"px)";
+}
+function swG(n){si=n;var it=document.querySelectorAll(".sw-item");for(var i=0;i<it.length;i++){it[i].className="sw-item"+(i===n?" on":"");}var dt=document.querySelectorAll(".sw-dot");for(var d=0;d<dt.length;d++)dt[d].className="sw-dot"+(d===n?" on":"");updateSw();}
 
 function autoplayVideos(root){
   if(!root)return;
@@ -637,14 +655,14 @@ function goPage(name){dwC();var pages=document.querySelectorAll('.sub-page');for
 function goHome(){var pages=document.querySelectorAll('.sub-page');for(var i=0;i<pages.length;i++)pages[i].className='sub-page';document.getElementById('mainBody').style.display='';document.getElementById('mainTabs').style.display='';document.getElementById('hdrBack').className='hdr-back';document.getElementById('hdrLogo').style.display='';window.scrollTo({top:0,behavior:'smooth'});}
 
 var PRICING=[
-  {id:'saju-light',name:'ライト四柱鑑定',desc:'基本から始める、あなたの運勢診断',hook:'まずは気軽に試してみませんか？',orig:9800,price:3800,usd:'$24.99',discount:61,btn:'今すぐ基本運勢をチェック（61% OFF）',m:'사주종합',features:['四柱計算（年柱・月柱・日柱・時柱）','十星分析で「あなたの本音」を解明','十二運星で「今のエネルギー状態」を判定','五行分布チャートで「足りない運気」を可視化','基本性格分析レポート（A4 10枚・PDF保存版）']},
-  {id:'saju-standard',name:'スタンダード四柱鑑定',desc:'総合解釈 + 用神分析',hook:'一番人気！恋愛・仕事・金運の「最大のチャンス時期」がわかる',orig:9800,price:6500,usd:'$42.99',discount:34,badge:'人気No.1',btn:'今すぐ総合運勢を解明（34% OFF）',m:'귀인사주',features:['ライト全内容を含む','用神5法で「あなたの最強の運気」を選定','喜神・忌神・救神・寒神で「吉方・凶方」を完全判定','生業運勢レポート（A4 30枚超・完全分析・生涯保存版）','納音五行で「隠れた才能」を分析','地蔵干で「前世からの課題」を解明','韓国伝統・四柱原局（サジュウォングク）完全解析']},
-  {id:'saju-premium',name:'プレミアム四柱鑑定',desc:'大運・神殺・格局の完全分析',hook:'人生の転換期を見逃すな！10年ごとの運気変動を完全予測',orig:19800,price:12800,usd:'$84.99',discount:35,badge:'高評価',btn:'今すぐ人生の転機を特定（35% OFF）',m:'전통사주월간',features:['スタンダード全内容を含む','大運10年ごと詳細分析（次の転機は〇〇年！）','神殺10種で「吉星・凶星」を精密判定','格局で「あなたの人生パターン」を完全解釈','天干・地支の関係（合・沖・刑・破・害）で「人間関係の相性」を分析','用神活用ガイド（吉方位・ラッキーカラー・天職）','空亡で「注意すべき時期」を警告','韓国伝統・紫微斗数（しびとすう）14主星分析','一生運勢マップ（生涯の転機を完全可視化・詳細分析）','あなただけの運勢アドバイス（専門家による個別解説）']},
-  {id:'saju-full',name:'フルパッケージ四柱鑑定',desc:'全分析 + 歳運 + 相性 + カスタム',hook:'最高峰の鑑定体験。5年分の歳運 + 恋人・配偶者との相性 + あなただけのアドバイス',orig:29800,price:19800,usd:'$129.99',discount:34,badge:'最上位',btn:'今すぐ究極の鑑定をゲット（34% OFF）',m:'재물운사주',features:['プレミアム全内容を含む','歳運分析5年分（2026〜2030年の詳細運勢）','相手の四柱との相性比較（恋愛・結婚・ビジネスパートナー）','PDFダウンロード対応（永久保存・いつでも見返せる）','あなただけのカスタム運勢アドバイス（専門家による個別解説・完全解釈）','大運ごとの用神変化分析','天干・地支の全関係詳細分析','韓国伝統・万世暦（マンセリョク）統計データ照合','21万通りの命式パターンから最適解を導出','生涯運勢完全マップ（誕生から最期までの全転機・完全分析）','生業運勢レポート（永久保存版・詳細分析・精密集約）']},
-  {id:'saju-compat',name:'四柱相性鑑定',desc:'恋人・配偶者との運命の絆',hook:'この人との相性は？結婚・別れ・復縁の運命を完全解明',orig:12800,price:7800,usd:'$51.99',discount:39,badge:'相性',btn:'今すぐ相性をチェック',m:'커플궁합2',features:['二人の四柱を完全比較（天干・地支・十星・十二運星）','相性スコア100点満点で表示','復縁運・再会運の時期を特定','結婚適齢期・別れ注意期を警告','相性レポート（A4 15枚・永久保存版・完全分析）','韓国伝統・相性統計データベース照合（10万組の夫婦データ・精密分析）','あなただけの相性アドバイス（専門家による個別解説）']},
+  {id:'saju-light',name:'ライト四柱鑑定',desc:'基本から始める、あなたの運勢診断',hook:'まずは気軽に試してみませんか？',orig:9800,price:3800,usd:'$24.99',discount:61,btn:'今すぐ基本運勢をチェック（61% OFF）',m:'사주종합최상위1',features:['四柱計算（年柱・月柱・日柱・時柱）','十星分析で「あなたの本音」を解明','十二運星で「今のエネルギー状態」を判定','五行分布チャートで「足りない運気」を可視化','基本性格分析レポート（A4 10枚・PDF保存版）']},
+  {id:'saju-standard',name:'スタンダード四柱鑑定',desc:'総合解釈 + 用神分析',hook:'一番人気！恋愛・仕事・金運の「最大のチャンス時期」がわかる',orig:9800,price:6500,usd:'$42.99',discount:34,badge:'人気No.1',btn:'今すぐ総合運勢を解明（34% OFF）',m:'사주종합관계',features:['ライト全内容を含む','用神5法で「あなたの最強の運気」を選定','喜神・忌神・救神・寒神で「吉方・凶方」を完全判定','生業運勢レポート（A4 30枚超・完全分析・生涯保存版）','納音五行で「隠れた才能」を分析','地蔵干で「前世からの課題」を解明','韓国伝統・四柱原局（サジュウォングク）完全解析']},
+  {id:'saju-premium',name:'プレミアム四柱鑑定',desc:'大運・神殺・格局の完全分析',hook:'人生の転換期を見逃すな！10年ごとの運気変動を完全予測',orig:19800,price:12800,usd:'$84.99',discount:35,badge:'高評価',btn:'今すぐ人生の転機を特定（35% OFF）',m:'길흉화복',features:['スタンダード全内容を含む','大運10年ごと詳細分析（次の転機は〇〇年！）','神殺10種で「吉星・凶星」を精密判定','格局で「あなたの人生パターン」を完全解釈','天干・地支の関係（合・沖・刑・破・害）で「人間関係の相性」を分析','用神活用ガイド（吉方位・ラッキーカラー・天職）','空亡で「注意すべき時期」を警告','韓国伝統・紫微斗数（しびとすう）14主星分析','一生運勢マップ（生涯の転機を完全可視化・詳細分析）','あなただけの運勢アドバイス（専門家による個別解説）']},
+  {id:'saju-full',name:'フルパッケージ四柱鑑定',desc:'全分析 + 歳運 + 相性 + カスタム',hook:'最高峰の鑑定体験。5年分の歳運 + 恋人・配偶者との相性 + あなただけのアドバイス',orig:29800,price:19800,usd:'$129.99',discount:34,badge:'最上位',btn:'今すぐ究極の鑑定をゲット（34% OFF）',m:'재물운사주1',features:['プレミアム全内容を含む','歳運分析5年分（2026〜2030年の詳細運勢）','相手の四柱との相性比較（恋愛・結婚・ビジネスパートナー）','PDFダウンロード対応（永久保存・いつでも見返せる）','あなただけのカスタム運勢アドバイス（専門家による個別解説・完全解釈）','大運ごとの用神変化分析','天干・地支の全関係詳細分析','韓国伝統・万世暦（マンセリョク）統計データ照合','21万通りの命式パターンから最適解を導出','生涯運勢完全マップ（誕生から最期までの全転機・完全分析）','生業運勢レポート（永久保存版・詳細分析・精密集約）']},
+  {id:'saju-compat',name:'四柱相性鑑定',desc:'恋人・配偶者との運命の絆',hook:'この人との相性は？結婚・別れ・復縁の運命を完全解明',orig:12800,price:7800,usd:'$51.99',discount:39,badge:'相性',btn:'今すぐ相性をチェック',m:'커플궁합',features:['二人の四柱を完全比較（天干・地支・十星・十二運星）','相性スコア100点満点で表示','復縁運・再会運の時期を特定','結婚適齢期・別れ注意期を警告','相性レポート（A4 15枚・永久保存版・完全分析）','韓国伝統・相性統計データベース照合（10万組の夫婦データ・精密分析）','あなただけの相性アドバイス（専門家による個別解説）']},
   {id:'saju-wealth',name:'金運特化鑑定',desc:'副業・投資・転職の最佳期',hook:'2026年の「金運ピーク」はいつ？お金の流れを完全予測',orig:9800,price:5800,usd:'$38.99',discount:41,badge:'金運',btn:'今すぐ金運をアップ',m:'재테크',features:['五行分布で「金運の強弱」を詳細分析','用神で「儲かる方位・業界・色」を特定','副業・投資・転職の最佳期を3つ提示','財庫分析で「貯まる体質」を判定','金運レポート（A4 12枚・生涯活用版・完全分析）','韓国伝統・金運統計（5000人の成功者データ・精密分析）','あなただけの金運アドバイス（専門家による個別解説）']},
-  {id:'saju-monthly',name:'月間運勢鑑定',desc:'今月の吉日・凶日を完全ガイド',hook:'今月いつがチャンス？恋愛・仕事・金運のバイオリズムを完全把握',orig:3800,price:1980,usd:'$12.99',discount:48,badge:'月額',btn:'今月の運勢をチェック',m:'흉살막고 복마놀',features:['旧暦月の代表宿と本命宿で「月の運気」を判定','吉日・凶日カレンダー（恋愛・仕事・金運別）','甘露日・金剛峯日・羅刹日を自動表示','月間レポート（A4 8枚・詳細分析）']},
-  {id:'saju-yearly',name:'新年運勢鑑定',desc:'2027年の運命を先取り',hook:'2027年は「決断」の年！恋愛・仕事・金運の転機を完全予測',orig:8800,price:4800,usd:'$31.99',discount:45,badge:'2027',btn:'2027年の運勢を先取り',m:'길흉화복',features:['九星流年法で1年間の運勢を鑑定','恋愛・仕事・金運・健康の4分野を詳細分析','引っ越し・転職・結婚の吉方・吉時期を提示','新年レポート（A4 20枚・完全分析・生涯保存版）','あなただけの新年アドバイス（専門家による個別解説）']}
+  {id:'saju-monthly',name:'月間運勢鑑定',desc:'今月の吉日・凶日を完全ガイド',hook:'今月いつがチャンス？恋愛・仕事・金運のバイオリズムを完全把握',orig:3800,price:1980,usd:'$12.99',discount:48,badge:'月額',btn:'今月の運勢をチェック',m:'올해운세',features:['旧暦月の代表宿と本命宿で「月の運気」を判定','吉日・凶日カレンダー（恋愛・仕事・金運別）','甘露日・金剛峯日・羅刹日を自動表示','月間レポート（A4 8枚・詳細分析）']},
+  {id:'saju-yearly',name:'新年運勢鑑定',desc:'2027年の運命を先取り',hook:'2027年は「決断」の年！恋愛・仕事・金運の転機を完全予測',orig:8800,price:4800,usd:'$31.99',discount:45,badge:'2027',btn:'2027年の運勢を先取り',m:'악연피하는사주',features:['九星流年法で1年間の運勢を鑑定','恋愛・仕事・金運・健康の4分野を詳細分析','引っ越し・転職・結婚の吉方・吉時期を提示','新年レポート（A4 20枚・完全分析・生涯保存版）','あなただけの新年アドバイス（専門家による個別解説）']}
 ];
 
 function renderPricing(){

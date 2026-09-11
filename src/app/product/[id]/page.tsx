@@ -7,12 +7,21 @@ import Link from "next/link";
 
 type Gender = "남" | "여";
 
+/** 24시간 → 십이시진 표기 (일본어) */
+const HOUR_LABELS = [
+  "子の刻（23:00〜1:00）", "子の刻", "丑の刻", "丑の刻", "寅の刻", "寅の刻",
+  "卯の刻", "卯の刻", "辰の刻", "辰の刻", "巳の刻", "巳の刻",
+  "午の刻", "午の刻", "未の刻", "未の刻", "申の刻", "申の刻",
+  "酉の刻", "酉の刻", "戌の刻", "戌の刻", "亥の刻", "亥の刻",
+];
+const hourLabel = (h: number) => HOUR_LABELS[h] ?? String(h);
+
 export default function ProductPage({ params }: { params: { id: string } }) {
   const { id } = params;
   const product = findProduct(id);
   const router = useRouter();
   const [form, setForm] = useState({
-    year: "", month: "", day: "", hour: "", gender: "남" as Gender,
+    date: "", hour: "", gender: "남" as Gender,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -28,12 +37,10 @@ export default function ProductPage({ params }: { params: { id: string } }) {
 
   const submit = async () => {
     setError("");
-    const y = Number(form.year), mo = Number(form.month), d = Number(form.day);
-    if (!y || y < 1900 || y > 2100) { setError("1900〜2100年の西暦を入力してください"); return; }
-    if (!mo || mo < 1 || mo > 12) { setError("月は1〜12で入力してください"); return; }
-    if (!d || d < 1 || d > 31) { setError("日は1〜31で入力してください"); return; }
-    if (form.hour !== "" && (Number(form.hour) < 0 || Number(form.hour) > 23)) {
-      setError("時間は0〜23で入力してください"); return;
+    const dp = form.date.split("-"); // "YYYY-MM-DD"
+    const y = Number(dp[0]), mo = Number(dp[1]), d = Number(dp[2]);
+    if (!y || y < 1900 || y > 2100 || !mo || !d) {
+      setError("生年月日を選択してください"); return;
     }
     setLoading(true);
     try {
@@ -91,16 +98,17 @@ export default function ProductPage({ params }: { params: { id: string } }) {
 
       <div className="card">
         <h2>生年月日を入力してください</h2>
-        <div className="grid">
-          <input className={inputStyle} type="number" placeholder="年 (例: 1990)" value={form.year}
-            onChange={(e) => setForm({ ...form, year: e.target.value })} />
-          <input className={inputStyle} type="number" placeholder="月 (例: 3)" value={form.month}
-            onChange={(e) => setForm({ ...form, month: e.target.value })} />
-          <input className={inputStyle} type="number" placeholder="日 (例: 15)" value={form.day}
-            onChange={(e) => setForm({ ...form, day: e.target.value })} />
-          <input className={inputStyle} type="number" placeholder="時 (0〜23, 不明なら空欄)" value={form.hour}
-            onChange={(e) => setForm({ ...form, hour: e.target.value })} />
-        </div>
+        <label className="lbl" htmlFor="birth-date">生年月日</label>
+        <input id="birth-date" className={inputStyle} type="date" min="1900-01-01" max="2100-12-31"
+          value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+        <label className="lbl" htmlFor="birth-hour" style={{ marginTop: 12 }}>出生時間（わからなければ「時間不明」のままでOK）</label>
+        <select id="birth-hour" className={inputStyle} value={form.hour}
+          onChange={(e) => setForm({ ...form, hour: e.target.value })}>
+          <option value="">時間不明</option>
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={String(h)}>{String(h).padStart(2, "0")}時（{hourLabel(h)}）</option>
+          ))}
+        </select>
         <div className="gender">
           {(["남", "여"] as Gender[]).map((g) => (
             <button key={g} type="button"
