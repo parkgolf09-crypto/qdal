@@ -51,7 +51,19 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 ---
 
-## 3️⃣ 이메일 발송 (Gmail SMTP) — 해석지 메일 자동 발송
+## 3️⃣ 이메일 발송 (Resend 권장 — 복사 1번이면 끝)
+
+**A안. Resend (강력 추천 — 서버리스/Vercel에서 안정, SMTP 차단 문제 없음)**
+
+1. https://resend.com 가입 (무료: 월 3,000통 + 하루 100통)
+2. 왼쪽 **API Keys** → **Create API Key** → `re_...` 복사
+3. `.env.local`:
+   ```
+   RESEND_API_KEY=re_여기에붙여넣기
+   ```
+4. (선택) 도메인 인증 후 `MAIL_FROM=report@내도메인.com`으로 변경 — 인증 전에는 기본 발신주소로 발송됨
+
+**B안. Gmail SMTP (Resend를 안 쓸 경우)**
 
 1. Google 계정 → https://myaccount.google.com/security
 2. **2단계 인증** 켜기 (이미 켜져 있으면 생략)
@@ -66,7 +78,7 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    SMTP_SECURE=false
    ```
 
-> Gmail 대신 네이버/Daum SMTP도 가능: 네이버는 `smtp.naver.com` 465(SSL) + 환경설정에서 POP3/SMTP 사용함 체크.
+> ⚠️ Vercel 배포 시 SMTP(포트 587)는 서버리스 함수에서 실패할 수 있습니다 → 그때는 반드시 Resend를 쓰세요.
 
 ---
 
