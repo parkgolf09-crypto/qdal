@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from "next/server";
+import { PRODUCTS, findProduct, paddlePriceId } from "@/lib/catalog";
+import { createOrder, generateOrderId } from "@/lib/orders";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function err(msg: string, status = 400) {
+  return NextResponse.json({ error: msg }, { status });
+}
+
+export async function GET() {
+  return NextResponse.json({
+    products: PRODUCTS.map((p) => ({
+      id: p.id, name: p.name, price: p.price, usd: p.usd, discount: p.discount, badge: p.badge,
+    })),
+  });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const product = findProduct(String(body.productId ?? ""));
+    if (!product) return err("商品が見つかりません", 404);
+
+    const orderId = generateOrderId();
+    const priceId = paddlePriceId(product.id);
+    const origin = new URL(req.url).origin;
+
+    const order = createOrder({
+      id: orderId,
+      productId: product.id,
+      method: "paddle",
+      price: product.price,
+      sajuInput: body.sajuInput ?? undefined,
+    });
+
+    // ── 실결제: Paddle Billing API로 transaction 생성 ──
+    const apiKey = process.env.PADDLE_API_KEY;
+    if (apiKey && !apiKey.startsWith("pdl_placeholder") && priceId && !priceId.startsWith("pri_placeholder")) {
+      const res = await fetch("https://api.paddle.com/transactions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          items: [{ priceId, quantity: 1 }],
+          customData: { orderId, productId: product.id },
+          checkout: {
+            settings: {
+              displayMode: "overlay",
+              locale: "ja",
+              successUrl: `${origin}/payment/success?order=${orderId}`,
+            },
+          },
+        }),
+      });
+      const data = (await res.json()) as { data?: { id: string; checkout?: { url?: string } }; error?: { detail?: string } };
+      if (!res.ok || !data.data) {
+        return err(`Paddle API error: ${data.error?.detail ?? res.status}`, 502);
+      }
+      return NextResponse.json({
+        orderId,
+        transactionId: data.data.id,
+        checkoutUrl: data.data.checkout?.url,
+        mode: "live",
+      });
+    }
+
+    // ── sandbox/placeholder: 데모 결제 흐름 (success 페이지에서 모의 완료) ──
+    return NextResponse.json({
+      orderId,
+      checkoutUrl: `/payment/demo?order=${orderId}&product=${product.id}`,
+      mode: "demo",
+    });
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "결제 세션 생성 오류";
+    return err(msg, 500);
+  }
+}

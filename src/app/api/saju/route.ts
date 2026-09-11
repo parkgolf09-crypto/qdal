@@ -1,0 +1,94 @@
+import { NextRequest, NextResponse } from "next/server";
+import { calculateSaju, formatSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
+import { selectYongSin } from "@/engine/yong-sin-calculator";
+import {
+  analyzeAllNayin,
+  analyzeStemRelations as advStemRelations,
+  judgeGyeokGuk,
+  generateComprehensiveInterpretation,
+  formatAdvancedAnalysis,
+  getNayin,
+  type NayinInfo,
+} from "@/engine/saju-advanced";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function err(msg: string, status = 400) {
+  return NextResponse.json({ error: msg }, { status });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const year = Number(body.year);
+    const month = Number(body.month);
+    const day = Number(body.day);
+    const hour = body.hour === null || body.hour === undefined || body.hour === "" ? null : Number(body.hour);
+    const gender: "남" | "여" = body.gender === "여" ? "여" : "남";
+
+    if (!Number.isInteger(year) || year < 1900 || year > 2100) return err("year는 1900~2100 정수");
+    if (!Number.isInteger(month) || month < 1 || month > 12) return err("month는 1~12 정수");
+    if (!Number.isInteger(day) || day < 1 || day > 31) return err("day는 1~31 정수");
+    if (hour !== null && (!Number.isInteger(hour) || hour < 0 || hour > 23)) return err("hour는 0~23 또는 null");
+    if (!["남", "여"].includes(gender)) return err("gender는 남/여");
+
+    // 1) 기본 사주 계산 (십성·운성·신살·대운·오행·격국 포함)
+    const saju = calculateSaju(year, month, day, hour, gender);
+
+    // 2) 용신 5법 선정
+    const yongSin = selectYongSin({
+      yearPillar: saju.yearPillar,
+      monthPillar: saju.monthPillar,
+      dayPillar: saju.dayPillar,
+      hourPillar: saju.hourPillar,
+      gender,
+    });
+
+    // 3) 납음·천간관계·격국·종합해석 (saju-advanced)
+    const nayin = analyzeAllNayin(saju.yearPillar, saju.monthPillar, saju.dayPillar, saju.hourPillar);
+    const allStemIdxs = [
+      saju.yearPillar.stemIndex,
+      saju.monthPillar.stemIndex,
+      saju.dayPillar.stemIndex,
+      ...(saju.hourPillar ? [saju.hourPillar.stemIndex] : []),
+    ];
+    const stemPositions = ["년간", "월간", "일간", ...(saju.hourPillar ? ["시간"] : [])];
+    const stemRelations = advStemRelations(allStemIdxs, stemPositions);
+    const strong = yongSin.yongSinPresence.status === "강함";
+    const gyeokGuk = judgeGyeokGuk(saju.dayMaster.index, saju.monthPillar.branchIndex, strong ? "강" : "약");
+    const interpretation = generateComprehensiveInterpretation(
+      saju.dayMaster.index,
+      saju.yearPillar.branchIndex,
+      saju.monthPillar.branchIndex,
+      saju.dayPillar.branchIndex,
+      saju.hourPillar?.branchIndex ?? null,
+      gyeokGuk,
+      nayin.day
+    );
+
+    // 4) 세운 5년 (2026~2030)
+    const yearlyLuck = calcYearlyLuckRange(2026, 2030, saju.dayMaster.index);
+
+    // 5) 심화 포맷 (프리미엄 등급에서 사용)
+    const advancedText = formatAdvancedAnalysis(nayin, stemRelations, gyeokGuk, interpretation);
+
+    // 6) 만세력 텍스트 (GPT 프롬프트 및 라이트 표시용)
+    const manseryeokText = formatSaju(saju);
+
+    return NextResponse.json({
+      saju,
+      yongSin,
+      nayin,
+      stemRelations,
+      gyeokGuk,
+      interpretation,
+      yearlyLuck,
+      advancedText,
+      manseryeokText,
+    });
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "사주 계산 오류";
+    return err(msg, 500);
+  }
+}
