@@ -493,7 +493,7 @@ var D={
   zq:[
     {t:"紫微斗数金運 - 財帛宮語る金",d:"財帛宮星曜金銭パターン豊時期分析。",m:"재물운사주"},
     {t:"紫微斗数投資運 - 投資適合時期",d:"投資有利時期方向紫微斗数分析。",m:"재테크"},
-    {t:"紫微斗数健康運 - 疾厄宮語る健康",d:"疾厄宮星曜健康注意事項分析。",m:"건강운세"}
+    {t:"紫微斗数健康運 - 疾厄宮語る健康",d:"疾厄宮星曜健康注意事項分析。",m:"길흉화복"}
   ],
   td:[
     {t:"今日タロ - 今日一日運勢",d:"今日一日運勢タロカード案内。",m:"월간재회운타로"},
@@ -513,13 +513,13 @@ var D={
     {t:"キャリアタロ - 職業方向提示",d:"職業キャリア方向タロカード提示。",m:"커리어이직사주"}
   ],
   fr:[
-    {ic:"夢",nm:"今日の夢占い",m:"月夢"},
+    {ic:"夢",nm:"今日の夢占い",m:"재회운이"},
     {ic:"恋",nm:"今日の恋愛運勢",m:"연애운사주"},
     {ic:"四",nm:"無料四柱簡易分析",m:"사주종합"},
     {ic:"タ",nm:"今日のタロ一枚",m:"월간재회운타로"},
     {ic:"辞",nm:"四柱用語辞典",m:"전통사주"},
-    {ic:"色",nm:"今日の幸運色",m:"오늘의행운의색"},
-    {ic:"干",nm:"干支今日運勢",m:"띠별운세"}
+    {ic:"色",nm:"今日の幸運色",m:"도화살"},
+    {ic:"干",nm:"干支今日運勢",m:"길흉화복"}
   ]
 };
 var MG=["四柱で見る金運上位1%の特徴","紫微斗数で見る2026年運勢総整理","桃花殺とは？生まれ持った魅力の秘密","大運が変わる年起こる出来事","十星で読む私の職業適性"];
@@ -541,10 +541,12 @@ var AD_M=["재테크","도화살","커플궁합2","전통사주월간"];
 var si=0,st=10;
 function A(name){var hit=window.ASSETS&&window.ASSETS.media[name];if(hit){if(hit.mp4)return hit.mp4;if(hit.gif)return hit.gif;if(hit.png)return hit.png;if(hit.jpeg)return hit.jpeg;if(hit.webp)return hit.webp;}return "/media/mi00000.png";}
 function AV(name){var hit=window.ASSETS&&window.ASSETS.media[name];return (hit&&hit.mp4)||"";}
+function posterOf(name){var hit=window.ASSETS&&window.ASSETS.media[name];return (hit&&(hit.png||hit.jpeg||hit.webp||hit.gif))||"";}
 
 function mediaHTML(name,cls,videoAttrs){
   var v=AV(name);
-  if(v)return '<video class="'+cls+'" src="'+v+'" muted loop playsinline preload="metadata"'+(videoAttrs||'')+' onerror="this.style.display=\'none\'"></video>';
+  var preload=(videoAttrs&&videoAttrs.indexOf('hero')>-1)?'metadata':'none';
+  if(v)return '<video class="'+cls+'" src="'+v+'" muted loop playsinline preload="'+preload+'"'+(videoAttrs&&videoAttrs.indexOf('hero')>-1?' poster="'+posterOf(name)+'"':'')+' onerror="this.style.display=\'none\'"></video>';
   var hit=window.ASSETS&&window.ASSETS.media[name];
   var src=hit?(hit.gif||hit.png||hit.jpeg||hit.webp||""):"";
   if(src)return '<img class="'+cls+'" src="'+src+'" alt="" onerror="this.style.display=\'none\'">';
@@ -556,7 +558,7 @@ function initSw(){
   for(var i=0;i<HERO.length;i++){
     var s=HERO[i];
     var c="sw-item";if(i===0)c+=" on";else if(i===1)c+=" nx";
-    var inner=mediaHTML(s.v,"sw-media",' poster="'+(window.ASSETS&&window.ASSETS.media[s.g]?(window.ASSETS.media[s.g].gif||window.ASSETS.media[s.g].png||""):'')+'"');
+    var inner=mediaHTML(s.v,"sw-media","hero");
     h+='<div class="'+c+'" onclick="goProduct(\''+s.p+'\')">'+inner+'<div class="sw-shade"></div><div class="sw-cap">'+s.cap+'</div></div>';
   }
   document.getElementById("sw").innerHTML=h;

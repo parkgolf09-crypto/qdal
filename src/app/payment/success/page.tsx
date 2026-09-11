@@ -35,8 +35,11 @@ function SuccessInner() {
             <div className="icon">✓</div>
             <h1>決済が完了しました</h1>
             <p className="sub">注文番号: {order}{demo ? " · デモ決済" : ""}</p>
-            <button className="go" onClick={() => router.push(`/result?order=${order}`)}>
-              鑑定結果を見る
+            <button className="go" onClick={() => router.push(`/payment/deliver?order=${order}`)}>
+              鑑定レポートを発行する
+            </button>
+            <button className="link" onClick={() => router.push(`/result?order=${order}`)}>
+              先にウェブで結果を見る →
             </button>
           </>
         )}
@@ -52,6 +55,7 @@ function SuccessInner() {
         .msg { color: #666; font-size: 14px; }
         .msg.err { color: #C62828; }
         .go { display: block; width: 100%; padding: 15px; background: #111; color: #fff; font-size: 15px; font-weight: 700; border-radius: 10px; }
+        .link { display: block; width: 100%; margin-top: 10px; padding: 12px; color: #666; font-size: 13px; }
       `}</style>
     </div>
   );

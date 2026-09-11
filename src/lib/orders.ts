@@ -9,7 +9,7 @@ export interface SajuInput {
 export interface Order {
   id: string;
   productId: string;
-  method: "paddle" | "paypal" | "wise";
+  method: "paddle" | "paypal" | "wise" | "komoju";
   price: number; // JPY
   status: "pending" | "paid" | "failed";
   sajuInput?: SajuInput;
