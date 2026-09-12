@@ -119,7 +119,7 @@ function localAnalysis(data: SajuPayload): string {
   const tg1 = s.majorLuck.find((d) => d.startAge <= 36 && d.endAge >= 27);
   const lines = [
     `【あなたの基本性質】`,
-    `日干（あなたの本質）は${dm.han}（${dmE.kanji}）。${dmLine[dm.element] ?? ""}`,
+    `日干（あなたの本質）は${dmE?.kanji}（${dmE?.kana}）の${STEM_JA[dm.kor]?.eto.split("（")[0] ?? ""}です。${dmLine[dm.element] ?? ""}`,
     ``,
     `【五行のバランス】`,
     `いちばん強いエネルギーは「${ELEMENT_JA[strongest]?.kanji}」（${s.elementCount[strongest]}個）— ${ELEMENT_JA[strongest]?.desc}。これがあなたの得意分野です。`,
