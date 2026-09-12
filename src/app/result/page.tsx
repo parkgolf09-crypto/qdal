@@ -11,8 +11,7 @@ import {
 interface Stem { han: string; kor: string; element: string; }
 interface Pillar { stem: Stem; branch: Stem; }
 /** 만세력 상세 카드 블록 (API manseryeokBlocks) */
-interface DetailBlock { kind: "data" | "guide" | "note" | "ziwei"; title: string; lines: string[]; }
-/** 월간운세 무료 요약 (API monthlySummary) */
+interface DetailBlock { kind: "data" | "guide" | "note" | "ziwei"; title: string; lines: string[]; }  /** 월간운세 무료 요약 (API monthlySummary) */
 interface MonthlySummary {
   targetYear: number; targetMonth: number; monthPillar: string;
   reader: { name: string; age: number; ageGroup: string; isMinor: boolean; currentDaeyun: string };
@@ -20,6 +19,22 @@ interface MonthlySummary {
   studyOrWorkAdvice: string; relationshipAdvice: string; healthOrConditionAdvice: string; moneyAdvice: string;
   actionTip: string; reportPreview: string;
   basis: { monthTenGod: string; bestDays: string[]; carefulDays: string[]; restDays: string[] };
+}
+/** 결과 페이지 개인화 해석 (API personalSummary) */
+interface PersonalSummary {
+  hooks: string[];
+  coreNature: string; hiddenStrength: string; recurringWorry: string;
+  careerWealth: string; relationshipNote: string; actionNow: string;
+  gyeokGukGuide: { nameJa: string; tendency: string; strength: string; caution: string; action: string } | null;
+  currentDaeyun: { ageRange: string; pillarHan: string; tenGodJa: string; meaning: string; advice: string } | null;
+  element: {
+    distribution: { kanji: string; kana: string; color: string; count: number; pct: number }[];
+    strengths: { kanji: string; color: string; score: number; status: string }[];
+    note: string;
+  };
+  sinsalGuides: { nameJa: string; typeJa: "吉星" | "凶星"; strength: string; caution: string; action: string }[];
+  termGuides: { title: string; meaning: string; appear: string; use: string; caution: string }[];
+  reader: { name: string; ageGroup: string; isMinor: boolean; daeyunClause: string };
 }
 interface SajuPayload {
   saju: {
@@ -37,6 +52,7 @@ interface SajuPayload {
   manseryeokText: string;
   manseryeokBlocks?: DetailBlock[];
   monthlySummary?: MonthlySummary;
+  personalSummary?: PersonalSummary;
 }
 
 /** 지지 kor → 일본어 표기 ("병오" → "丙午（ひのえ・うま）") */
@@ -262,13 +278,19 @@ function ResultInner() {
 
   const isMonthly = productId === "saju-monthly";
   const ms = isMonthly ? data.monthlySummary : undefined;
-  // 상품별 CTA — 월간은 혜택 중심 문구로 교체
-  const ctaText = (base: string) =>
-    isMonthly
-      ? base.includes("PayPay")
-        ? `今月の運勢レポートを受け取る（PayPay・¥${product?.price.toLocaleString()}）`
-        : `あなた専用の月間運勢レポートを見る（¥${product?.price.toLocaleString()}）`
-      : base;
+  // 개인화 해석 (모든 상품 공통 — 계산 엔진 기반, GPT 불사용)
+  const ps = data.personalSummary;
+  // 상품별 CTA — 혜택 중심 문구 (계산값·가격은 그대로 반영)
+  const ctaText = (base: string) => {
+    const yen = product ? `¥${product.price.toLocaleString()}` : "";
+    if (isMonthly) {
+      return base.includes("PayPay")
+        ? `今月の運勢レポートを受け取る（PayPay・${yen}）`
+        : `あなた専用の月間運勢レポートを見る（${yen}）`;
+    }
+    if (base.includes("PayPay")) return `あなたの命式を深く読み解く（PayPay・${yen}）`;
+    return `あなたの命式を深く読み解く（${yen}）`;
+  };
 
   return (
     <div className="wrap">
@@ -327,7 +349,7 @@ function ResultInner() {
             )}
             {product && (
               <p className="delivery-note">
-                購入後すぐこのページで表示 ＋ PDFをメールでお届け（日本語レポート・決済後に生成）
+                A4 PDF｜日本語レポート｜メール送付｜決済後に作成
               </p>
             )}
             {checkout.step === "ready" && product && (
@@ -344,7 +366,15 @@ function ResultInner() {
 
       {/* ── 무료 등급 요약은 위 표지에 통합됨 (중복 방지) ── */}
 
-      {/* ── あなたの本質カード ── */}
+      {/* ── ① 개인화 후킹 (일간·격국·오행 강약·대운 근거 — 계산값 기반) ── */}
+      {ps && ps.hooks.length > 0 && (
+        <section className="hookbox">
+          <div className="hookbox-label">まず、あなたへ（計算結果から読み取った 3 つのポイント）</div>
+          {ps.hooks.map((h, i) => <p key={i} className="hookline">{h}</p>)}
+        </section>
+      )}
+
+      {/* ── ② 본질 카드 ── */}
       <section className="me">
         <div className="me-head">あなたの生まれ持った本質は…</div>
         <div className="me-body">
@@ -352,9 +382,51 @@ function ResultInner() {
           <span className="me-han">{s.dayMaster.han}</span>
         </div>
         <p className="me-desc">{dmE?.desc}を持つ日干です。四柱推命では、この日干が「生まれたときのあなた自身」を表します。</p>
+        {ps && <p className="me-core">{ps.coreNature}</p>}
       </section>
 
-      {/* ── 月間運勢：今月のテーマ + 分野別アドバイス（計算エンジンのみで生成） ── */}
+      {/* ── ③ 현재 대운 하이라이트 ── */}
+      {ps?.currentDaeyun && (
+        <section className="sec">
+          <h2>いまの大運（10年運）— {ps.currentDaeyun.ageRange}・{ps.currentDaeyun.pillarHan}</h2>
+          <div className="dynow">
+            <div className="dynow-head">
+              <span className="dynow-han">{ps.currentDaeyun.pillarHan}</span>
+              <span className="dynow-tg">{ps.currentDaeyun.tenGodJa}</span>
+              <span className="dynow-age">{ps.currentDaeyun.ageRange}</span>
+            </div>
+            <p className="dynow-mean">{ps.currentDaeyun.meaning}</p>
+            <p className="dynow-adv">→ {ps.currentDaeyun.advice}</p>
+          </div>
+        </section>
+      )}
+
+      {/* ── ④ 강점 / ⑤ 주의 패턴 / ⑥ 활용·관계·행동 ── */}
+      {ps && (
+        <section className="sec">
+          <div className="psgrid">
+            <div className="pscard ps-strength">
+              <div className="ps-t">あなただけの強み</div>
+              <p>{ps.hiddenStrength}</p>
+            </div>
+            <div className="pscard ps-worry">
+              <div className="ps-t">繰り返しやすい考え・行動のクセ</div>
+              <p>{ps.recurringWorry}</p>
+            </div>
+            <div className="pscard ps-career">
+              <div className="ps-t">仕事・お金で活かすには</div>
+              <p>{ps.careerWealth}</p>
+            </div>
+            <div className="pscard ps-rel">
+              <div className="ps-t">人間関係で意識したいこと</div>
+              <p>{ps.relationshipNote}</p>
+            </div>
+          </div>
+          <div className="psaction">{ps.actionNow}</div>
+        </section>
+      )}
+
+      {/* ── 월간운세 블록 (월간 상품 전용) ── */}
       {isMonthly && ms && (
         <section className="msec">
           <div className="mtheme">
@@ -377,9 +449,6 @@ function ResultInner() {
             <div className="mpreview-t">有料レポートでわかること</div>
             <p>{ms.reportPreview}</p>
           </div>
-          {ms.basis.bestDays.length > 0 && (
-            <p className="mbasis">計算根拠：{ms.targetMonth}月の月柱「{ms.monthPillar}」（十星：{ms.basis.monthTenGod}）と、{ms.targetMonth}月{ms.targetMonth > 9 ? "" : ""}1日〜{new Date(ms.targetYear, ms.targetMonth, 0).getDate()}日分の日柱干支カレンダー（{ms.basis.bestDays.length + ms.basis.carefulDays.length + ms.basis.restDays.length}日分を抽出）から作成しています。</p>
-          )}
         </section>
       )}
 
@@ -394,9 +463,9 @@ function ResultInner() {
         <p className="void">空亡（うんそう）: {s.voidBranches.map((b) => VOID_JA[b] ?? b).join("・")}</p>
       )}
 
-      {/* ── 五行分布（色分けバー + 割合） ── */}
+      {/* ── 오행: 분포(개수)와 강위(참고 점수)를 분리해 표시 ── */}
       <section className="sec">
-        <h2>五行のバランス（五行分布）</h2>
+        <h2>五行のバランス — 分布と強弱は別ものです</h2>
         <div className="elem">
           {(["목", "화", "토", "금", "수"] as const).map((k) => {
             const el = ELEMENT_JA[k];
@@ -413,9 +482,27 @@ function ResultInner() {
             );
           })}
         </div>
+        <p className="elem-cap">↑ 五行の分布 — 天干・地支に含まれる数（個数）</p>
+        {ps && (
+          <div className="elem-strength">
+            <div className="elem-cap2">↓ 五行の強弱 — 月令・季節・通根を反映した参考スコア</div>
+            <div className="erow">
+              {ps.element.strengths.map((e, i) => (
+                <div key={i} className="ecell">
+                  <span className="ecell-k" style={{ color: e.color }}>{e.kanji}</span>
+                  <span className="ecell-s">{e.status}（{e.score}点）</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <p className="elem-note">
-          最も強いエネルギー: <strong style={{ color: ELEMENT_JA[strongest]?.color }}>{ELEMENT_JA[strongest]?.kanji}</strong> — {ELEMENT_JA[strongest]?.desc}<br />
-          補うとよいエネルギー: <strong style={{ color: ELEMENT_JA[weakest]?.color }}>{ELEMENT_JA[weakest]?.kanji}</strong> — 足りないエネルギーを意識して取り入れるのが開運のポイントです。
+          {ps
+            ? ps.element.note
+            : <>最も強いエネルギー: <strong style={{ color: ELEMENT_JA[strongest]?.color }}>{ELEMENT_JA[strongest]?.kanji}</strong> — {ELEMENT_JA[strongest]?.desc}<br /></>
+          }
+          ※「足りない五行をそのまま補えばよい」とは限りません。用神・喜神と合わせて総合的に読みます。<br />
+          ※ 季節（月令）・地支の支持（通根）・合沖の影響を反映した総合判定です。
         </p>
       </section>
 
@@ -474,23 +561,33 @@ function ResultInner() {
         </div>
       </section>
 
-      {/* ── 神殺 ── */}
+      {/* ── 神殺 — 吉星/凶星 구분 없이 강점·주의·행동을 함께 제시 ── */}
       {s.sinsal.length > 0 && (
         <section className="sec">
           <h2>神殺（しんさつ）— 生まれ持った特別な星</h2>
           <ul className="sinsal">
             {s.sinsal.map((x, i) => {
               const ja = SINSAL_JA[x.name];
+              const baseName = (ja?.ja ?? x.name).replace(/[（].*/, "");
+              const guide = ps?.sinsalGuides.find((g) => g.nameJa.replace(/[（].*/, "") === baseName);
               const good = (ja?.typeJa ?? (x.type === "길신" ? "吉星" : "凶星")) === "吉星";
               return (
                 <li key={i} className={good ? "ss-good" : "ss-bad"}>
                   <strong>{ja?.ja ?? x.name}</strong>
                   <span className="ss-type">{good ? "吉星" : "凶星"}</span>
                   <div className="ss-desc">{ja?.descJa ?? x.description}</div>
+                  {guide && (
+                    <div className="ss-guide">
+                      <div className="ss-row"><span className="ss-tag ss-tag-s">強み</span>{guide.strength}</div>
+                      <div className="ss-row"><span className="ss-tag ss-tag-c">注意</span>{guide.caution}</div>
+                      <div className="ss-row"><span className="ss-tag ss-tag-a">行動</span>{guide.action}</div>
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
+          <p className="ss-note">※ 神殺は補助指標です。命式全体（四柱・十神・大運）より優先されるものではありません。</p>
         </section>
       )}
 
@@ -498,10 +595,11 @@ function ResultInner() {
       <section className="sec">
         <h2>詳細解説レポートについて</h2>
         <div className="gpt locked">
-          <p className="locktitle">このページでは計算結果までを無料でご確認いただけます</p>
+          <p className="locktitle">このページでは計算結果と無料の解説までをご確認いただけます</p>
           <p className="lockdesc">
-            十星・十二運星・大運・神殺・用神まですべてを総合した詳細鑑定文（A4 PDF保存版）は、
-            ご購入後にこのページ上で表示され、お客様のメールアドレスにもお送りします。
+            有料レポートでは、無料解説にはない「全大運の時期別解説」「職業・財運・人間関係の詳細」
+            「紫微斗数12宮」「14主星」「生年四化」「期間別アドバイス」までを一冊にまとめ、
+            A4 PDF保存版で発行します。ご購入後すぐこのページに表示され、お客様のメールアドレスにもお送りします。
           </p>
           {product && (
             <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>
@@ -512,7 +610,7 @@ function ResultInner() {
           )}
           {product && (
             <p className="delivery-note">
-              購入後すぐこのページで表示 ＋ PDFをメールでお届け（日本語レポート・決済後に生成）
+              A4 PDF｜日本語レポート｜メール送付｜決済後に作成
             </p>
           )}
           {checkout.step === "ready" && product && (
@@ -527,8 +625,8 @@ function ResultInner() {
         </div>
       </section>
 
-      <details className="manseryeok" open>
-        <summary>万歳力 計算詳細 — 読み方つきで表示</summary>
+      <details className="manseryeok">
+        <summary>万歳力 計算詳細を見る（命式データ・読み方・注意事項）</summary>
         {hasBlocks ? (
           <div className="mdetail">
             {blocks.map((b, i) => {
@@ -672,6 +770,45 @@ function ResultInner() {
         .mtheme-label { font-size: 11px; opacity: 0.75; margin-bottom: 8px; }
         .mtheme-text { font-size: 15.5px; font-weight: 800; line-height: 1.8; margin: 0 0 10px; }
         .mhook { font-size: 12.5px; line-height: 1.9; margin: 6px 0 0; padding-left: 12px; border-left: 3px solid #FFD700; opacity: 0.95; }
+        /* ── 개인화 해석 (후킹·강점·주의·대운·신살 가이드) ── */
+        .hookbox { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; border-radius: 14px; padding: 18px 16px; margin-bottom: 16px; }
+        .hookbox-label { font-size: 11px; opacity: 0.75; margin-bottom: 10px; }
+        .hookline { font-size: 13px; line-height: 1.95; margin: 0 0 8px; padding-left: 12px; border-left: 3px solid #FFD700; }
+        .hookline:last-child { margin-bottom: 0; }
+        .me-core { font-size: 12.5px; color: #4E342E; margin-top: 10px; line-height: 1.9; background: rgba(255,255,255,0.7); border-radius: 10px; padding: 10px 12px; }
+        .dynow { background: #FFF8F0; border: 2px solid #FFB74D; border-radius: 12px; padding: 14px 16px; }
+        .dynow-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+        .dynow-han { font-size: 22px; font-weight: 800; }
+        .dynow-tg { font-size: 14px; font-weight: 700; color: #E65100; }
+        .dynow-age { font-size: 11px; color: #8D6E63; margin-left: auto; }
+        .dynow-mean { font-size: 12.5px; color: #5D4037; line-height: 1.85; margin: 0; }
+        .dynow-adv { font-size: 12.5px; color: #33691E; line-height: 1.85; margin: 8px 0 0; font-weight: 600; }
+        .psgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .pscard { background: #fff; border: 1px solid #EEE; border-radius: 12px; padding: 12px; }
+        .pscard .ps-t { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px; }
+        .pscard p { font-size: 11.5px; color: #555; line-height: 1.8; margin: 0; }
+        .ps-strength { border-left: 4px solid #66BB6A; }
+        .ps-strength .ps-t { color: #2E7D32; background: #E8F5E9; }
+        .ps-worry { border-left: 4px solid #FFB74D; }
+        .ps-worry .ps-t { color: #E65100; background: #FFF3E0; }
+        .ps-career { border-left: 4px solid #42A5F5; }
+        .ps-career .ps-t { color: #1565C0; background: #E3F2FD; }
+        .ps-rel { border-left: 4px solid #AB47BC; }
+        .ps-rel .ps-t { color: #6A1B9A; background: #F3E5F5; }
+        .psaction { background: #E8F5E9; border: 1px solid #C5E1A5; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #33691E; line-height: 1.9; margin-top: 8px; }
+        .elem-cap, .elem-cap2 { font-size: 10.5px; color: #999; margin-top: 6px; }
+        .elem-strength { margin-top: 4px; }
+        .erow { display: flex; gap: 6px; margin-top: 6px; }
+        .ecell { flex: 1; background: #FAFAFA; border: 1px solid #F0F0F0; border-radius: 8px; padding: 6px 4px; text-align: center; }
+        .ecell-k { font-size: 14px; font-weight: 800; display: block; }
+        .ecell-s { font-size: 9.5px; color: #666; }
+        .ss-guide { margin-top: 8px; border-top: 1px dashed rgba(0,0,0,0.1); padding-top: 8px; }
+        .ss-row { display: flex; gap: 6px; align-items: flex-start; font-size: 11.5px; color: #555; line-height: 1.7; margin-bottom: 4px; }
+        .ss-tag { flex-shrink: 0; font-size: 9.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; margin-top: 1px; }
+        .ss-tag-s { background: #E8F5E9; color: #2E7D32; }
+        .ss-tag-c { background: #FFF3E0; color: #E65100; }
+        .ss-tag-a { background: #E3F2FD; color: #1565C0; }
+        .ss-note { font-size: 10.5px; color: #999; margin-top: 10px; line-height: 1.7; }
         .mflow { background: #FAFAF7; border: 1px solid #EEE; border-radius: 12px; padding: 14px 16px; }
         .mflow h3 { font-size: 13px; margin: 0 0 6px; }
         .mflow p { font-size: 12.5px; color: #444; line-height: 1.9; margin: 0; }

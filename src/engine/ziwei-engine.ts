@@ -43,6 +43,19 @@ export interface ZiweiMajorLuck {
   stars: string[];
 }
 
+/** 三方四正（さんぼうよんしょう）— 특정 궁의 3합+대충 4궁 정보 */
+export interface ZiweiSanBong {
+  /** 기준 궁 이름 */
+  palaceName: string;
+  /** 기준 궁 지지 */
+  branchHan: string;
+  /** 기준 궁의 별 */
+  stars: string[];
+  /** 3합 궁 2개 + 대충 궁 1개의 {궁이름, 지지, 별} */
+  related: { palaceName: string; branchHan: string; stars: string[] }[];
+} 
+
+
 export interface ZiweiResult {
   available: boolean;
   unavailableReason?: string;
@@ -68,6 +81,8 @@ export interface ZiweiResult {
   qiyunNote: string;
   /** 14主星 요약 (디버그/테스트용) */
   starPositions: Record<string, number>;
+  /** 명궁의 삼방사정 (계산 가능 시) */
+  sanBong: ZiweiSanBong | null;
 }
 
 /** 紫微계(紫微系) — 紫微에서의 오프셋 (음수 = 지지 인덱스 감소) */
@@ -170,6 +185,7 @@ export function calculateZiwei(
     qiyunAge: 0,
     qiyunNote: "",
     starPositions: {},
+    sanBong: null,
   };
   if (hour === null) {
     base.unavailableReason = "時刻不明のため紫微斗数の命盤は計算できません（紫微斗数は出生時間が必須です）";
@@ -261,6 +277,33 @@ export function calculateZiwei(
     });
   }
 
+  // ── 명궁의 삼방사정 (3합: +4, +8 / 대충: +6) ──
+  const sanBong = ((): ZiweiSanBong | null => {
+    const lifePalace = palaces.find((p) => p.isLifePalace);
+    if (!lifePalace) return null;
+    const b = lifePalace.branchIdx;
+    const offsets = [
+      { off: 4, name: "三合" },
+      { off: 8, name: "三合" },
+      { off: 6, name: "対照" },
+    ];
+    const related = offsets.map(({ off }) => {
+      const rb = ((b + off) % 12 + 12) % 12;
+      const palace = palaces.find((p) => p.branchIdx === rb);
+      return {
+        palaceName: palace?.name ?? "",
+        branchHan: BRANCHES[rb].han,
+        stars: palace?.stars.map((s) => s.han + (s.siHua ?? "")) ?? [],
+      };
+    });
+    return {
+      palaceName: lifePalace.name,
+      branchHan: BRANCHES[b].han,
+      stars: lifePalace.stars.map((s) => s.han + (s.siHua ?? "")),
+      related,
+    };
+  })();
+
   return {
     available: true,
     lunar: { year: lunar.year, month: lunar.month, day: lunar.day, isLeapMonth: lunar.isLeapMonth },
@@ -280,5 +323,6 @@ export function calculateZiwei(
     qiyunAge,
     qiyunNote,
     starPositions,
+    sanBong,
   };
 }

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { calculateSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
-import { selectYongSin } from "@/engine/yong-sin-calculator";
+import { selectYongSin, judgeDayMasterStrength } from "@/engine/yong-sin-calculator";
 import { formatSajuJa, splitDetailForDisplay } from "@/lib/manseryeok-ja";
 import { buildMonthlySummary } from "@/lib/monthly-summary";
+import { buildPersonalSummary } from "@/lib/personal-summary";
 import { calculateZiwei } from "@/engine/ziwei-engine";
 import {
   analyzeAllNayin,
@@ -39,8 +40,15 @@ export async function POST(req: NextRequest) {
     // 1) 기본 사주 계산 (십성·운성·신살·대운·오행·격국 포함)
     const saju = calculateSaju(year, month, day, hour, gender);
 
-    // 2) 용신 5법 선정
+    // 2) 용신 5법 선정 + 일간 강약 판정
     const yongSin = selectYongSin({
+      yearPillar: saju.yearPillar,
+      monthPillar: saju.monthPillar,
+      dayPillar: saju.dayPillar,
+      hourPillar: saju.hourPillar,
+      gender,
+    });
+    const dayMasterStrength = judgeDayMasterStrength({
       yearPillar: saju.yearPillar,
       monthPillar: saju.monthPillar,
       dayPillar: saju.dayPillar,
@@ -99,6 +107,14 @@ export async function POST(req: NextRequest) {
       ziwei,
       /** 월간운세 상품용 무료 요약 (계산 엔진 기반·GPT 불사용) */
       monthlySummary: buildMonthlySummary(saju, String(body.userName ?? ""), gender),
+      /** 결과 페이지 개인화 해석 (후킹·강점·주의 패턴·대운·신살·용어 4단 해설) */
+      personalSummary: buildPersonalSummary({
+        saju,
+        yongSin,
+        strength: dayMasterStrength,
+        userName: String(body.userName ?? ""),
+        gender,
+      }),
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "사주 계산 오류";

@@ -18,6 +18,31 @@ function hasKorean(text: string): boolean {
   return /[가-힣]/.test(text);
 }
 
+/** QC: 中国語（簡体字）専用文字の混入 — 日本語では使われない代表字のみ
+ *  （用・発・現・説・運など日本の新字体として使う字は除外） */
+const SIMPLIFIED_ONLY = /[运说观关证驾银买卖]/;
+function hasSimplifiedChinese(text: string): boolean {
+  return SIMPLIFIED_ONLY.test(text);
+}
+
+/** QC: 空の括弧・内部デバッグ用語の混入 */
+function hasDebugArtifacts(text: string): boolean {
+  return (
+    /（\s*）|\(\s*\)/.test(text) ||
+    /\b(undefined|null|NaN|kor|han|branchIndex|stemIndex)\b/.test(text) ||
+    /[\u4e2d\u6587][\u4e2d\u6587]?DEBUG/.test(text)
+  );
+}
+
+/** QC: 総合 — 失敗理由のリストを返す（空なら合格） */
+function outputDefects(text: string): string[] {
+  const d: string[] = [];
+  if (hasKorean(text)) d.push("ハングルの混入");
+  if (hasSimplifiedChinese(text)) d.push("中国語簡体字の混入");
+  if (hasDebugArtifacts(text)) d.push("空の括弧・内部用語の混入");
+  return d;
+}
+
 /** QC: 必須データ引用チェック（一部でもヒットすれば合格） */
 function missingEvidence(content: string, required: string[]): string[] {
   return required.filter((kw) => !content.includes(kw));
@@ -92,7 +117,7 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
         const missing = missingEvidence(content, chapter.requiredEvidence);
         const reasons: string[] = [];
         if (missing.length) reasons.push(`必須データ「${missing.join("・")}」の引用漏れ`);
-        if (hasKorean(content)) reasons.push("日本語以外の言語の混入");
+        for (const defect of outputDefects(content)) reasons.push(defect);
         if (tooShort(content)) reasons.push("分量不足");
         retryNote = `【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
 命式データの該当する干支・十神・数値・名称を本文に必ず引用し、日本語のみで、分量の目安（${chapter.wordCount}）を満たすように本章を書き直してください。`;
@@ -125,11 +150,11 @@ ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapt
       totalTokens += completion.usage?.total_tokens ?? 0;
       content = completion.choices[0]?.message?.content?.trim() ?? "";
 
-      // QC合格なら即採用
-      const koreanOk = !hasKorean(content);
+      // QC合格なら即採用（ハングル・簡体字・空括弧・デバッグ用語・引用漏れ・分量不足を検査）
+      const defects = outputDefects(content);
       const evidenceOk = missingEvidence(content, chapter.requiredEvidence).length === 0;
       const lengthOk = !tooShort(content);
-      if (koreanOk && evidenceOk && lengthOk) break;
+      if (defects.length === 0 && evidenceOk && lengthOk) break;
       // 最終試行でも不合格なら候補を採用して進行（進行停止を避ける）
     }
 

@@ -5,7 +5,7 @@
  * productId（catalog.ts の PRODUCTS id）→ planId の対応もここで完結する。
  */
 import type { Chapter, PlanId } from "./types";
-import { SYSTEM_ROLE_BASE, OUTPUT_RULES_BASE, PRODUCT_CONTEXT } from "./shared";
+import { SYSTEM_ROLE_BASE, SYSTEM_ROLE_PERSONAL, OUTPUT_RULES_BASE, PRODUCT_CONTEXT } from "./shared";
 import { LIGHT_CHAPTERS } from "./light";
 import { STANDARD_CHAPTERS } from "./standard";
 import { PREMIUM_CHAPTERS } from "./premium";
@@ -61,6 +61,9 @@ const MONTHLY_OUTPUT_RULES = `${OUTPUT_RULES_BASE}
 - 漢字には必要に応じて読みを添える：丙（ひのえ）・本質・性質・エネルギーの語彙を使い、
   翻訳機で「心」「病」などと誤変換される曖昧な表現を避ける`;
 
+/** 개인화 해석 중심 플랜 — 「その方の物語」시스템 롤 적용 */
+const PERSONAL_PLANS: PlanId[] = ["light", "standard", "premium", "full", "business"];
+
 function plan(
   id: PlanId,
   name: string,
@@ -74,7 +77,8 @@ function plan(
     name,
     nameJa,
     description,
-    systemRole: SYSTEM_ROLE_BASE,
+    /** 개인화 해석 플랜은「物語」모드 시스템 롤을, 계산표 설명 중심 플랜은 기본 롤을 사용 */
+    systemRole: PERSONAL_PLANS.includes(id) ? SYSTEM_ROLE_PERSONAL : SYSTEM_ROLE_BASE,
     outputRules: id === "monthly" ? MONTHLY_OUTPUT_RULES : OUTPUT_RULES_BASE,
     context: PRODUCT_CONTEXT[id],
     chapters,
