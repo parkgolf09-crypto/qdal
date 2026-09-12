@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { calculateSaju, formatSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
+import { calculateSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
 import { selectYongSin } from "@/engine/yong-sin-calculator";
+import { formatSajuJa } from "@/lib/manseryeok-ja";
 import {
   analyzeAllNayin,
   analyzeStemRelations as advStemRelations,
@@ -73,8 +74,8 @@ export async function POST(req: NextRequest) {
     // 5) 심화 포맷 (프리미엄 등급에서 사용)
     const advancedText = formatAdvancedAnalysis(nayin, stemRelations, gyeokGuk, interpretation);
 
-    // 6) 만세력 텍스트 (GPT 프롬프트 및 라이트 표시용)
-    const manseryeokText = formatSaju(saju);
+    // 6) 만세력 텍스트 — 결과 화면 표시용은 일본어 (GPT 프롬프트는 별도 데이터블록 사용)
+    const manseryeokText = formatSajuJa(saju);
 
     return NextResponse.json({
       saju,

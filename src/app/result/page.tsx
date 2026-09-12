@@ -81,7 +81,7 @@ function freeSummary(data: SajuPayload): string {
   const lines = [
     `日干は${dm.han}（${dmE.kanji}${kanaWrap}）。${dmE.desc}`,
     "",
-    `五行バランスでは「${strongEl?.kanji}」（${s.elementCount[strongest]}個）がいちばん強く、「${weakEl?.kanji}」（${s.elementCount[weakest]}個）がいちばん少ない構成です。強い気は得意分野、少ない気は意識して補うと運気が整いやすくなります。`,
+    `五行バランスでは「${strongEl?.kanji}」（${s.elementCount[strongest]}個）がいちばん強く、「${weakEl?.kanji}」（${s.elementCount[weakest]}個）がいちばん少ない構成です。多いエネルギーは得意分野、少ないエネルギーは意識して補うと運気が整いやすくなります。`,
   ];
 
   if (tg) {
@@ -122,8 +122,8 @@ function localAnalysis(data: SajuPayload): string {
     `日干（あなたの本質）は${dm.han}（${dmE.kanji}）。${dmLine[dm.element] ?? ""}`,
     ``,
     `【五行のバランス】`,
-    `いちばん強い気は「${ELEMENT_JA[strongest]?.kanji}」（${s.elementCount[strongest]}個）— ${ELEMENT_JA[strongest]?.desc}。これがあなたの得意分野です。`,
-    `いちばん少ない気は「${ELEMENT_JA[weakest]?.kanji}」（${s.elementCount[weakest]}個）— 意識して補うと運気が整います。`,
+    `いちばん強いエネルギーは「${ELEMENT_JA[strongest]?.kanji}」（${s.elementCount[strongest]}個）— ${ELEMENT_JA[strongest]?.desc}。これがあなたの得意分野です。`,
+    `いちばん少ないエネルギーは「${ELEMENT_JA[weakest]?.kanji}」（${s.elementCount[weakest]}個）— 意識して補うと運気が整います。`,
     ``,
     `【これからの10年】`,
     tg1 ? `現在の大運は${tgt[tg1.tenGod.name]?.ja ?? tg1.tenGod.name}の時期（${tg1.startAge}〜${tg1.endAge}歳）。${tgt[tg1.tenGod.name]?.desc ?? ""}` : "",
@@ -303,12 +303,12 @@ function ResultInner() {
 
       {/* ── あなたの本質カード ── */}
       <section className="me">
-        <div className="me-head">あなたの生まれ持った気は…</div>
+        <div className="me-head">あなたの生まれ持った本質は…</div>
         <div className="me-body">
-          <span className="me-badge" style={{ background: dmE?.color }}>{dmE?.kanji}（{dmE?.kana}）の気</span>
+          <span className="me-badge" style={{ background: dmE?.color }}>{dmE?.kanji}（{dmE?.kana}）の日干</span>
           <span className="me-han">{s.dayMaster.han}</span>
         </div>
-        <p className="me-desc">{dmE?.desc}を日干に持っています。四柱推命では、この日干が「生まれたときのあなた自身」を表します。</p>
+        <p className="me-desc">{dmE?.desc}を持つ日干です。四柱推命では、この日干が「生まれたときのあなた自身」を表します。</p>
       </section>
 
       {/* ── 四柱 ── */}
@@ -342,15 +342,15 @@ function ResultInner() {
           })}
         </div>
         <p className="elem-note">
-          最も強い気: <strong style={{ color: ELEMENT_JA[strongest]?.color }}>{ELEMENT_JA[strongest]?.kanji}</strong> — {ELEMENT_JA[strongest]?.desc}<br />
-          補うと良い気: <strong style={{ color: ELEMENT_JA[weakest]?.color }}>{ELEMENT_JA[weakest]?.kanji}</strong> — 持っていない気は「意識すると吉」のポイントです。
+          最も強いエネルギー: <strong style={{ color: ELEMENT_JA[strongest]?.color }}>{ELEMENT_JA[strongest]?.kanji}</strong> — {ELEMENT_JA[strongest]?.desc}<br />
+          補うとよいエネルギー: <strong style={{ color: ELEMENT_JA[weakest]?.color }}>{ELEMENT_JA[weakest]?.kanji}</strong> — 足りないエネルギーを意識して取り入れるのが開運のポイントです。
         </p>
       </section>
 
       {/* ── 用神 ── */}
       {data.yongSin?.finalSelection && (
         <section className="sec">
-          <h2>用神（あなたを支える最強の気）</h2>
+          <h2>用神（あなたを支える最強のエネルギー）</h2>
           <p className="yg">
             <span className="yg-badge">{yongJa}</span>
             {yongTenGodJa && <span className="yg-tg">{yongTenGodJa}</span>}
@@ -360,7 +360,7 @@ function ResultInner() {
           )}
           {containsHangul(data.yongSin.summary ?? "") && (
             <p className="ygdesc">
-              あなたの命式を整える鍵は「{yongJa}」です。この気を日常（色・方角・趣味・職業）に取り入れると運気が流れに乗ります。
+              あなたの命式を整える鍵は「{yongJa}」です。このエネルギーを日常（色・方角・趣味・職業）に取り入れると運気が流れに乗ります。
             </p>
           )}
         </section>
