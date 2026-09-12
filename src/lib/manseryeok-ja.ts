@@ -1,14 +1,15 @@
 /**
  * manseryeok-ja.ts — 「万歳力 計算詳細」の日本語テキスト生成器
  *
- * 構成（一般のお客様が計算表と解説を区別して読めるよう3部構成）:
- *   【命式データ】計算エンジンの生データ（四柱・空亡・五行・格局・蔵干・関係・大運・神殺）
- *   【読み方】    各項目を初めての方にも分かる日本語で解説（日干・五行・格局・蔵干・関係・大運・神殺）
- *   【注意事項】  断定を避ける注意書き + 紫微斗数（出生時刻があれば併記）
+ * 構成（原データと自然語解説を完全分離）:
+ *   ■ 命式データ — 計算エンジンの生データ（四柱・空亡・五行・格局・蔵干・関係・大運・神殺）
+ *   ■ 読み方     — 占い師が客に話すような対話調の解説。各用語に
+ *                  「意味／判定根拠／注意（限界）」を必ず添える
+ *   ■ 注意事項   — 断定を避ける注意書き
+ *   ■ 紫微斗数   — 出生時刻があれば併記
  *
- * 計算値は一切変更せず、表示と解説のみを追加する。
- * すべての表記は日本語（한글 0件）。用語は十神・十二運星・格局・神殺の1つの体系で統一し、
- * 漢字には必要な範囲で後ろに読み（送りがな形式）を付す。納音は日本語名称（覆燈火 等）を使用。
+ * 計算値は一切変更せず、表示と解説のみ。표기は全て日本語（한글 0件）。
+ * splitDetailForDisplay() で結果画面のカード描画用に構造分割できる。
  */
 import type { SajuResult } from "@/engine/saju-engine";
 import { findSolarTermJDN, toJDN, fromJDN, BRANCHES, STEMS } from "@/engine/saju-engine";
@@ -55,25 +56,25 @@ const GYEOKGUK_JA: Record<string, string> = {
   "양인격": "羊刃格（ようじんかく）",
 };
 
-/** 격국 — 일본어 해설 (고객용) */
+/** 격국 — 대화형 해설 (고객이 읽는 문장) */
 const GYEOKGUK_DESC_JA: Record<string, string> = {
-  "정관격": "規律と責任を重んじ、周囲からの信頼を築いていく格。組織・管理・公的な分野で力を発揮します。",
-  "편관격": "試練を自らの力に変えていく闘志と行動力の格。苦しい場面ほど鍛えられ、強くなります。",
-  "정재격": "コツコツと積み上げる堅実な財運の格。誠実さと信頼そのものが財になります。",
-  "편재격": "動きの激しい中で財をつかむ、柔軟な財運の格。事業・投資・交渉の場で腕を振るいます。",
-  "식신격": "才能を楽しみながら表現する、豊かな創造の格。芸術・食・教育など、人の心を満たす仕事に縁があります。",
-  "상관격": "鋭い表現力と批判的思考、創造性・技術に秀でた格。既成概念を疑い、新しい道を切り開く力があります。",
-  "정인격": "学問と庇護に恵まれ、人に支えられて伸びていく格。教育・研究・安定した職に縁があります。",
-  "편인격": "独自の直感と特殊な才能で道を開く格。IT・哲学・専門技術など、独自の世界を深めます。",
-  "건록격": "自立心と独立心が強く、自力で運を切り開いていく格。",
-  "양인격": "意志と行動力が極めて強く、勝負どころで力を発揮する格。",
+  "정관격": "ルールや責任をきちんと守り、周囲からの信頼を積み上げていくタイプ。組織や公的な場で力を発揮します。",
+  "편관격": "試練にぶつかるほど強くなる、闘志と行動力の持ち主。苦しい場面を自分の糧に変えられます。",
+  "정재격": "コツコツと積み上げる堅実さそのものが財になるタイプ。誠実さが最大の財産です。",
+  "편재격": "動きの激しい世界で財をつかむ、機敏な財運のタイプ。事業や交渉ごとで腕を振るいます。",
+  "식신격": "才能を楽しみながら表現する、豊かな創造のタイプ。人の心を満たす仕事に縁があります。",
+  "상관격": "鋭い感性と表現力で物事を深く切り込み、常識にとらわれない新しい道を切り開くタイプです。",
+  "정인격": "学問と庇護に恵まれ、周囲に支えられて伸びていくタイプ。教える・学ぶ分野に縁があります。",
+  "편인격": "独自の直感と特殊な才能で道を開くタイプ。だれにも似ていない自分の世界を深めます。",
+  "건록격": "自立心が強く、自分の力で運を切り開いていくタイプです。",
+  "양인격": "意志と行動力がとても強く、勝負どころで真価を発揮するタイプです。",
 };
 
 /** 일간 — 한국어 스템 키 → 일본어 이름·성질 설명 */
 const DAYMASTER_JA: Record<string, { ja: string; desc: string }> = {
   "갑": { ja: "甲木（こうぼく）", desc: "大きな木の性質。まっすぐ伸びる向上心があり、誠実でリーダーシップを発揮します。" },
   "을": { ja: "乙木（おつぼく）", desc: "草花の性質。しなやかで適応力が高く、繊細な感性で人を和ませます。" },
-  "병": { ja: "丙火（へいか）", desc: "太陽の火の性質。火の持つ情熱と表現力にあふれ、明るく周囲を照らす力があります。" },
+  "병": { ja: "丙火（へいか）", desc: "太陽のような火の性質。明るくて情熱的、周囲を自然に照らす存在です。" },
   "정": { ja: "丁火（ていか）", desc: "灯りの火の性質。内に秘めた情熱と細やかな思いやりで、人の心を温めます。" },
   "무": { ja: "戊土（ぼど）", desc: "大地の土の性質。包容力と安定感があり、人を守り支える信頼の軸になります。" },
   "기": { ja: "己土（きど）", desc: "田畑の土の性質。粘り強く物事を育て、実務を丁寧にこなす力があります。" },
@@ -88,15 +89,15 @@ const HIDDEN_TYPE_JA: Record<string, string> = {
   "본기": "本気（ほんき）", "중기": "中気（ちゅうき）", "여기": "余気（よき）",
 };
 
-/** 관계 종류 — 일본어 이름·해설 */
+/** 관계 종류 — 일본어 이름·대화형 해설 */
 const REL_MEANING_JA: Record<string, { name: string; desc: string }> = {
-  "합_stem": { name: "干合（かんごう）", desc: "二つの天干が結びつく関係。協調や縁、エネルギーの変化を生みます。" },
-  "충_stem": { name: "天干の沖（そく）", desc: "二つの天干が正面から向き合う関係。動きや変化のきっかけになります。" },
-  "합_branch": { name: "支合（しごう）", desc: "地支が結びつく関係。人や環境との縁を強めます。" },
-  "충_branch": { name: "沖（そく）", desc: "地支がぶつかり合う関係。環境の変化や行動のきっかけになります。" },
-  "형": { name: "刑（けい）", desc: "摩擦や調整が必要な関係。こだわりや慢心に注意を促します。" },
-  "파": { name: "破（は）", desc: "秩序が緩み変化が生じる関係。計画の見直しを促します。" },
-  "해": { name: "害（がい）", desc: "すれ違いが起きやすい関係。伝え方にひと工夫を促します。" },
+  "합_stem": { name: "干合（かんごう）", desc: "二つの天干が手を取り合う関係です。協調や縁が生まれ、エネルギーの質が変わります。" },
+  "충_stem": { name: "天干の沖（そく）", desc: "二つの天干が正面から向き合う関係です。動きや変化のきっかけになります。" },
+  "합_branch": { name: "支合（しごう）", desc: "地支どうしが結びつく関係です。人や環境との縁が強まります。" },
+  "충_branch": { name: "沖（そく）", desc: "地支どうしがぶつかり合う関係です。環境の変化や行動のきっかけになります。" },
+  "형": { name: "刑（けい）", desc: "少し摩擦のある関係です。こだわりや慢心に注意を促してくれます。" },
+  "파": { name: "破（は）", desc: "バランスが崩れて変化が生じる関係です。計画の見直しを促してくれます。" },
+  "해": { name: "害（がい）", desc: "すれ違いが起きやすい関係です。伝え方にひと工夫すると運気が流れます。" },
 };
 
 /** 위치 표기（년지/월지/일지/시지 → 年支/月支/日支/時支） */
@@ -127,30 +128,22 @@ function qiyunInfo(r: SajuResult): { termJa: string; age: number } {
   const sol = r.solarDate ?? { year: r.lunarDate.year, month: r.lunarDate.month, day: r.lunarDate.day };
   const birthJDN = toJDN(sol.year, sol.month, sol.day, 12);
   let prevJDN = -Infinity, nextJDN = Infinity;
+  let bestPrevLng = 315, bestNextLng = 315;
   for (let yr = sol.year - 1; yr <= sol.year + 1; yr++) {
     for (const lng of TERM_LONGS) {
       const t = findSolarTermJDN(yr, lng);
-      if (t <= birthJDN && t > prevJDN) prevJDN = t;
-      if (t > birthJDN && t < nextJDN) nextJDN = t;
+      if (t <= birthJDN && t > prevJDN) { prevJDN = t; bestPrevLng = lng; }
+      if (t > birthJDN && t < nextJDN) { nextJDN = t; bestNextLng = lng; }
     }
   }
-  // 대운 방향: 월주에서 첫 대운이 +1이면 순행
   const first = r.majorLuck[0];
   const forward = first ? ((first.pillar.stemIndex - r.monthPillar.stemIndex + 10) % 10) === 1 : true;
   const targetJDN = forward ? nextJDN : prevJDN;
+  const targetLng = forward ? bestNextLng : bestPrevLng;
   const d = fromJDN(targetJDN);
   const daysDiff = forward ? nextJDN - birthJDN : birthJDN - prevJDN;
   const age = Math.max(0, Math.round(daysDiff / 3));
-  const nameJa = TERM_NAME_JA[[...TERM_LONGS].reduce((best, lng) => {
-    const t = findSolarTermJDN(yrFor(targetJDN, lng), lng);
-    return Math.abs(t - targetJDN) < Math.abs(findSolarTermJDN(yrFor(targetJDN, best), best) - targetJDN) ? lng : best;
-  }, 315)] ?? "";
-  return { termJa: `${nameJa}（${d.year}年${d.month}月${d.day}日）`, age };
-}
-function yrFor(jdn: number, lng: number): number {
-  const y = fromJDN(jdn).year;
-  // 황경이 작은 절기(1~75°)는 3월 근처 — 연도 그대로, 큰 절기(225°~)는 같은 해
-  return y;
+  return { termJa: `${TERM_NAME_JA[targetLng] ?? ""}（${d.year}年${d.month}月${d.day}日）`, age };
 }
 
 /** 紫微斗数 섹션 — 일본어 텍스트 */
@@ -159,42 +152,37 @@ export function formatZiweiJa(z: ZiweiResult, gender: "남" | "여"): string {
   L.push(`【紫微斗数（しびとすう）】`);
   if (!z.available) {
     L.push(`　${z.unavailableReason ?? "出生時刻が不明のため計算できません"}`);
+    L.push(`　※四柱推命だけで鑑定を提供します。紫微斗数セクションは省略されます。`);
     return L.join("\n");
   }
   const leap = z.lunar.isLeapMonth ? "（閏月）" : "";
   L.push(`　陰暦生年月日：${z.lunar.year}年${z.lunar.month}月${z.lunar.day}日${leap}　時支：${branchJa(BRANCHES[z.hourBranchIdx])}`);
   L.push(`　命宮（めいきゅう＝あなた自身を表す宮）の干支：${z.lifePalaceGanzhi}`);
-  // 命宮 지지 표기
   const lifeBr = z.palaces.find((p) => p.isLifePalace);
   if (lifeBr) L.push(`　命宮の位置：${lifeBr.branchHan}（${BRANCH_JA[lifeBr.branchKor]?.zodiac.split("（")[0] ?? ""}）宮`);
   const bodyBr = z.palaces.find((p) => p.isBodyPalace);
-  if (bodyBr) L.push(`　身宮（しんきゅう・後年のあなた）：${bodyBr.branchHan}`);
+  if (bodyBr) L.push(`　身宮（しんきゅう＝後年のあなたを表す宮）：${bodyBr.branchHan}`);
   L.push(`　五行局：${z.fiveElementJu.name}（${z.fiveElementJu.kana}）→ 大運は${z.fiveElementJu.number}歳から10年ごと`);
   L.push(`　紫微星：${BRANCHES[z.zhiWeiIdx].han}（${BRANCH_JA[BRANCHES[z.zhiWeiIdx].kor]?.zodiac.split("（")[0] ?? ""}）に安星`);
-  // 방향 — 한국어 음양은 일본어로 치환
   const yy = z.yinYangOfYearStem === "양" ? "陽" : "陰";
-  const yinYangStemJa = yy === "陽" ? "陽干" : "陰干";
   const dirPerson = (yy === "陽") === (gender === "남") ? (gender === "남" ? "陽男" : "陰女") : (gender === "남" ? "陰男" : "陽女");
-  L.push(`　大運の方向：${yinYangStemJa}の年・${gender === "남" ? "男性" : "女性"}（${dirPerson}）→ ${z.forward ? "順行" : "逆行"}`);
-  // 四化
+  L.push(`　大運の方向：${yy}干の年・${gender === "남" ? "男性" : "女性"}（${dirPerson}）→ ${z.forward ? "順行" : "逆行"}`);
   const huaOrder: Record<string, number> = { "祿": 0, "權": 1, "科": 2, "忌": 3 };
   const huaStars = z.palaces.flatMap((p) => p.stars).filter((s) => s.siHua)
     .sort((a, b) => huaOrder[a.siHua!] - huaOrder[b.siHua!]);
   if (huaStars.length > 0) {
     L.push(`　生年四化：${huaStars.map((s) => `${s.han}＝化${s.siHua}`).join("　")}`);
   }
-  // 12궁 별 배치
-  L.push(`　主星の配置：`);
+  L.push(`　主星の配置（12宮）：`);
   for (let b = 0; b < 12; b++) {
-    const stars = z.palaces.map((p) => p).filter((p) => p.branchIdx === b).flatMap((p) => p.stars);
+    const stars = z.palaces.filter((p) => p.branchIdx === b).flatMap((p) => p.stars);
     const tags: string[] = [];
     if (b === z.lifePalaceIdx) tags.push("命宮");
     if (b === z.bodyPalaceIdx) tags.push("身宮");
     const starTxt = stars.length > 0 ? stars.map((s) => `${s.han}${s.siHua ?? ""}`).join("・") : "（主星なし）";
     L.push(`　　${BRANCHES[b].han}${tags.length ? `〔${tags.join("・")}〕` : ""}：${starTxt}`);
   }
-  // 大運
-  L.push(`　大運（10年ごと）：`);
+  L.push(`　大運（10年ごと・上位6つ）：`);
   for (const d of z.majorLuck.slice(0, 6)) {
     L.push(`　　${d.startAge}〜${d.endAge}歳　${d.palaceName}（${d.branchHan}）：${d.stars.length ? d.stars.join("・") : "—"}`);
   }
@@ -292,7 +280,6 @@ export function formatSajuJa(
     L.push("");
   }
 
-  // 蔵干十星 — 本気/中気/余気 표기 추가
   L.push("【蔵干の十星】");
   const hsLabels = ["年支", "月支", "日支", "時支"];
   const hsData = [r.hiddenStems.year, r.hiddenStems.month, r.hiddenStems.day, r.hiddenStems.hour];
@@ -347,91 +334,121 @@ export function formatSajuJa(
     L.push("");
   }
 
-  // ════════ 2. 読み方 ════════
+  // ════════ 2. 読み方 — 対話調のやさしい解説 ════════
   L.push(`${BIG}`);
-  L.push(`■ 読み方（よみかた）— この命式の見方`);
+  L.push(`■ 読み方（よみかた）— この命式をやさしく解説します`);
   L.push(`${BIG}`);
 
   // (1) 日干
   const dm = DAYMASTER_JA[r.dayMaster.kor];
-  const dmEl = ELEMENT_JA[r.dayMaster.element];
   if (dm) {
-    L.push(`【日干（あなたの本質）】`);
-    L.push(`　日柱の干「${r.dayMaster.han}」は、${dm.ja}です。`);
-    L.push(`　${dm.desc}`);
-    L.push(`　四柱推命では、日干が「生まれたときのあなた自身」を表します。`);
+    L.push(`【日干（にっかん）＝あなた自身のタイプ】`);
+    L.push(`　まずご覧いただきたいのは、日柱の上の文字「${r.dayMaster.han}」。これがあなた自身を表します。`);
+    L.push(`　あなたは${dm.ja}タイプ。${dm.desc}`);
+    L.push(`　意味：日干とは「生まれた日の天干」のこと。性格の中心にある、生まれ持った本質を示します。`);
+    L.push(`　判定根拠：日柱の干がそのままあなたのタイプになります（計算の前提となる値です）。`);
+    L.push(`　注意：性格は周囲の柱との組み合わせで全体が決まります。日干だけで決めつけないでください。`);
     L.push("");
   }
 
-  // (2) 五行
-  L.push(`【五行の分布の読み方】`);
-  const ecParts = ELEMENT_ORDER.map((k) => `${ELEMENT_KANJI[k]}${ec[k]}個（${total ? Math.round((ec[k] / total) * 100) : 0}%）`).join("・");
-  L.push(`　${ecParts}`);
-  L.push(`　木＝成長・創造、火＝情熱・表現、土＝安定・信頼、金＝決断・秩序、水＝知性・柔軟さのエネルギーです。`);
-  L.push(`　※これは単純な個数分布であり、強弱や用神をこれ単独で確定するものではありません。`);
-  L.push(`　　季節（月令）・通根（支に根を持つか）・合沖・用神などと一緒に総合して読みます。`);
+  // (2) 四柱의 역할
+  L.push(`【四柱（しじゅう）＝4本の柱の意味】`);
+  L.push(`　年柱はルーツとスタートライン、月柱は親や仕事・社会とのつながり、日柱はあなた自身とパートナー、時柱は子どもや晩年を担当します。`);
+  L.push(`　意味：各柱の上に書いた「十星」（印綬・傷官・正財など）は、その柱があなたにとってどんな役割を持つかのラベルです。`);
+  L.push(`　判定根拠：各柱の天干を日干と比べた五行・陰陽の関係から、10種類の十星に機械的に分類しています。`);
+  L.push(`　注意：十星に良い・悪いはありません。「傾向」を表すラベルとして読んでください。`);
   L.push("");
 
-  // (3) 格局
+  // (3) 五行
+  L.push(`【五行の分布＝エネルギーの数のバランス】`);
+  const ecParts = ELEMENT_ORDER.map((k) => `${ELEMENT_KANJI[k]}${ec[k]}個（${total ? Math.round((ec[k] / total) * 100) : 0}%）`).join("・");
+  L.push(`　あなたの命式には ${ecParts} のエネルギーが入っています。`);
+  L.push(`　数が多いものは自然に使える力、少ないものは「意識して取り入れると運気が整いやすい」力です。`);
+  L.push(`　意味：木＝成長と創造、火＝情熱と表現、土＝安定と信頼、金＝決断と秩序、水＝知性と柔軟さ。`);
+  L.push(`　判定根拠：命式を構成する${total}文字（天干と地支）の五行を数え、季節（月令）の重みを加えた「五行の強弱」スコアも併記しています。`);
+  L.push(`　注意：個数が少ない＝運が悪い、ではありません。強弱・用神は季節・通根（支に根を持つか）・合沖と合わせて総合判定します。`);
+  L.push("");
+
+  // (4) 格局 — 판정 근거를 실제 데이터에서 생성
   if (r.gyeokGuk && gyeokJa) {
-    L.push(`【格局（かくきょく）の読み方】`);
+    const bonGi = r.hiddenStems.month?.[0];
+    const bonGiStemJa = bonGi ? (STEM_JA[bonGi.stem.kor]?.kanji ?? bonGi.stem.han) : "";
+    const bonGiGodJa = bonGi ? (TEN_GOD_JA[bonGi.tenGod.name]?.short ?? bonGi.tenGod.name) : "";
+    L.push(`【格局（かくきょく）＝この命式の骨格】`);
     L.push(`　あなたの命式は ${gyeokJa} です。`);
     const gd = GYEOKGUK_DESC_JA[r.gyeokGuk.name];
     if (gd) L.push(`　${gd}`);
-    L.push(`　※格局は命式の骨格を示すもので、格局だけで性格や運命を断定するものではありません。`);
+    L.push(`　判定根拠：月支「${r.monthPillar.branch.han}」の中心にある本気「${bonGiStemJa}」が、日干「${r.dayMaster.han}」から見て「${bonGiGodJa}」にあたるため、${gyeokJa.split("（")[0]}と判定しました。`);
+    L.push(`　意味：格局は命式全体の「土台となる性格構造」です。あなたの才能が最も自然に出る方向を教えてくれます。`);
+    L.push(`　注意：格局だけで性格や運命を断定するものではありません。十星・用神・大運と合わせて読みます。`);
     L.push("");
   }
 
-  // (4) 蔵干
-  L.push(`【蔵干（ぞうかん）の読み方】`);
-  L.push(`　蔵干とは、各地支の中に含まれている天干のことです。`);
-  L.push(`　本気（その支の主な性質）・中気（次に強い性質）・余気（残りの性質）の順で入っています。`);
-  L.push(`　格局の判定には、月支の本気を使用しました。`);
+  // (5) 空亡
+  if (r.voidBranches.length > 0) {
+    L.push(`【空亡（くうぼう）＝同居しない2つの地支】`);
+    L.push(`　あなたの命式では「${r.voidBranches.map((b) => branchJa({ kor: b, han: b })).join("・")}」が空亡にあたります。`);
+    L.push(`　意味：60干支の仕組み上、この命式と重ならない地支のことで、「ややつかみにくい・不安定になりやすい」領域とされます。`);
+    L.push(`　判定根拠：日柱の干支が属する「旬（じゅん）」から機械的に計算される2支です。`);
+    L.push(`　注意：怖いものではなく、空亡だけで吉凶は決まりません。補助情報として見てください。`);
+    L.push("");
+  }
+
+  // (6) 蔵干
+  L.push(`【蔵干（ぞうかん）＝地支に隠れた天干】`);
+  L.push(`　各地支の中には、実は天干が隠れています。本気はその支の主役、中気は次に強い存在、余気は控えめな存在です。`);
+  L.push(`　判定根拠：地支ごとに伝統的に定められた内蔵天干（本気・中気・余気の順）をそのまま表示しています。`);
+  L.push(`　意味：蔵干は「潜在力」です。表に出る天干ほど強くありませんが、運気の背景として効いてきます。`);
+  L.push(`　注意：先の格局判定では月支の本気を使用しました。蔵干だけで判断することはありません。`);
   L.push("");
 
-  // (5) 合冲害破
+  // (7) 関係
   const hasRel = r.stemRelations.length > 0 || (r.branchRelations && r.branchRelations.length > 0);
   if (hasRel) {
-    L.push(`【天干・地支の関係の読み方】`);
+    L.push(`【天干・地支の関係＝干支どうしのつながり】`);
     for (const rel of r.stemRelations) {
       const m = REL_MEANING_JA[`${rel.category}_stem`];
       const pos = rel.positions.map(positionJa).filter(Boolean).join("・");
       const label = rel.description.replace(/[가-힣]/g, "").trim();
-      if (m) L.push(`　${label}${pos ? `（${pos}）` : ""} → ${m.name}：${m.desc}`);
+      if (m) L.push(`　${label}${pos ? `（${pos}）` : ""} → ${m.desc}`);
     }
     for (const rel of (r.branchRelations ?? [])) {
       const m = REL_MEANING_JA[rel.category === "합" ? "합_branch" : rel.category];
       const pos = rel.positions.map(positionJa).filter(Boolean).join("・");
       const label = rel.description.replace(/[가-힣]/g, "").trim();
-      if (m) L.push(`　${label}${pos ? `（${pos}）` : ""} → ${m.name}：${m.desc}`);
+      if (m) L.push(`　${label}${pos ? `（${pos}）` : ""} → ${m.desc}`);
     }
-    L.push(`　※関係があるだけで、これ単独で吉凶を断定するものではありません。`);
+    L.push(`　意味：合は「結びつき・縁」、沖は「変化・動き」、害や破は「すれ違い・調整」と読みます。`);
+    L.push(`　判定根拠：干支の伝統的な組み合わせ表に基づく機械判定です（甲庚沖・丙辛合・丑午害 など）。`);
+    L.push(`　注意：関係があるだけで吉凶を断定するものではありません。命式全体の流れの中で読みます。`);
     L.push("");
   }
 
-  // (6) 大運
+  // (8) 大運
   const first = r.majorLuck[0];
   if (first) {
     const forward = ((first.pillar.stemIndex - r.monthPillar.stemIndex + 10) % 10) === 1;
     const qi = qiyunInfo(r);
-    L.push(`【大運（だいうん）の読み方】`);
-    L.push(`　大運は10年ごとの人生の流れです。各行は「年齢／干支／十星／十二運星」を示します。`);
+    L.push(`【大運（だいうん）＝10年ごとの人生の季節】`);
+    L.push(`　大運は、10年ごとに干支が移り変わる「人生の季節」です。各行は「年齢／干支／十星／十二運星」を示します。`);
     if (opts?.gender) {
       const isYangStem = STEMS[r.yearPillar.stemIndex].yinYang === "양";
       const isMale = opts.gender === "남";
-      const dirPerson = isYangStem === isMale ? (isMale ? "陽男" : "陰女") : (isMale ? "陰男" : "陽女");
-      L.push(`　生年干が${isYangStem ? "陽（よう）" : "陰（いん）"}で${dirPerson}のため、この命式の大運は${forward ? "順行（じゅんこう）" : "逆行（ぎゃっこう）"}です。`);
+      const dirPerson = isYangStem === isMale ? (isMale ? "陽男（ようなん）" : "陰女（いんじょ）") : (isMale ? "陰男（いんなん）" : "陽女（ようじょ）");
+      L.push(`　あなたは${dirPerson}なので、大運は月柱から${forward ? "順方向（順行）" : "逆方向（逆行）"}へ進みます。`);
     } else {
       L.push(`　この命式の大運は${forward ? "順行（じゅんこう）" : "逆行（ぎゃっこう）"}です。`);
     }
-    L.push(`　起運（運が動きはじめる年齢）は、${qi.termJa} の節気を基準に、誕生からの日数を3日＝1歳として${qi.age}歳と計算しました。`);
-    L.push(`　※表示の年齢は満年齢の数え方と異なる場合があります（暦上の計算値）。`);
+    L.push(`　判定根拠：生年干の陰陽と性別で進む方向が決まります（陽男・陰女は順行、陰男・陽女は逆行）。`);
+    L.push(`　起運について：運が動きはじめる年齢は、${qi.termJa} の節気を基準に、誕生からの日数を3日＝1歳として${qi.age}歳と計算しました。`);
+    L.push(`　意味：各行の十星は「この10年間に得意なことが出やすい方向」、十二運星は「運の盛り・静けさのリズム」を示します。`);
+    L.push(`　注意：表示の年齢は暦上の計算値です。満年齢とは数え方が異なる場合があります。`);
     L.push("");
   }
 
-  // (7) 神殺
+  // (9) 神殺
   if (r.sinsal.length > 0) {
-    L.push(`【神殺（しんさつ）の読み方】`);
+    L.push(`【神殺（しんさつ）＝命式に現れる特別な星】`);
     for (const s of r.sinsal) {
       const ja = SINSAL_JA[s.name];
       const name = ja?.ja ?? s.name;
@@ -439,7 +456,9 @@ export function formatSajuJa(
       const pos = s.foundIn.map(positionJa).filter(Boolean).join("・");
       L.push(`　${name}${pos ? `（${pos}）` : ""}：${desc}`);
     }
-    L.push(`　※神殺は補助的な指標です。命式全体（十星・格局・用神など）より優先して判断しません。`);
+    L.push(`　判定根拠：日支・月支・日干と伝統的な組み合わせ表から機械判定しています。`);
+    L.push(`　意味：吉星は「味方になりやすい星」、凶星は「癖として出やすい星」。どちらも個性の一部です。`);
+    L.push(`　注意：神殺は補助的な指標です。命式全体（十星・格局・用神）より優先して判断しません。`);
     L.push("");
   }
 
@@ -447,7 +466,7 @@ export function formatSajuJa(
   L.push(`${BIG}`);
   L.push(`■ 注意事項（ちゅういじこう）`);
   L.push(`${BIG}`);
-  L.push(`・本詳細は計算エンジンによる命式データとその読み方の解説です。`);
+  L.push(`・本詳細は計算エンジンによる命式データと、その読み方のやさしい解説です。`);
   L.push(`・神殺・五行分布・関係などは補助指標であり、単独で運命を断定するものではありません。`);
   L.push(`・総合的な鑑定文（十星・用神・大運・神殺を統合した解説）は、鑑定レポートをご覧ください。`);
 
@@ -461,4 +480,65 @@ export function formatSajuJa(
 
   // 최종 안전망: 한글이 남으면 치환
   return L.join("\n").replace(/[가-힣]+/g, "");
+}
+
+// ════════════════════════════════════════════════════════════
+// 화면 카드 렌더링용 구조 분해
+// ════════════════════════════════════════════════════════════
+
+export interface DetailBlock {
+  kind: "data" | "guide" | "note" | "ziwei";
+  /** 카드 제목 (【…】 괄호 제거) */
+  title: string;
+  /** 본문 라인 (앞 전각공백 정리됨) */
+  lines: string[];
+}
+
+/**
+ * formatSajuJa 텍스트를 화면 카드용 구조로 분해한다.
+ * - kind "data":  원자료(命式データ) — pre 블록으로 표시
+ * - kind "guide": 대화형 해설(読み方) — 카드로 표시 (意味：/判定根拠：/注意： 접두어 유지)
+ * - kind "note":  注意事항 — 안내 리스트
+ * - kind "ziwei": 紫微斗数 섹션 — 별도 pre
+ */
+export function splitDetailForDisplay(text: string): DetailBlock[] {
+  const blocks: DetailBlock[] = [];
+  let current: DetailBlock | null = null;
+  const push = () => { if (current && current.lines.length > 0) blocks.push(current); current = null; };
+
+  const sectionOf = (line: string): DetailBlock["kind"] | null => {
+    if (line.startsWith("■ 命式データ")) return "data";
+    if (line.startsWith("■ 読み方")) return "guide";
+    if (line.startsWith("■ 注意事項")) return "note";
+    if (line.startsWith("【紫微斗数")) return "ziwei";
+    return null;
+  };
+
+  // 섹션 전환 추적 — 하위 카드가 상위 섹션의 kind를 물려받도록 한다
+  let sectionKind: DetailBlock["kind"] = "data";
+
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/^[　\s]+/, "").replace(/[　\s]+$/, "");
+    if (!line || /^═+$/.test(line)) continue; // 구분선은 카드 렌더링에서 생략
+    const sec = sectionOf(line);
+    if (sec) {
+      // 새 섹션 시작 — 紫微斗数는 BIG 다음 【紫微斗数…】 라인으로 시작
+      push();
+      sectionKind = sec;
+      current = { kind: sec, title: line.replace(/^【/, "").replace(/】$/, "").replace(/^■ /, ""), lines: [] };
+      continue;
+    }
+    if (line.startsWith("【") && line.includes("】")) {
+      // 가이드/데이터 내부의 하위 카드 제목 — 현재 섹션의 kind를 물려받는다
+      push();
+      const inner = line.replace(/^【/, "").replace(/】.*$/, "");
+      const remainder = line.split("】").slice(1).join("】").trim();
+      current = { kind: sectionKind, title: inner, lines: remainder ? [remainder] : [] };
+      continue;
+    }
+    if (!current) current = { kind: sectionKind, title: "", lines: [] };
+    current.lines.push(line);
+  }
+  push();
+  return blocks;
 }

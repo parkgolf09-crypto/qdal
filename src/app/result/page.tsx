@@ -10,6 +10,8 @@ import {
 
 interface Stem { han: string; kor: string; element: string; }
 interface Pillar { stem: Stem; branch: Stem; }
+/** 만세력 상세 카드 블록 (API manseryeokBlocks) */
+interface DetailBlock { kind: "data" | "guide" | "note" | "ziwei"; title: string; lines: string[]; }
 interface SajuPayload {
   saju: {
     yearPillar: Pillar; monthPillar: Pillar; dayPillar: Pillar; hourPillar: Pillar | null;
@@ -24,6 +26,7 @@ interface SajuPayload {
   yearlyLuck: { year: number; stem: Stem; branch: Stem; tenGod: { name: string } }[];
   advancedText: string;
   manseryeokText: string;
+  manseryeokBlocks?: DetailBlock[];
 }
 
 /** 지지 kor → 일본어 표기 ("병오" → "丙午（ひのえ・うま）") */
@@ -231,8 +234,21 @@ function ResultInner() {
   const yongTenGod = data.yongSin?.finalSelection?.tenGod ?? "";
   const yongTenGodJa = TEN_GOD_JA[yongTenGod]?.ja ?? yongTenGod;
 
-  // 만세력 상세 — 한글이 섞여 있으면 접기 처리 (기본 숨김 유지)
+  // 만세력 상세 — 카드 블록(API가 구조 분해) 또는 텍스트 폴백
   const mText = data.manseryeokText ?? "";
+  const mBlocks = (data.manseryeokBlocks ?? (mText && !containsHangul(mText) ? null : null)) as DetailBlock[] | null | undefined;
+  const blocks: DetailBlock[] = mBlocks
+    ?? (mText
+      ? mText
+          .replace(/[\uac00-\ud7a3]+/g, "")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .length > 0
+        ? [] // 폴백 블록이 없으면 텍스트 모드로 표시
+        : []
+      : []);
+  const hasBlocks = blocks.length > 0;
 
   return (
     <div className="wrap">
@@ -451,18 +467,62 @@ function ResultInner() {
         </div>
       </section>
 
-      {mText && !containsHangul(mText) && (
-        <details className="manseryeok">
-          <summary>万歳力 計算詳細を見る</summary>
-          <pre>{mText}</pre>
-        </details>
-      )}
-      {mText && containsHangul(mText) && (
-        <details className="manseryeok">
-          <summary>万歳力 計算詳細を見る</summary>
-          <pre>{mText.replace(/[\uac00-\ud7a3]+/g, "")}</pre>
-        </details>
-      )}
+      <details className="manseryeok" open>
+        <summary>万歳力 計算詳細 — 読み方つきで表示</summary>
+        {hasBlocks ? (
+          <div className="mdetail">
+            {blocks.map((b, i) => {
+              if (b.kind === "guide") {
+                const meaning = b.lines.filter((l) => l.startsWith("意味：")).map((l) => l.replace(/^意味：/, ""));
+                const basis = b.lines.filter((l) => l.startsWith("判定根拠：")).map((l) => l.replace(/^判定根拠：/, ""));
+                const caution = b.lines.filter((l) => l.startsWith("注意：")).map((l) => l.replace(/^注意：/, ""));
+                const intro = b.lines.filter((l) => !/^(意味|判定根拠|注意)：/.test(l));
+                return (
+                  <div key={i} className="mcard mcard-guide">
+                    <div className="mcard-title">{b.title}</div>
+                    {intro.map((l, j) => <p key={`i${j}`} className="mcard-intro">{l}</p>)}
+                    {meaning.length > 0 && (
+                      <div className="mrow mrow-meaning">
+                        <span className="mtag">意味</span>
+                        <div>{meaning.map((l, j) => <p key={j}>{l}</p>)}</div>
+                      </div>
+                    )}
+                    {basis.length > 0 && (
+                      <div className="mrow mrow-basis">
+                        <span className="mtag">判定根拠</span>
+                        <div>{basis.map((l, j) => <p key={j}>{l}</p>)}</div>
+                      </div>
+                    )}
+                    {caution.length > 0 && (
+                      <div className="mrow mrow-note">
+                        <span className="mtag">注意</span>
+                        <div>{caution.map((l, j) => <p key={j}>{l}</p>)}</div>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              if (b.kind === "note") {
+                return (
+                  <div key={i} className="mcard mcard-note">
+                    <div className="mcard-title">{b.title}</div>
+                    <ul>{b.lines.map((l, j) => <li key={j}>{l.replace(/^[・]/, "")}</li>)}</ul>
+                  </div>
+                );
+              }
+              // data / ziwei — 등폭 텍스트 유지가 자연스러운 블록
+              return (
+                <div key={i} className={`mcard ${b.kind === "ziwei" ? "mcard-ziwei" : "mcard-data"}`}>
+                  <div className="mcard-title">{b.title}</div>
+                  <pre>{b.lines.join("\n")}</pre>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <pre>{mText ? (containsHangul(mText) ? mText.replace(/[\uac00-\ud7a3]+/g, "") : mText) : ""}</pre>
+        )}
+      </details>
 
       <button className="home" onClick={() => router.push("/")}>← ホームへ戻る</button>
 
@@ -553,6 +613,31 @@ function ResultInner() {
         .manseryeok { margin-top: 26px; }
         .manseryeok summary { font-size: 13px; color: #888; cursor: pointer; }
         .manseryeok pre { margin-top: 10px; background: #F7F7F7; padding: 14px; border-radius: 10px; font-size: 11px; line-height: 1.7; overflow-x: auto; white-space: pre-wrap; }
+        /* ── 만세력 상세 카드 레이아웃 ── */
+        .mdetail { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+        .mcard { background: #fff; border: 1px solid #EEE; border-radius: 12px; padding: 14px 14px 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+        .mcard-title { font-size: 13.5px; font-weight: 800; color: #1a1a1a; margin-bottom: 8px; line-height: 1.5; }
+        .mcard-data { background: #FAFAF7; }
+        .mcard-data .mcard-title { color: #6D4C41; }
+        .mcard-data pre { margin: 0; background: transparent; padding: 0; font-size: 11.5px; line-height: 1.8; white-space: pre-wrap; }
+        .mcard-guide { border-left: 4px solid #8D6E63; }
+        .mcard-intro { font-size: 12.5px; color: #333; line-height: 1.9; margin-bottom: 8px; }
+        .mrow { display: flex; gap: 8px; margin-top: 8px; align-items: flex-start; }
+        .mrow > div { flex: 1; }
+        .mrow p { font-size: 12px; line-height: 1.8; margin: 0; }
+        .mtag { flex-shrink: 0; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-top: 1px; }
+        .mrow-meaning .mtag { background: #E8F5E9; color: #2E7D32; }
+        .mrow-meaning p { color: #33691E; }
+        .mrow-basis .mtag { background: #E3F2FD; color: #1565C0; }
+        .mrow-basis p { color: #0D47A1; }
+        .mrow-note .mtag { background: #FFF3E0; color: #E65100; }
+        .mrow-note p { color: #795548; }
+        .mcard-note { background: #FAFAFA; }
+        .mcard-note ul { margin: 0; padding-left: 16px; }
+        .mcard-note li { font-size: 11.5px; color: #666; line-height: 1.8; }
+        .mcard-ziwei { background: #F5F3FF; border-color: #D1C4E9; }
+        .mcard-ziwei .mcard-title { color: #4527A0; }
+        .mcard-ziwei pre { margin: 0; background: transparent; padding: 0; font-size: 11.5px; line-height: 1.8; white-space: pre-wrap; }
         .home { display: block; width: 100%; margin-top: 24px; padding: 14px; border: 1px solid #E1E1E1; border-radius: 10px; font-size: 14px; font-weight: 600; color: #555; }
         .err { color: #C62828; font-size: 12px; margin-top: 8px; }
       `}</style>

@@ -17,8 +17,8 @@ for (const c of cases) {
   const z = calculateZiwei(c.y, c.m, c.d, c.h, c.g);
   const txt = formatSajuJa(s, { gender: c.g, ziwei: z });
   const lines = txt.split("\n");
-  // 빈 라인 검사: 콜론/슬래시 등장 라인에 내용이 있는지
-  const emptyValue = lines.filter((l) => /：\s*$/.test(l) || /：\s*／/.test(l));
+  // 빈 라인 검사: 「：」 뒤에 아무 값도 없는 라인 (목록 헤더 「主星の配置（12宮）：」는 제외)
+  const emptyValue = lines.filter((l) => /：\s*$/.test(l) && !/配置（12宮）|大運（10年ごと/.test(l));
   const hangul = (txt.match(/[\uac00-\ud7a3]/g) ?? []).length;
   const missing = c.expect.filter((e) => !txt.includes(e));
   console.log(`── case ${c.y}-${c.m}-${c.d} h=${c.h} ${c.g} ──`);

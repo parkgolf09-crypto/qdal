@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { calculateSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
 import { selectYongSin } from "@/engine/yong-sin-calculator";
-import { formatSajuJa } from "@/lib/manseryeok-ja";
+import { formatSajuJa, splitDetailForDisplay } from "@/lib/manseryeok-ja";
 import { calculateZiwei } from "@/engine/ziwei-engine";
 import {
   analyzeAllNayin,
@@ -91,7 +91,10 @@ export async function POST(req: NextRequest) {
       interpretation,
       yearlyLuck,
       advancedText,
+      /** 원자료+해설+자미두수가 포함된 전체 텍스트 (PDF·GPT 등에서 사용) */
       manseryeokText,
+      /** 화면 카드 렌더링용 구조 분해 (원자료/대화형 해설/주의사항/자미두수) */
+      manseryeokBlocks: splitDetailForDisplay(manseryeokText),
       ziwei,
     });
   } catch (e: unknown) {
