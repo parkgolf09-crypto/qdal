@@ -141,10 +141,10 @@ export function buildMonthlySummary(
   const isMinor = age < 18;
   const ageGroup = ageGroupOf(age);
 
-  // 현재 대운
+  // 현재 대운 (미착수 시에는 대운 문구를 아예 넣지 않는다 — 빈 괄호 방지)
   const cur = saju.majorLuck.find((d) => d.startAge <= age && age <= d.endAge);
   const curTenGodJa = cur ? (TEN_GOD_JA[cur.tenGod.name]?.short ?? cur.tenGod.name) : "";
-  const currentDaeyun = cur ? `${cur.startAge}〜${cur.endAge}歳の${curTenGodJa}の時期` : "";
+  const currentDaeyun = cur ? `現在は${cur.startAge}〜${cur.endAge}歳の${curTenGodJa}の時期` : "";
 
   // 특수 일수 계산 — 일지 브랜치 기준
   const dayBranchIdx = saju.dayPillar.branchIndex;
@@ -176,7 +176,7 @@ export function buildMonthlySummary(
   const mpJa = cal.monthPillar;
 
   // ── 테마·후크 ──
-  const monthlyTheme = `${namePart}（${ageGroup}・現在は${currentDaeyun}）にとって、${targetYear}年${targetMonth}月は「${t.theme}」と読めます。`;
+  const monthlyTheme = `${namePart}（${[ageGroup, currentDaeyun].filter(Boolean).join("・")}）にとって、${targetYear}年${targetMonth}月は「${t.theme}」と読めます。`;
 
   const hook1 = `今月の月柱「${mpJa}」は、あなたの日干「${dayMasterJa}」との組み合わせがテーマ。${t.flow.split("。")[0]}。`;
   const hook2 = bestTop.length > 0
