@@ -890,9 +890,13 @@ export function calcVoidBranches(stemIdx: number, branchIdx: number): string[] {
 export function calcSinsal(
   yearBranchIdx: number, dayBranchIdx: number, dayStemIdx: number,
   allBranchIdxs: number[],
+  monthBranchIdx?: number,
+  allStemIdxs?: number[],
 ): Sinsal[] {
   const labels = ["년지", "월지", "일지", "시지"];
   const sinsalMap = new Map<string, Sinsal>();
+  const stemLabels = ["년간", "월간", "일간", "시간"];
+  const stemsByPillar = allStemIdxs ?? [];
 
   const addIf = (targetBranch: number, name: string, han: string, type: "길신" | "흉살", desc: string, kw: string[]) => {
     const found: string[] = [];
@@ -990,34 +994,63 @@ export function calcSinsal(
     }
   }
 
-  {
-    const found: string[] = [];
-    allBranchIdxs.forEach((b, i) => { if (b === 4 || b === 5) found.push(labels[i]); });
-    if (found.length > 0 && !sinsalMap.has("천덕귀인_0")) {
-      sinsalMap.set("천덕귀인_0", {
-        name: "천덕귀인", han: "天德貴人", type: "길신",
-        description: "하늘의 덕으로 화를 복으로 바꿈", keywords: ["덕","화복전환","구원"], foundIn: found,
-      });
-    }
-  }
 
+
+  // ── 天德貴人：월지(月支) 기준 고전 표준표 — "정정곤궁, 삼임사신동, 오건갑상, 계간민봉, 병십거을, 자공축경중"
+  //   寅→丁 卯→申 辰→壬 巳→辛 午→亥 未→甲 申→癸 酉→寅 戌→丙 亥→乙 子→巳 丑→庚
+  //   (천간 후보는 사주 천간과, 지지 후보는 사주 지지와 대조)
+  // ── 月德貴人：寅午戌月→丙, 申子辰月→壬, 巳酉丑月→庚, 亥卯未月→甲 (천간만)
   {
-    const found: string[] = [];
-    allBranchIdxs.forEach((b, i) => { if (b === 8 || b === 9) found.push(labels[i]); });
-    if (found.length > 0 && !sinsalMap.has("월덕귀인_0")) {
-      sinsalMap.set("월덕귀인_0", {
-        name: "월덕귀인", han: "月德貴人", type: "길신",
-        description: "달의 덕으로 부드러운 귀인운", keywords: ["부드러운귀인","덕","보호"], foundIn: found,
-      });
+    const m = monthBranchIdx ?? -1;
+    if (m >= 0) {
+      const TENTOKU: Record<number, { stems: number[]; branches: number[] }> = {
+        2: { stems: [3], branches: [] },   // 寅月 → 丁
+        3: { stems: [], branches: [8] },   // 卯月 → 申
+        4: { stems: [8], branches: [] },   // 辰月 → 壬
+        5: { stems: [7], branches: [] },   // 巳月 → 辛
+        6: { stems: [], branches: [11] },  // 午月 → 亥
+        7: { stems: [0], branches: [] },   // 未月 → 甲
+        8: { stems: [9], branches: [] },   // 申月 → 癸
+        9: { stems: [], branches: [2] },   // 酉月 → 寅
+        10: { stems: [2], branches: [] },  // 戌月 → 丙
+        11: { stems: [1], branches: [] },  // 亥月 → 乙
+        0: { stems: [], branches: [5] },   // 子月 → 巳
+        1: { stems: [6], branches: [] },   // 丑月 → 庚
+      };
+      const WOLTOKU: Record<number, number[]> = {
+        2: [2], 6: [2], 10: [2],   // 寅午戌月 → 丙
+        8: [8], 0: [8], 4: [8],    // 申子辰月 → 壬
+        5: [6], 9: [6], 1: [6],    // 巳酉丑月 → 庚
+        11: [0], 3: [0], 7: [0],   // 亥卯未月 → 甲
+      };
+      const tt = TENTOKU[m];
+      if (tt) {
+        const found: string[] = [];
+        stemsByPillar.forEach((s, i) => { if (tt.stems.includes(s)) found.push(stemLabels[i]); });
+        allBranchIdxs.forEach((b, i) => { if (tt.branches.includes(b)) found.push(labels[i]); });
+        if (found.length > 0) {
+          sinsalMap.set("천덕귀인", {
+            name: "천덕귀인", han: "天德貴人", type: "길신",
+            description: "하늘의 덕으로 화를 복으로 바꿈", keywords: ["덕","화복전환","구원"], foundIn: found,
+          });
+        }
+      }
+      const wantW = WOLTOKU[m] ?? [];
+      if (wantW.length) {
+        const foundW: string[] = [];
+        stemsByPillar.forEach((s, i) => { if (wantW.includes(s)) foundW.push(stemLabels[i]); });
+        if (foundW.length > 0) {
+          sinsalMap.set("월덕귀인", {
+            name: "월덕귀인", han: "月德貴人", type: "길신",
+            description: "달의 덕으로 부드러운 귀인운", keywords: ["부드러운귀인","덕","보호"], foundIn: foundW,
+          });
+        }
+      }
     }
   }
 
   return [...sinsalMap.values()];
 }
-
-// ================================================================
-// 15. 오행 분석
-// ================================================================
 
 export function analyzeElements(yearP: Pillar, monthP: Pillar, dayP: Pillar, hourP: Pillar | null): ElementCount {
   const count: ElementCount = { 목:0, 화:0, 토:0, 금:0, 수:0 };
@@ -1152,7 +1185,7 @@ export function calculateSaju(
 
   const majorLuck = calcMajorLuck(yearP.stemIndex, monthP.stemIndex, monthP.branchIndex, dayP.stemIndex, gender, year, month, day, h);
   const voidBranches = calcVoidBranches(dayP.stemIndex, dayP.branchIndex);
-  const sinsal = calcSinsal(yearP.branchIndex, dayP.branchIndex, dayP.stemIndex, allBranches);
+  const sinsal = calcSinsal(yearP.branchIndex, dayP.branchIndex, dayP.stemIndex, allBranches, monthP.branchIndex, allStems);
   const elementCount = analyzeElements(yearP, monthP, dayP, hourP);
   const elementStrength = analyzeElementStrength(elementCount, monthP.branch.element);
   const gyeokGuk = determineGyeokGuk(monthP.branchIndex, dayP.stemIndex, monthP.stemIndex, allStems);

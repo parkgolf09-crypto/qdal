@@ -212,9 +212,66 @@ console.log("\n=== 5-2) 사용자 케이스 전체 명식 앵커 (2026-02-01 05�
 }
 
 // ══════════════════════════════════════════════════
-// 6) fromJDN ↔ solarToLunar 역변환 일관성
+// 6) 천덕귀인·월덕귀인 표준표 테스트 (월지 기준 — 재발 방지)
+//    천덕: 寅→丁 卯→申 辰→壬 巳→辛 午→亥 未→甲 申→癸 酉→寅 戌→丙 亥→乙 子→巳 丑→庚
+//    월덕: 寅午戌月→丙 申子辰月→壬 巳酉丑月→庚 亥卯未月→甲
 // ══════════════════════════════════════════════════
-console.log("\n=== 6) JDN 역변환 테스트 ===");
+console.log("\n=== 6) 천덕귀인·월덕귀인 표준표 테스트 ===");
+{
+  // (a) 2026-02-01 (丑月, 천간 乙己丙辛): 丑月→천덕 庚 없음 → 천덕귀인 미성립이어야 함
+  const r1 = calculateSaju(2026, 2, 1, 5, "남");
+  check("丑月(2026-02-01) 천덕귀인 미성립 (庚 없음)",
+    !r1.sinsal.some((s) => s.name === "천덕귀인"),
+    `실제: ${r1.sinsal.map((s) => s.name).join(",")}`);
+
+  // (b) 丑月에 천간 庚이 있으면 천덕귀인 성립: 2026-01-20 (丑月 시작 후) 정오 — 월주 己丑 예상, 일간 확인 후 판정
+  //    대신 확정 케이스: 戌月(10월) → 천덕 丙, 월덕 丙 — 천간에 丙이 있으면 둘 다 성립
+  //    1990-10-15 (술월): 월주 丙戌 예상 → 천덕(丙)·월덕(丙) 둘 다 성립해야 함
+  const r2 = calculateSaju(1990, 10, 15, 12, "남");
+  const monthIsXu = ganji(r2.monthPillar) === "丙戌" || ganji(r2.monthPillar) === "戊戌" || ganji(r2.monthPillar) === "庚戌" || ganji(r2.monthPillar) === "壬戌" || ganji(r2.monthPillar) === "甲戌";
+  if (monthIsXu) {
+    const hasBing = [r2.yearPillar, r2.monthPillar, r2.dayPillar, r2.hourPillar].some((p) => p && p.stem.han === "丙");
+    check("戌月 천덕귀인 = 丙 존재 시 성립", r2.sinsal.some((s) => s.name === "천덕귀인") === hasBing,
+      `월주 ${ganji(r2.monthPillar)}, 丙 존재 ${hasBing}, 천덕 ${r2.sinsal.some((s) => s.name === "천덕귀인")}`);
+  }
+
+  // (c) 월덕귀인: 2026-02-01 丑月 → 월덕 庚 — 천간에 庚 없음 → 미성립
+  check("丑月(2026-02-01) 월덕귀인 미성립 (庚 없음)",
+    !r1.sinsal.some((s) => s.name === "월덕귀인"),
+    `실제: ${r1.sinsal.map((s) => s.name).join(",")}`);
+
+  // (d) 불변식: 천덕귀인이 성립한 사주는 월지에 따른 후보(간/지)가 실제로 존재해야 함
+  //    (엉뼈 위치·무관 규칙 금지 — 과거 "辰·巳 아무거나" 버그 재발 방지)
+  const TENTOKU: Record<number, { stems: string[]; branches: string[] }> = {
+    2: { stems: ["丁"], branches: [] }, 3: { stems: [], branches: ["申"] },
+    4: { stems: ["壬"], branches: [] }, 5: { stems: ["辛"], branches: [] },
+    6: { stems: [], branches: ["亥"] }, 7: { stems: ["甲"], branches: [] },
+    8: { stems: ["癸"], branches: [] }, 9: { stems: [], branches: ["寅"] },
+    10: { stems: ["丙"], branches: [] }, 11: { stems: ["乙"], branches: [] },
+    0: { stems: [], branches: ["巳"] }, 1: { stems: ["庚"], branches: [] },
+  };
+  let invariantOk = true;
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(2024, 0, 1);
+    d.setDate(d.getDate() + i * 6); // 6일 간격 60표본 — 1년 전체 커버
+    const rr = calculateSaju(d.getFullYear(), d.getMonth() + 1, d.getDate(), 12, "남");
+    const tentei = rr.sinsal.find((s) => s.name === "천덕귀인");
+    if (!tentei) continue;
+    const mb = rr.monthPillar.branch.han;
+    const want = TENTOKU[branch(mb)];
+    if (!want) { invariantOk = false; break; }
+    const pillars = [rr.yearPillar, rr.monthPillar, rr.dayPillar, rr.hourPillar];
+    const stemHit = want.stems.some((h) => pillars.some((p) => p && p.stem.han === h));
+    const branchHit = want.branches.some((h) => pillars.some((p) => p && p.branch.han === h));
+    if (!stemHit && !branchHit) { invariantOk = false; break; }
+  }
+  check("천덕귀인 60표본 불변식 (월지 표준표 일치)", invariantOk);
+}
+
+// ══════════════════════════════════════════════════
+// 7) fromJDN ↔ solarToLunar 역변환 일관성
+// ══════════════════════════════════════════════════
+console.log("\n=== 7) JDN 역변환 테스트 ===");
 const jdnCheck = fromJDN(2448027); // 1990-05-15 (toJDN(1990,5,15,12) 값)
 check("fromJDN(2448027) = 1990-05-15",
   jdnCheck.year === 1990 && jdnCheck.month === 5 && jdnCheck.day === 15,
