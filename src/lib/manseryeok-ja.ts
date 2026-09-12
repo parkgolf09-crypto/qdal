@@ -68,10 +68,15 @@ function nayinJa(n: { label?: string; labelHanja?: string } | undefined): string
 export function formatSajuJa(r: SajuResult): string {
   const L: string[] = [];
 
-  // ── 1) 날짜 ──
+  // ── 1) 날짜 ── 고객 입력 양력 기준 + 음력 병기
+  const sol = r.solarDate ?? null;
+  const lun = r.lunarDate;
+  const dateLine = sol
+    ? `${sol.year}年${sol.month}月${sol.day}日生まれ（旧暦：${lun.year}年${lun.month}月${lun.day}日${lun.isLeapMonth ? "・閏月" : ""}）`
+    : `${lun.year}年${lun.month}月${lun.day}日（旧暦${lun.isLeapMonth ? "・閏月" : ""}）`;
   L.push(SEP);
   L.push(`四柱推命　命式詳細`);
-  L.push(`生年月日：${r.lunarDate.year}年${r.lunarDate.month}月${r.lunarDate.day}日（旧暦${r.lunarDate.isLeapMonth ? "・閏月" : ""}）`);
+  L.push(`生年月日：${dateLine}`);
   L.push(SEP);
   L.push("");
 

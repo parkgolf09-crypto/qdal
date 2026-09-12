@@ -17,7 +17,8 @@ interface SajuPayload {
     elementCount: { 목: number; 화: number; 토: number; 금: number; 수: number };
     sinsal: { name: string; type: string; description: string }[];
     majorLuck: { order: number; startAge: number; endAge: number; pillar: Pillar; tenGod: { name: string } }[];
-    lunarDate: { year: number; month: number; day: number };
+    lunarDate: { year: number; month: number; day: number; isLeapMonth?: boolean } | null;
+    solarDate?: { year: number; month: number; day: number } | null;
   };
   yongSin: { summary?: string; finalSelection?: { element?: string; tenGod?: string } };
   yearlyLuck: { year: number; stem: Stem; branch: Stem; tenGod: { name: string } }[];
@@ -238,7 +239,7 @@ function ResultInner() {
       <h1 className="ttl">四柱推命 鑑定結果</h1>
       {product && (
         <p className="sub">
-          {userName ? `${userName} 様 · ` : ""}{product.name} · {s.lunarDate.year}.{s.lunarDate.month}.{s.lunarDate.day}（旧暦）
+          {userName ? `${userName} 様 · ` : ""}{product.name} · {s.solarDate ? `${s.solarDate.year}.${s.solarDate.month}.${s.solarDate.day}生まれ` : ""}{s.lunarDate ? `（旧暦 ${s.lunarDate.year}.${s.lunarDate.month}.${s.lunarDate.day}）` : ""}
         </p>
       )}
 
@@ -250,7 +251,7 @@ function ResultInner() {
         >
           <div className="cs-head">
             <span className="cs-product">{userName ? `${userName} 様` : product.name}</span>
-            <span className="cs-date">{s.lunarDate.year}.{s.lunarDate.month}.{s.lunarDate.day}（旧暦）</span>
+            <span className="cs-date">{s.solarDate ? `${s.solarDate.year}.${s.solarDate.month}.${s.solarDate.day}生まれ` : ""}{s.lunarDate ? `（旧暦 ${s.lunarDate.year}.${s.lunarDate.month}.${s.lunarDate.day}）` : ""}</span>
           </div>
           <div className="cs-body">
             <h2 className="cs-title">鑑定レポート</h2>

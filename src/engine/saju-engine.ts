@@ -194,6 +194,8 @@ export interface SajuResult {
   elementStrength: ElementStrength[];
   gyeokGuk: GyeokGukResult | null;
   lunarDate: LunarDate;
+  /** 고객이 입력한 양력 생년월일 (표시용 — lunarDate는 변환된 음력) */
+  solarDate?: LunarDate;
   interpretation: {
     dayMaster: StemInterpretation;
     yearBranch: BranchInterpretation;
@@ -1139,7 +1141,7 @@ export function calculateSaju(
     branchRelations, stemRelations, hiddenStems,
     majorLuck, voidBranches, sinsal,
     elementCount, elementStrength, gyeokGuk,
-    lunarDate, interpretation,
+    lunarDate, solarDate: { year, month, day, isLeapMonth: false }, interpretation,
   };
 }
 
