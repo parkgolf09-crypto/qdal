@@ -34,15 +34,21 @@ export async function saveCustomerEmail(email: string, source = "checkout"): Pro
   }
 
   const key = apiKey()!;
+  // sb_publishable_* 키는 anon 역할로 매핑됨. Bearer에 같은 키를 넣으면 Supabase가
+  // 이를 invalid JWT로 처리해 401이 되므로 apikey 헤더만 사용한다 (service_role 키는
+  // JWT이므로 Bearer가 정상 — 키 종류에 따라 헤더를 다르게 구성).
+  const isServiceRole = key.startsWith("sb_secret_") || SERVICE_KEY === key;
+  const headers: Record<string, string> = {
+    apikey: key,
+    "Content-Type": "application/json",
+    Prefer: "resolution=merge-duplicates", // 이메일 unique — 중복 시 skip
+  };
+  if (isServiceRole) headers.Authorization = `Bearer ${key}`;
+
   try {
     const res = await fetch(`${URL}/rest/v1/customer_emails`, {
       method: "POST",
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates", // 이메일 unique — 중복 시 skip
-      },
+      headers,
       body: JSON.stringify({ email: normalized, source }),
     });
     if (res.ok || res.status === 409) return { saved: true };

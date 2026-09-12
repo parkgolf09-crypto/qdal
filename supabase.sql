@@ -14,6 +14,11 @@ create table if not exists public.customer_emails (
 -- 2) ROW LEVEL SECURITY 활성화
 alter table public.customer_emails enable row level security;
 
+-- 2-1) anon/authenticated 역할에 테이블 권한 부여 (RLS 정책과 별개로 필요)
+--      PostgREST는 anon 역할로 접근하므로 insert/select 권한이 있어야 RLS 정책이 평가됨
+--      (merge-duplicates upsert는 충돌 시 update 시도 → update 권한도 필요)
+grant insert, select, update on public.customer_emails to anon, authenticated;
+
 -- 3) 공개 키(sb_publishable_...)로 서버가 insert할 수 있는 정책
 --    - insert만 허용 (읽기/수정/삭제 불가 → 이메일 유출 방지)
 --    - 이메일 형식 체크 포함
@@ -38,3 +43,8 @@ create index if not exists idx_customer_emails_email on public.customer_emails(e
 create index if not exists idx_customer_emails_created on public.customer_emails(created_at desc);
 
 -- 확인: select * from public.customer_emails_count;
+
+-- ============================================================
+-- [추가] 권한 문제(42501) 발생 시 아래 2줄만 다시 실행하세요.
+-- ============================================================
+grant insert, select on public.customer_emails to anon, authenticated;
