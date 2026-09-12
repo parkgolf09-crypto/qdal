@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import OpenAI from "openai";
-import { CHAPTERS, PRODUCT_CHAPTERS, PRODUCT_CONTEXT, SYSTEM_PROMPT, type ProductTier } from "@/lib/chapters";
-import { buildSajuDataJson, buildCompatJson, type SajuDataJson } from "@/lib/saju-json";
+import { chaptersForTier, resolveTier, isProductTier } from "@/lib/product-mapping";
+import { generateChapters } from "@/lib/chapters-runtime";
+import { buildSajuDataJson, buildCompatJson } from "@/lib/saju-json";
 import type { SajuResult } from "@/engine/saju-engine";
 import type { YongSinResult } from "@/engine/yong-sin-calculator";
 
@@ -9,6 +9,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
+/**
+ * POST /api/report — (레거시 호환 라우트)
+ * 클라이언트가 기존 계약(sajuJson + tier)으로 호출하는 경우를 위해 유지한다.
+ * 새 통합 라우트는 /api/saju/report 를 사용한다.
+ */
 function err(msg: string, status = 400) {
   return NextResponse.json({ error: msg }, { status });
 }
@@ -21,7 +26,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const tier = (typeof body.tier === "string" && body.tier in PRODUCT_CHAPTERS ? body.tier : "basic") as ProductTier;
+    // productId 우선, 없으면 tier로 정규화 (매핑 불일치 원천 차단)
+    const tier = resolveTier({ productId: body.productId, tier: body.tier });
     const saju = body.saju as SajuResult | undefined;
     const yongSin = body.yongSin as YongSinResult | undefined;
     const yearlyLuck = (body.yearlyLuck ?? []) as { year: number; stem: { han: string }; branch: { han: string }; tenGod: { name: string } }[];
@@ -31,15 +37,11 @@ export async function POST(req: NextRequest) {
       | { sajuA: SajuResult; sajuB: SajuResult; genderA: string; genderB: string; score?: number; grade?: string }
       | undefined;
 
+    if (!isProductTier(tier)) return err("잘못된 tier 값입니다");
     if (!saju && !compat) return err("saju 데이터가 필요합니다");
     if (saju && (!saju.yearPillar || !saju.dayPillar)) {
       return err("saju 데이터가 올바르지 않습니다 (사주 계산을 먼저 수행하세요)");
     }
-
-    const openai = new OpenAI({ apiKey });
-
-    // ── 상품 컨텍스트 (시스템 프롬프트에 상품 성격 주입) ──
-    const systemPrompt = SYSTEM_PROMPT + "\n\n【今回の鑑定】\n" + PRODUCT_CONTEXT[tier];
 
     // ── 원국 JSON 구성 ──
     let sajuJson: Record<string, unknown>;
@@ -51,48 +53,16 @@ export async function POST(req: NextRequest) {
     } else {
       return err("saju/yongSin 데이터가 필요합니다");
     }
-    const sajuJsonText = JSON.stringify(sajuJson, null, 2);
 
-    // ── 상품 → 챕터 목록 ──
-    const chapterIds = PRODUCT_CHAPTERS[tier];
-    const chapters = chapterIds.map((id) => CHAPTERS[id]).filter(Boolean);
+    // ── 상품 → 챕터 목록 (매핑 테이블 단일 출처) ──
+    const chapters = chaptersForTier(tier);
 
-    // ── 순차 호출 (연속성: 이전 챕터 요약 전달) ──
-    const results: { id: string; title: string; content: string; targetChars: number }[] = [];
-    let prevSummary = "";
-
-    for (const ch of chapters) {
-      const userPrompt = [
-        `【お客様】${userName || "ゲスト"} 様`,
-        `【章】${ch.title}（目標文字数: 約${ch.targetChars}字）`,
-        "",
-        "【命式データ（計算エンジンが出力した原局 JSON）】",
-        sajuJsonText,
-        "",
-        prevSummary ? `【前章までの要約（重複を避け、連続性を保ってください）】\n${prevSummary}` : "",
-        "",
-        `【この章の解釈指示】\n${ch.instruction}`,
-        "",
-        "上記の指示に従い、章タイトル「" + ch.title + "」で本章を執筆してください。",
-      ].filter(Boolean).join("\n");
-
-      const completion = await openai.chat.completions.create({
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.7,
-        top_p: 0.9,
-        max_tokens: Math.min(Math.round(ch.targetChars * 1.6), 4000),
-      });
-
-      const content = completion.choices[0]?.message?.content ?? "";
-      results.push({ id: ch.id, title: ch.title, content, targetChars: ch.targetChars });
-
-      // 연속성 유지: 마지막 300자를 다음 챕터에 전달
-      prevSummary = content.slice(-300);
-    }
+    // ── 공용 생성기: 품질 검증 + 재시도 + 연속성 유지 ──
+    const results = await generateChapters(
+      apiKey,
+      chapters,
+      { sajuJsonText: JSON.stringify(sajuJson, null, 2), userName, tier }
+    );
 
     return NextResponse.json({
       tier,
@@ -101,13 +71,15 @@ export async function POST(req: NextRequest) {
       sajuJson,
     });
   } catch (e: unknown) {
-    const raw = e instanceof Error ? e.message : "GPT 해석 오류";
-    let msg = raw;
-    if (raw.includes("429") || raw.toLowerCase().includes("no credits")) {
-      msg = "OpenAI 크레딧이 소진되었습니다. platform.openai.com에서 결제 수단/크레딧을 확인하세요. (429)";
+    const raw = e instanceof Error ? e.message : "GPT report error";
+    // 고객에게는 일본어 안내만 노출. 기술 상세는 서버 로그에만 기록.
+    let msg = "現在レポートを生成できない状態です。しばらくしてからもう一度お試しください。";
+    if (raw.includes("429") || raw.toLowerCase().includes("no credits") || raw.includes("insufficient_quota")) {
+      msg = "大変申し訳ございません。現在鑑定文の生成環境が混み合っております。時間をおいてもう一度お試しください。";
     } else if (raw.includes("401")) {
-      msg = "OPENAI_API_KEY가 유효하지 않습니다. .env.local 또는 시스템 환경변수를 확인하세요. (401)";
+      msg = "大変申し訳ございません。鑑定システムの設定に問題があります。運営までお問い合わせください。";
     }
+    console.error("[report] raw error:", raw);
     return err(msg, 502);
   }
 }

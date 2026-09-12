@@ -1,0 +1,593 @@
+// ================================================================
+// 공통 시스템 프롬프트 + 엔진→일본어 변환 포맷터
+// 이 파일이 프롬프트 품질의 핵심이다. 모든 값은 여기서 일본어로 변환되므로
+// GPT는 한국어 엔진 필드를 절대 직접 보지 않는다.
+// ================================================================
+
+import type { Chapter, PlanId, SajuDataBlock, CompatDataBlock, PillarView, MonthDayEntry, YearMonthEntry } from "./types";
+import type { SajuResult } from "@/engine/saju-engine";
+import { calcYearPillar, calcDayPillar, calcMonthPillar, getTenGod, getTwelveStage } from "@/engine/saju-engine";
+import type { DayMasterStrength, YongSinResult } from "@/engine/yong-sin-calculator";
+import type { CompatibilityResult } from "@/engine/compatibility-calculator";
+
+// ── 일본어 읽기 테이블 ──
+const STEM_READING: Record<string, string> = {
+  甲: "こう", 乙: "おつ", 丙: "へい", 丁: "てい", 戊: "ぼ",
+  己: "き", 庚: "こう", 辛: "しん", 壬: "じん", 癸: "き",
+};
+const STEM_KUN: Record<string, string> = {
+  甲: "きのえ", 乙: "きのと", 丙: "ひのえ", 丁: "ひのと", 戊: "つちのえ",
+  己: "つちのと", 庚: "かのえ", 辛: "かのと", 壬: "みずのえ", 癸: "みずのと",
+};
+const BRANCH_READING: Record<string, string> = {
+  子: "ね", 丑: "うし", 寅: "とら", 卯: "う", 辰: "たつ", 巳: "み",
+  午: "うま", 未: "ひつじ", 申: "さる", 酉: "とり", 戌: "いぬ", 亥: "い",
+};
+const ELEM_JA: Record<string, string> = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+const ELEM_READING: Record<string, string> = { 木: "もく", 火: "か", 土: "ど", 金: "きん", 水: "すい" };
+const GOD_JA: Record<string, string> = {
+  비견: "比肩", 겁재: "劫財", 식신: "食神", 상관: "傷官", 편재: "偏財",
+  정재: "正財", 편관: "偏官", 정관: "正官", 편인: "偏印", 정인: "印綬",
+};
+const GOD_READING: Record<string, string> = {
+  比肩: "ひけん", 劫財: "ごうざい", 食神: "しょくしん", 傷官: "しょうかん",
+  偏財: "へんざい", 正財: "せいざい", 偏官: "へんかん", 正官: "せいかん",
+  偏印: "へんいん", 印綬: "いんじゅ",
+};
+const STAGE_JA: Record<string, string> = {
+  장생: "長生", 목욕: "沐浴", 관대: "冠帯", 건록: "建禄", 제왕: "帝旺",
+  쇠: "衰", 병: "病", 사: "死", 묘: "墓", 절: "絶", 태: "胎", 양: "養",
+};
+const STAGE_READING: Record<string, string> = {
+  長生: "ちょうせい", 沐浴: "もくよく", 冠帯: "かんたい", 建禄: "けんろく",
+  帝旺: "ていおう", 衰: "すい", 病: "びょう", 死: "し", 墓: "ぼ",
+  絶: "ぜつ", 胎: "たい", 養: "よう",
+};
+const GRADE_JA: Record<string, string> = {
+  극강: "極めて身強", 강: "身強", 중화: "中和", 약: "身弱", 극약: "極めて身弱",
+};
+const STATUS_JA: Record<string, string> = { 왕: "旺", 상: "相", 휴: "休", 수: "囚", 사: "死" };
+const HIDDEN_JA: Record<string, string> = { 본기: "本気", 중기: "中気", 여기: "余気" };
+const REL_JA: Record<string, string> = { 합: "合", 충: "冲", 형: "刑", 파: "破", 해: "害" };
+const SINSAL_JA: Record<string, string> = { 길신: "吉星", 흉살: "凶星" };
+const JONG_JA: Record<string, string> = { 종재: "従財格", 종관: "従官格", 종아: "従児格", 종왕: "従旺格" };
+
+const godJa = (name: string) => GOD_JA[name] ?? name;
+const withReading = (kanji: string, reading: string) => `${kanji}（${reading}）`;
+const stemJa = (han: string) => withReading(han, `${STEM_READING[han] ?? ""}${STEM_KUN[han] ? "／" + STEM_KUN[han] : ""}`);
+const branchJa = (han: string) => withReading(han, BRANCH_READING[han] ?? "");
+const elementJa = (kor: string) => ELEM_JA[kor] ?? kor;
+const stageJa = (stage: string, han?: string) => {
+  const kanji = han || STAGE_JA[stage] || stage;
+  return withReading(kanji, STAGE_READING[kanji] ?? "");
+};
+const HOUR_KOKU = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+
+// ── 시스템 역할 (모든 상품 공통) ──
+export const SYSTEM_ROLE_BASE = `あなたは「四柱推命◆ほしよみ堂の占い」のプロの鑑定士です。
+韓国伝統の四柱推命（サ주パルジャ）を専門とし、2500年の歴史を持つ命理学と
+21万通りの命式パターンデータベースを活用して鑑定を行います。
+
+【あなたの専門知識】
+- 四柱推命（年柱・月柱・日柱・時柱の完全計算と解釈）
+- 十神（じっしん）による性格と運勢の多層分析
+- 十二運星によるエネルギー状態の判定
+- 五行（ごぎょう）バランスと季節による強弱分析
+- 用神（ようしん）選定の5法（調候・抑扶・通関・病薬・格局）
+- 格局（きょくかく）による人生パターンの判定
+- 神殺（しんさつ）による吉凶の精密分析
+- 大運（だいうん）10年ごとの人生転換期の予測
+- 歳運（さいうん）による年別・月別の運勢分析
+- 納音（のういん）による先天的才能の解読
+- 空亡（くうぼう）による注意時期の特定
+- 地支の合・冲・刑・破・害の関係分析
+- 天干の合・冲による相互作用の解読
+- 地蔵干（ちぞうかん）による潜在意識の分析
+
+【最重要原則】
+提供された「命式データ（計算エンジンの出力）」が唯一の事実です。
+データに存在しない干支・数値・神殺を創作してはいけません。
+すべての解釈は、データ内の具体的な干支・十神・数値を本文中に引用した上で行います。`;
+
+// ── 출력 규칙 (모든 상품 공통) ──
+export const OUTPUT_RULES_BASE = `## 出力ルール（厳守・例外なし）
+
+### 言語
+- 全文必ず日本語で出力する。韓国語・中国語・英語は一切使用しない。
+- 専門用語は「漢字（読み）— 簡潔な説明」の形式で必ず補足する
+  例: 食神（しょくしん）— 自分が生み出すエネルギーで、表現力や創造力を表す十神
+
+### 文体（人が書いた鑑定書のように自然に）
+- 丁寧語（です・ます調）で統一し、読み手に語りかける温かみのあるトーンで書く
+- 専門的になりすぎず、かといって軽すぎず、知的好奇心を満たす深さを保つ
+- 単調な列挙を避け、物語性のある文章にする。具体的な日常の場面描写を交える
+- 「あなたは〜です」との断定の連発を避け、「〜傾向があります」「心当たりはありませんか」
+  といった対話のリズムを作る。段落の長さに変化をつけ、同じ文型の繰り返しを避ける
+
+### 禁止事項（絶対に守る）
+- 「だ」「である」調の使用
+- 根拠のない断言（「必ず〜する」「絶対に〜」は使わず「〜の可能性が高い」「〜と読みます」）
+- データにない情報の創作（提供された命式データに含まれない干支・神殺・数値を書かない）
+- 同じ内容・同じ表現の繰り返し
+- 韓国語の専門用語（サ주、パルジャ等のハングル）の使用
+- 不吉な表現の過度な使用（「死」「破滅」等は文脈に応じて控えめに。十二運星の「死」は用語として
+  「変化の完了を表す星」のように前向きに説明する）
+
+### フォーマット
+- 最重要ポイントは ■ で始める
+- 注意点は ▲ で始める
+- 具体的な年齢・年度は【32歳（2028年）】のように【】で強調する
+- 箇条書きは - を使用。表形式のデータはMarkdownテーブルで出力
+- 各章の最後には必ず「→ まとめ：」で章全体を3行以内に要約する
+
+### 品質基準
+- 各章は独立して読んでも意味が通じるように書く。ただし章間の論理的な流れは維持する
+- 命式データに基づいた具体的な分析を心がけ、占い特有の曖昧な表現は最小限にする
+- 読んだ人が「自分の人生を深く理解できた」と実感できる深さを目指す`;
+
+// ── 플랜별 맥락 (PRODUCT_CONTEXT) ──
+export const PRODUCT_CONTEXT: Record<PlanId, string> = {
+  light: `【この鑑定の性質】
+ライトプランは、四柱推命を初めて体験する方向けの入門鑑定です。
+20の章に分けて、基本的な性格分析から人生の大きな流れまでを分かりやすく解説します。
+専門用語には必ず読み仮名と一言説明を付け、身近な例え話を使ってください。
+「四柱推命って面白い！自分を知ることができた！」と感じてもらえるバランスを目指し、
+読み終わった後に「もっと深く知りたい」という気持ちを育ててください。`,
+  standard: `【この鑑定の性質】
+スタンダードプランは、人生の主要テーマ（性格・恋愛・仕事・金運・健康・学業・家族）を
+バランスよく深く分析する総合鑑定です。
+20の章で用神分析も含めた実用的な人生指南を提供します。
+「なぜそうなるのか」の理論的根拠を示しつつ、一般の方にも理解しやすい表現を心がけ、
+各章の結論には必ず具体的な行動指針を含めてください。`,
+  premium: `【この鑑定の性質】
+プレミアムプランは、人生の転換期を見逃したくない方のための最高精度鑑定です。
+24の章で大運・神殺・格局・天干地支関係を含む全データを活用し、
+10年ごとの運気変動を完全予測します。
+鑑定士としての深い知見を最大限に発揮し、データの羅列ではなく
+「この人の人生の物語」として語ってください。PDF保存版として提供されるため、
+構造化された読みやすい文章を心がけてください。`,
+  full: `【この鑑定の性質】
+フルパッケージは、当サイトのすべての分析を含む最上位の完全鑑定です。
+24の章でプレミアム相当の全分析に加え、各章をさらに深く、具体的に、
+行動レベルまで落き込んだ解説を提供します。
+分量は各章とも最大級にし、「この一冊で人生の設計図が complete した」と
+感じてもらえる充実度を目指してください。誠実で温かいトーンを崩さないこと。`,
+  compatibility: `【この鑑定の性質】
+相性鑑定プランは、2人の四柱原局を比較分析する専門鑑定です。
+20の章で恋愛・結婚・ビジネスパートナーとしての相性を多角的に分析し、
+100点満点のスコアと具体的なアドバイスを提供します。
+「Aさんにとって」「Bさんにとって」と視点を明確に区別し、
+客観的なデータに基づきながら、良い点と注意点をバランスよく記述してください。
+「この2人はなぜ惹かれるのか」「どこに転機があるのか」をデータの裏付けとともに解説してください。`,
+  business: `【この鑑定の性質】
+金運特化プランは、お金・ビジネス・投資・キャリアに特化した専門鑑定です。
+20の章で財星・財庫・食傷の観点から金運を完全分析し、
+「いつ」「どのように」お金を稼ぐのが最適かを解説します。
+具体的な年齢・年度を【】で明記し、実生活のキャリア選択に直結するアドバイスを重視してください。
+ただし投資助言ではなく運勢分析であることを明確にし、「運勢上の読みです」的な
+枕詞を過剰に使わず、自信を持って、しかし誠実に書いてください。`,
+  monthly: `【この鑑定の性質】
+月間運勢プランは、指定された1ヶ月の運勢を日ベースで詳細分析する鑑定です。
+20の章で、毎日の日柱干支とあなたの日干との十神関係（日運カレンダー）を活用し、
+具体的な吉日・注意日を特定して実用的なアドバイスを提供します。
+「この日にこれをすると運気が乗る」というレベルの具体性を重視し、
+簡潔で読みやすい文章にしてください。`,
+  yearly: `【この鑑定の性質】
+新年運勢プランは、対象年1年間の運勢を月別に詳細分析する鑑定です。
+20の章で、12ヶ月の月柱干支カレンダーを活用し、
+恋愛・仕事・金運・健康の4分野と月別ハイライトを提供します。
+引越し・転職・結婚などの大きな決断に向けた具体的な時期提示を重視し、
+【3月】【7月】のように月を明示してください。`,
+};
+
+// ── 플랜별 톤 보강 ──
+const TIER_BOOSTS: Record<PlanId, string> = {
+  light: `
+
+【この章のトーン補足】読み手は四柱推命初心者です。専門用語には必ず読み仮名と簡潔な説明を付け、
+身近な例え話を使って分かりやすく。「なるほど！」と思える解説を目指してください。`,
+  standard: `
+
+【この章のトーン補足】理論的根拠を示しつつ実生活に直結するアドバイスを重視してください。
+「なぜそうなるのか」を明確に説明し、章の最後の行動指針は明日から実行できる具体性で書いてください。`,
+  premium: `
+
+【この章のトーン補足】読み手は深い分析を求める方です。データに基づいた詳細な分析を行い、
+複雑な概念には必ず比喩や具体例を添えてください。この章だけで完結する深さを持ちながら、
+全体の物語の一貫であることも意識してください。`,
+  full: `
+
+【この章のトーン補足】最上位プランの読み手です。分析を最深まで掘り下げ、
+具体例・場面描写・行動指針をすべて充実させてください。ただし冗長にならず、
+一文一文に情報密度を持たせてください。`,
+  compatibility: `
+
+【この章のトーン補足】この章は2人の関係を分析します。「Aさんにとって」「Bさんにとって」の
+視点を明確に区別し、双方向の関係性を読み解いてください。良い点は具体的に、
+注意点は建設的なアドバイスとして提示してください。`,
+  business: `
+
+【この章のトーン補足】お金・ビジネス特化の章です。具体的な時期（【32歳（2028年）】形式）や
+投資・起業のタイミングを明確に提示してください。ただし投資助言ではなく運勢分析であることを
+忘れず、断定は「〜の気が強まる時期」に留めてください。`,
+  monthly: `
+
+【この章のトーン補足】日運カレンダーの具体的な日付を引用し、「この日は〜」という書き方で
+実用性を最大化してください。簡潔に、しかし具体的に。`,
+  yearly: `
+
+【この章のトーン補足】対象年の月別データを引用し、【3月】【7月】のように月を明記して
+「この時期にこれをすれば良い」という実用性を重視してください。`,
+};
+
+/** 챕터 instruction에 플랜 톤 보강을 붙인다 */
+export function refineChapterInstruction(chapter: Chapter, planId: PlanId): string {
+  return chapter.instruction + (TIER_BOOSTS[planId] ?? TIER_BOOSTS.standard);
+}
+
+/** GPT user 프롬프트 1장 분량 완성 (챕터 지시 + 필수 데이터 + 형식 + 금지) */
+export function buildChapterInstruction(chapter: Chapter, planId: PlanId): string {
+  let s = `## ${chapter.title}\n（分量の目安: ${chapter.wordCount}）\n\n`;
+  s += refineChapterInstruction(chapter, planId) + "\n\n";
+  if (chapter.requiredEvidence.length > 0) {
+    s += `【この章で必ず本文に引用すべきデータ】\n` + chapter.requiredEvidence.map((e) => `- ${e}`).join("\n") + "\n\n";
+  }
+  if (chapter.outputFormat.length > 0) {
+    s += `【出力形式】\n` + chapter.outputFormat.map((f) => `- ${f}`).join("\n") + "\n\n";
+  }
+  if (chapter.forbidden.length > 0) {
+    s += `【この章で避けるべきこと】\n` + chapter.forbidden.map((f) => `- ${f}`).join("\n") + "\n";
+  }
+  return s;
+}
+
+// ================================================================
+// 엔진 결과 → 일본어 데이터 블록 변환
+// ================================================================
+
+type BirthInput = { year: number; month: number; day: number; hour: number | null; gender: "남" | "여" };
+
+function pillarView(
+  p: SajuResult["yearPillar"] | null,
+  tenGod: { name: string; han: string } | null,
+  stage: { stage: string; han: string } | null,
+  nayin: { label: string } | null,
+  isDay = false
+): PillarView | null {
+  if (!p) return null;
+  return {
+    stem: stemJa(p.stem.han),
+    branch: branchJa(p.branch.han),
+    tenGod: isDay
+      ? "日主（にっしゅ）— あなた自身を表す柱"
+      : tenGod
+        ? withReading(godJa(tenGod.name), GOD_READING[godJa(tenGod.name)] ?? "")
+        : "-",
+    twelveStage: stage ? stageJa(stage.stage, stage.han) : "-",
+    nayin: nayin?.label ?? "-",
+  };
+}
+
+export interface YearlyLuckItem {
+  year: number;
+  stem: { han: string };
+  branch: { han: string };
+  tenGod: { name: string };
+  twelveStage: { stage: string; han: string };
+}
+
+/** 엔진 결과 + 용신 + 강약 판정 → GPT용 일본어 데이터 블록 */
+export function toSajuDataBlock(
+  saju: SajuResult,
+  yongSin: YongSinResult,
+  strength: DayMasterStrength | null,
+  birth: BirthInput,
+  extras?: {
+    yearlyLuck?: YearlyLuckItem[];
+    monthCalendar?: SajuDataBlock["monthCalendar"];
+    yearCalendar?: SajuDataBlock["yearCalendar"];
+  }
+): SajuDataBlock {
+  const hourLabel =
+    birth.hour === null
+      ? "時間不明"
+      : `${birth.hour}時（${HOUR_KOKU[Math.floor(((birth.hour + 1) % 24) / 2)]}の刻）`;
+
+  const ec = saju.elementCount;
+  const distribution = (["木", "火", "土", "金", "水"] as const).map((el, i) => ({
+    element: el,
+    count: [ec.목, ec.화, ec.토, ec.금, ec.수][i],
+  }));
+
+  const strengths = saju.elementStrength.map((e) => ({
+    element: elementJa(e.element),
+    status: STATUS_JA[e.status] ?? e.status,
+    score: e.totalScore,
+  }));
+  const sorted = [...saju.elementStrength].sort((a, b) => b.totalScore - a.totalScore);
+  const strongest = elementJa(sorted[0]?.element ?? "목");
+  const weakest = elementJa(sorted[sorted.length - 1]?.element ?? "수");
+
+  const hs = (arr: { stem: { han: string }; tenGod: { name: string }; type: string }[] | null) =>
+    arr ? arr.map((h) => `${h.stem.han}（${godJa(h.tenGod.name)}・${HIDDEN_JA[h.type] ?? h.type}）`) : null;
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+
+  return {
+    birthInfo: {
+      year: birth.year,
+      month: birth.month,
+      day: birth.day,
+      hour: hourLabel,
+      gender: birth.gender === "남" ? "男性" : "女性",
+      lunarDate: `${saju.lunarDate.year}年${saju.lunarDate.month}月${saju.lunarDate.day}日（旧暦）`,
+    },
+    pillars: {
+      year: pillarView(saju.yearPillar, saju.tenGods.yearStem, saju.twelveStages.year, saju.nayin.year)!,
+      month: pillarView(saju.monthPillar, saju.tenGods.monthStem, saju.twelveStages.month, saju.nayin.month)!,
+      day: pillarView(saju.dayPillar, null, saju.twelveStages.day, saju.nayin.day, true)!,
+      hour: pillarView(saju.hourPillar, saju.tenGods.hourStem, saju.twelveStages.hour, saju.nayin.hour),
+    },
+    dayMaster: {
+      stem: stemJa(saju.dayMaster.han),
+      element: withReading(elementJa(saju.dayMaster.element), ELEM_READING[elementJa(saju.dayMaster.element)] ?? ""),
+      yinYang: saju.dayMaster.yinYang === "양" ? "陽（よう）" : "陰（いん）",
+      season: `${saju.monthPillar.branch.han}月（${elementJa(saju.monthPillar.branch.element)}の季節）`,
+      strength: strength ? (GRADE_JA[strength.grade] ?? strength.grade) : yongSin.yongSinPresence.status === "강함" ? "身強" : "身弱",
+      strengthScore: strength?.totalScore ?? 0,
+      strengthRatio: strength?.ratio ?? 50,
+      strengthEvidences: (strength?.evidences ?? []).map((e) => `${e.category}: ${e.description}（${e.score}点）`),
+    },
+    tenGods: {
+      yearStem: saju.tenGods.yearStem ? withReading(godJa(saju.tenGods.yearStem.name), GOD_READING[godJa(saju.tenGods.yearStem.name)] ?? "") : "-",
+      monthStem: saju.tenGods.monthStem ? withReading(godJa(saju.tenGods.monthStem.name), GOD_READING[godJa(saju.tenGods.monthStem.name)] ?? "") : "-",
+      hourStem: saju.tenGods.hourStem ? withReading(godJa(saju.tenGods.hourStem.name), GOD_READING[godJa(saju.tenGods.hourStem.name)] ?? "") : null,
+      summary: saju.tenGods.hourStem
+        ? `年干=${godJa(saju.tenGods.yearStem.name)}, 月干=${godJa(saju.tenGods.monthStem.name)}, 時干=${godJa(saju.tenGods.hourStem.name)}`
+        : `年干=${godJa(saju.tenGods.yearStem.name)}, 月干=${godJa(saju.tenGods.monthStem.name)}（時柱は時間不明のため省略）`,
+    },
+    twelveStages: {
+      year: stageJa(saju.twelveStages.year.stage, saju.twelveStages.year.han),
+      month: stageJa(saju.twelveStages.month.stage, saju.twelveStages.month.han),
+      day: stageJa(saju.twelveStages.day.stage, saju.twelveStages.day.han),
+      hour: saju.twelveStages.hour ? stageJa(saju.twelveStages.hour.stage, saju.twelveStages.hour.han) : null,
+    },
+    nayin: {
+      year: saju.nayin.year.label,
+      month: saju.nayin.month.label,
+      day: saju.nayin.day.label,
+      hour: saju.nayin.hour?.label ?? null,
+    },
+    elementBalance: { distribution, strengths, strongest, weakest },
+    hiddenStems: {
+      year: hs(saju.hiddenStems.year) ?? [],
+      month: hs(saju.hiddenStems.month) ?? [],
+      day: hs(saju.hiddenStems.day) ?? [],
+      hour: hs(saju.hiddenStems.hour),
+    },
+    relations: {
+      stemRelations: saju.stemRelations.map((r) => `${r.description}（${r.positions.join("・")}）`),
+      branchRelations: saju.branchRelations.map((r) => `${REL_JA[r.category] ?? r.category}（${r.subType}）: ${r.description}（${r.positions.join("・")}）`),
+    },
+    sinsal: saju.sinsal.map((s) => ({
+      name: s.name,
+      type: SINSAL_JA[s.type] ?? s.type,
+      position: s.foundIn.join("・"),
+      description: s.description,
+    })),
+    gyeokGuk: saju.gyeokGuk
+      ? {
+          name: saju.gyeokGuk.name,
+          category: saju.gyeokGuk.category,
+          description: saju.gyeokGuk.description,
+          career: saju.gyeokGuk.career,
+        }
+      : null,
+    yongSin: {
+      element: withReading(elementJa(yongSin.yongSin), ELEM_READING[elementJa(yongSin.yongSin)] ?? ""),
+      method: yongSin.method,
+      reason: yongSin.reason,
+      presence: yongSin.yongSinPresence.status === "강함" ? "強く存在（有根）" : yongSin.yongSinPresence.status === "보통" ? "普通に存在" : "弱く存在",
+      heeSin: yongSin.heeSin.map((e) => elementJa(e)),
+      giSin: yongSin.giSin.map((e) => elementJa(e)),
+      confidence: yongSin.confidence,
+      guide: {
+        direction: yongSin.guide.direction,
+        colors: yongSin.guide.colors,
+        numbers: yongSin.guide.numbers,
+        careers: yongSin.guide.careers,
+      },
+    },
+    majorLuck: saju.majorLuck.map((d) => ({
+      order: d.order,
+      ageRange: `${d.startAge}〜${d.endAge}歳`,
+      yearRange: `${d.startYear}〜${d.endYear}年`,
+      pillar: `${d.pillar.stem.han}${d.pillar.branch.han}`,
+      tenGod: withReading(godJa(d.tenGod.name), GOD_READING[godJa(d.tenGod.name)] ?? ""),
+      twelveStage: stageJa(d.twelveStage.stage, d.twelveStage.han),
+      isCurrent: currentYear >= d.startYear && currentYear <= d.endYear,
+    })),
+    yearlyLuck: (extras?.yearlyLuck ?? []).map((y) => ({
+      year: y.year,
+      pillar: `${y.stem.han}${y.branch.han}`,
+      tenGod: withReading(godJa(y.tenGod.name), GOD_READING[godJa(y.tenGod.name)] ?? ""),
+      twelveStage: stageJa(y.twelveStage.stage, y.twelveStage.han),
+    })),
+    voidBranches: saju.voidBranches,
+    monthCalendar: extras?.monthCalendar,
+    yearCalendar: extras?.yearCalendar,
+  };
+}
+
+// ── 데이터 블록 → GPT용 일본어 텍스트 ──
+export function formatSajuDataForGPT(data: SajuDataBlock, label?: string): string {
+  const prefix = label ? `# ${label}\n\n` : "";
+  let s = `${prefix}## 生年月日情報\n`;
+  s += `- 西暦: ${data.birthInfo.year}年${data.birthInfo.month}月${data.birthInfo.day}日\n`;
+  s += `- 出生時間: ${data.birthInfo.hour}\n`;
+  s += `- 性別: ${data.birthInfo.gender}\n`;
+  s += `- 旧暦: ${data.birthInfo.lunarDate}\n`;
+
+  s += `\n## 四柱原局（命式）\n\n`;
+  s += `| | 年柱 | 月柱 | 日柱 | 時柱 |\n|---|---|---|---|---|\n`;
+  const cols = [data.pillars.year, data.pillars.month, data.pillars.day, data.pillars.hour];
+  s += `| 天干 | ${cols.map((c) => c?.stem ?? "不明").join(" | ")} |\n`;
+  s += `| 地支 | ${cols.map((c) => c?.branch ?? "不明").join(" | ")} |\n`;
+  s += `| 十神 | ${cols.map((c) => c?.tenGod ?? "不明").join(" | ")} |\n`;
+  s += `| 十二運星 | ${cols.map((c) => c?.twelveStage ?? "不明").join(" | ")} |\n`;
+  s += `| 納音 | ${cols.map((c) => c?.nayin ?? "不明").join(" | ")} |\n`;
+
+  s += `\n## 日主（あなた自身の干）\n`;
+  s += `- 日干: ${data.dayMaster.stem}\n- 五行: ${data.dayMaster.element}\n- 陰陽: ${data.dayMaster.yinYang}\n`;
+  s += `- 生まれ季節: ${data.dayMaster.season}\n- 強弱判定: ${data.dayMaster.strength}（スコア${data.dayMaster.strengthScore}/比${data.dayMaster.strengthRatio}%）\n`;
+  if (data.dayMaster.strengthEvidences.length) {
+    s += `- 判定根拠:\n${data.dayMaster.strengthEvidences.map((e) => `  - ${e}`).join("\n")}\n`;
+  }
+
+  s += `\n## 十神構造\n- ${data.tenGods.summary}\n`;
+  s += `\n## 五行バランス\n`;
+  s += `- 分布: ${data.elementBalance.distribution.map((d) => `${d.element}${d.count}`).join("・")}\n`;
+  s += `- 最強: ${data.elementBalance.strongest}／最弱: ${data.elementBalance.weakest}\n`;
+  s += `- 強弱: ${data.elementBalance.strengths.map((e) => `${e.element}=${e.status}(${e.score})`).join("・")}\n`;
+
+  s += `\n## 地蔵干（隠れた干）\n`;
+  const hsLabels: [string, string[] | null][] = [
+    ["年支", data.hiddenStems.year], ["月支", data.hiddenStems.month],
+    ["日支", data.hiddenStems.day], ["時支", data.hiddenStems.hour],
+  ];
+  for (const [l, arr] of hsLabels) if (arr && arr.length) s += `- ${l}: ${arr.join("・")}\n`;
+
+  if (data.relations.stemRelations.length) {
+    s += `\n## 天干の関係\n${data.relations.stemRelations.map((r) => `- ${r}`).join("\n")}\n`;
+  }
+  if (data.relations.branchRelations.length) {
+    s += `\n## 地支の関係\n${data.relations.branchRelations.map((r) => `- ${r}`).join("\n")}\n`;
+  }
+  if (data.sinsal.length) {
+    s += `\n## 神殺\n${data.sinsal.map((x) => `- ${x.type === "吉星" ? "★" : "▲"} ${x.name}（${x.position}）: ${x.description}`).join("\n")}\n`;
+  }
+  if (data.gyeokGuk) {
+    s += `\n## 格局\n- 名称: ${data.gyeokGuk.name}（${data.gyeokGuk.category}）\n- 説明: ${data.gyeokGuk.description}\n- 適性職業: ${data.gyeokGuk.career}\n`;
+  }
+  if (data.yongSin) {
+    s += `\n## 用神分析\n`;
+    s += `- 用神: ${data.yongSin.element}（選定法: ${data.yongSin.method}／存在: ${data.yongSin.presence}／信頼度${data.yongSin.confidence}%）\n`;
+    s += `- 選定理由: ${data.yongSin.reason}\n`;
+    s += `- 喜神: ${data.yongSin.heeSin.join("・") || "なし"}／忌神: ${data.yongSin.giSin.join("・") || "なし"}\n`;
+    s += `- 開運ガイド: 方位=${data.yongSin.guide.direction}／色=${data.yongSin.guide.colors.join("・")}／数字=${data.yongSin.guide.numbers.join("・")}／職業=${data.yongSin.guide.careers.join("・")}\n`;
+  }
+  s += `\n## 大運（10年運）\n`;
+  s += data.majorLuck
+    .map((d) => `- 第${d.order}運 ${d.ageRange}（${d.yearRange}）: ${d.pillar} ${d.tenGod} [${d.twelveStage}]${d.isCurrent ? " ★現在の大運" : ""}`)
+    .join("\n") + "\n";
+  if (data.yearlyLuck.length) {
+    s += `\n## 歳運（年別）\n${data.yearlyLuck.map((y) => `- ${y.year}年: ${y.pillar} ${y.tenGod} [${y.twelveStage}]`).join("\n")}\n`;
+  }
+  if (data.voidBranches.length) s += `\n## 空亡\n- ${data.voidBranches.join("・")}\n`;
+  if (data.monthCalendar) {
+    s += `\n## 日運カレンダー（${data.monthCalendar.targetYear}年${data.monthCalendar.targetMonth}月／月柱 ${data.monthCalendar.monthPillar}）\n`;
+    s += data.monthCalendar.days.map((d) => `- ${d.date}: ${d.pillar} ${d.tenGod} [${d.star}]`).join("\n") + "\n";
+  }
+  if (data.yearCalendar) {
+    s += `\n## 月運カレンダー（${data.yearCalendar.targetYear}年／年柱 ${data.yearCalendar.yearPillar}）\n`;
+    s += data.yearCalendar.months.map((m) => `- ${m.month}月: ${m.pillar} ${m.tenGod}`).join("\n") + "\n";
+  }
+  return s;
+}
+
+/** 궁합 데이터 포맷 */
+export function formatCompatDataForGPT(data: CompatDataBlock): string {
+  let s = `# 相性鑑定データ\n\n`;
+  s += formatSajuDataForGPT(data.person1, `■ ${data.person1.label}の四柱データ`);
+  s += "\n\n";
+  s += formatSajuDataForGPT(data.person2, `■ ${data.person2.label}の四柱データ`);
+  s += `\n\n## 二人の比較データ\n`;
+  if (data.comparison.dayStemRelation) s += `### 日干相性\n${data.comparison.dayStemRelation}\n\n`;
+  if (data.comparison.dayBranchRelation) s += `### 日支相性\n${data.comparison.dayBranchRelation}\n\n`;
+  if (data.comparison.stemRelations.length) s += `### 天干関係\n${data.comparison.stemRelations.map((r) => `- ${r}`).join("\n")}\n\n`;
+  if (data.comparison.branchRelations.length) s += `### 地支関係\n${data.comparison.branchRelations.map((r) => `- ${r}`).join("\n")}\n\n`;
+  if (data.comparison.elementComplement) s += `### 五行補完\n${data.comparison.elementComplement}\n\n`;
+  if (data.comparison.tenGodRelation) s += `### 十神関係\n${data.comparison.tenGodRelation}\n\n`;
+  if (data.engine) {
+    s += `### エンジン総合判定\n- 総合スコア: ${data.engine.score}点（相性度 ${data.engine.ratio}%／判定: ${data.engine.grade}）\n`;
+    if (data.engine.strengths.length) s += `- この二人の強み: ${data.engine.strengths.join("／")}\n`;
+    if (data.engine.weaknesses.length) s += `- 注意点: ${data.engine.weaknesses.join("／")}\n`;
+    if (data.engine.advice) s += `- アドバイス: ${data.engine.advice}\n`;
+  }
+  return s;
+}
+
+// ================================================================
+// 월간/연간 캘린더 빌더 (monthly / yearly 플랜 전용)
+// ================================================================
+
+/** 특정 연월의 일운 캘린더 (매일의 일주·십성·12운성) */
+export function buildMonthCalendar(
+  targetYear: number,
+  targetMonth: number,
+  dayMasterIdx: number,
+  jaDayMaster: string
+): SajuDataBlock["monthCalendar"] {
+  const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+  const days: MonthDayEntry[] = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const p = calcDayPillar(targetYear, targetMonth, d, 12);
+    const tg = getTenGod(dayMasterIdx, p.stem.index);
+    const stage = getTwelveStage(dayMasterIdx, p.branch.index);
+    const tgJa = godJa(tg.name);
+    days.push({
+      date: `${targetMonth}/${d}`,
+      pillar: `${p.stem.han}${p.branch.han}`,
+      tenGod: withReading(tgJa, GOD_READING[tgJa] ?? ""),
+      star: stageJa(stage.stage, stage.han),
+    });
+  }
+  const mp = calcMonthPillar(targetYear, targetMonth, 15, 12);
+  return {
+    targetYear,
+    targetMonth,
+    monthPillar: `${mp.stem.han}${mp.branch.han}`,
+    days,
+  };
+}
+
+/** 특정 연도의 월운 캘린더 (매달의 월주·십성) */
+export function buildYearCalendar(
+  targetYear: number,
+  dayMasterIdx: number
+): SajuDataBlock["yearCalendar"] {
+  const months: YearMonthEntry[] = [];
+  for (let m = 1; m <= 12; m++) {
+    const mp = calcMonthPillar(targetYear, m, 15, 12);
+    const tg = getTenGod(dayMasterIdx, mp.stem.index);
+    const tgJa = godJa(tg.name);
+    months.push({
+      month: m,
+      pillar: `${mp.stem.han}${mp.branch.han}`,
+      tenGod: withReading(tgJa, GOD_READING[tgJa] ?? ""),
+    });
+  }
+  const yp = calcYearPillar(targetYear, 6, 15, 12); // 연주 (한여름 기준으로 절기 영향 제거)
+  return {
+    targetYear,
+    yearPillar: `${yp.stem.han}${yp.branch.han}`,
+    months,
+  };
+}
+
+/** 궁합 엔진 결과를 비교 데이터로 변환 (compat 플랜용) */
+export function toCompatComparison(
+  compat: CompatibilityResult,
+  sajuA: SajuResult,
+  sajuB: SajuResult
+): CompatDataBlock["comparison"] {
+  return {
+    dayStemRelation: `Aの日干 ${sajuA.dayMaster.han}（${elementJa(sajuA.dayMaster.element)}）と Bの日干 ${sajuB.dayMaster.han}（${elementJa(sajuB.dayMaster.element)}）の組み合わせ。`,
+    dayBranchRelation: `Aの日支 ${sajuA.dayPillar.branch.han}（配偶者宮）と Bの日支 ${sajuB.dayPillar.branch.han}（配偶者宮）の組み合わせ。`,
+    stemRelations: compat.items.filter((i) => i.category.includes("天干") || i.category.includes("干")).map((i) => `${i.category}: ${i.description}（${i.score > 0 ? "+" : ""}${i.score}）`),
+    branchRelations: compat.items.filter((i) => i.category.includes("地支") || i.category.includes("支") || i.category.includes("合") || i.category.includes("冲")).map((i) => `${i.category}: ${i.description}（${i.score > 0 ? "+" : ""}${i.score}）`),
+    elementComplement: compat.items.filter((i) => i.category.includes("五行") || i.category.includes("補")).map((i) => i.detail).join("／") || "五行の補完関係は総合評価を参照。",
+    tenGodRelation: compat.items.filter((i) => i.category.includes("十神") || i.category.includes("十星")).map((i) => i.detail).join("／") || "十神関係は総合評価を参照。",
+  };
+}

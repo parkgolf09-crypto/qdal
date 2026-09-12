@@ -3,6 +3,10 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { findProduct, TEMPLATE } from "@/lib/catalog";
+import {
+  STEM_JA, BRANCH_JA, ELEMENT_JA, TEN_GOD_JA, SINSAL_JA, VOID_JA,
+  ELEMENT_SENTENCE_JA, containsHangul,
+} from "@/lib/jp";
 
 interface Stem { han: string; kor: string; element: string; }
 interface Pillar { stem: Stem; branch: Stem; }
@@ -21,26 +25,112 @@ interface SajuPayload {
   manseryeokText: string;
 }
 
-const ELEMENT_COLOR: Record<string, string> = { 목: "#4CAF50", 화: "#F44336", 토: "#FFC107", 금: "#9E9E9E", 수: "#2196F3" };
-const ELEMENT_JA: Record<string, string> = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+/** 지지 kor → 일본어 표기 ("병오" → "丙午（ひのえ・うま）") */
+function pillarJa(p: Pillar): string {
+  const st = STEM_JA[p.stem.kor];
+  const br = BRANCH_JA[p.branch.kor];
+  const stKanji = st?.kanji ?? p.stem.han;
+  const brKanji = br?.kanji ?? p.branch.han;
+  const stEto = st?.eto.split("（")[0] ?? "";
+  const brZodiac = br?.zodiac.split("（")[0] ?? "";
+  return `${stKanji}${brKanji}（${stEto}・${brZodiac}）`;
+}
 
-function PillarCard({ label, pillar, isDay }: { label: string; pillar: Pillar | null; isDay?: boolean }) {
+function PillarCard({ label, role, pillar, isDay }: { label: string; role: string; pillar: Pillar | null; isDay?: boolean }) {
   if (!pillar) {
     return (
       <div className="pcard dim">
         <div className="plabel">{label}</div>
-        <div className="pnone">時間未詳</div>
+        <div className="pnone">時間不明</div>
       </div>
     );
   }
+  const stemEl = ELEMENT_JA[pillar.stem.element];
+  const branchEl = ELEMENT_JA[pillar.branch.element];
   return (
     <div className="pcard" style={isDay ? { background: "#111", color: "#fff" } : undefined}>
       <div className="plabel">{label}</div>
       <div className="phan">{pillar.stem.han}{pillar.branch.han}</div>
-      <div className="pkor">{pillar.stem.kor}{pillar.branch.kor}</div>
-      <div className="pelem">{ELEMENT_JA[pillar.stem.element]}·{ELEMENT_JA[pillar.branch.element]}</div>
+      <div className="pkana">{pillarJa(pillar)}</div>
+      <div className="pelem">
+        <span className="edot" style={{ background: stemEl?.color }} />
+        <span className="edot" style={{ background: branchEl?.color }} />
+      </div>
+      <div className="prole">{role}</div>
     </div>
   );
+}
+
+/** 무료 등급용 표지 직후의 일본어 요약 (GPT 없이도 표시) */
+function freeSummary(data: SajuPayload): string {
+  const s = data.saju;
+  const dm = s.dayMaster;
+  const dmE = ELEMENT_JA[dm.element] ?? { kanji: dm.element, kana: "", desc: "" };
+  const strongest = (["목", "화", "토", "금", "수"] as const).reduce(
+    (a, b) => (s.elementCount[a] >= s.elementCount[b] ? a : b)
+  );
+  const weakest = (["목", "화", "토", "금", "수"] as const).reduce(
+    (a, b) => (s.elementCount[a] <= s.elementCount[b] ? a : b)
+  );
+  const strongEl = ELEMENT_JA[strongest];
+  const weakEl = ELEMENT_JA[weakest];
+  const tg1 = s.majorLuck.find((d) => d.startAge <= 36 && d.endAge >= 27);
+  const tg = tg1 ? TEN_GOD_JA[tg1.tenGod.name] : null;
+  const kanaWrap = "";
+
+  const lines = [
+    `日干は${dm.han}（${dmE.kanji}${kanaWrap}）。${dmE.desc}`,
+    "",
+    `五行バランスでは「${strongEl?.kanji}」（${s.elementCount[strongest]}個）がいちばん強く、「${weakEl?.kanji}」（${s.elementCount[weakest]}個）がいちばん少ない構成です。強い気は得意分野、少ない気は意識して補うと運気が整いやすくなります。`,
+  ];
+
+  if (tg) {
+    lines.push(
+      "",
+      tg1
+        ? `現在の10年運（大きな流れ）は、${tg1.startAge}〜${tg1.endAge}歳の「${tg.ja ?? tg1.tenGod.name}」の時期です。${tg.desc.split("。")[0]}${tg.desc.split("。")[1] ? tg.desc.split("。")[1].trim() : ""}`
+        : "",
+    );
+  }
+
+  lines.push(
+    "",
+    `※ この要約は四柱計算による基本解説です。`
+  );
+
+  return lines.filter(Boolean).join("\n");
+}
+
+/** GPT를 못 쓸 때(429/키 없음) 보여주는 로컬 기본 해석 — 전부 일본어 */
+function localAnalysis(data: SajuPayload): string {
+  const s = data.saju;
+  const dm = s.dayMaster;
+  const dmE = ELEMENT_JA[dm.element] ?? { kanji: dm.element, desc: "" };
+  const strongest = (["목", "화", "토", "금", "수"] as const).reduce((a, b) => (s.elementCount[a] >= s.elementCount[b] ? a : b));
+  const weakest = (["목", "화", "토", "금", "수"] as const).reduce((a, b) => (s.elementCount[a] <= s.elementCount[b] ? a : b));
+  const dmLine: Record<string, string> = {
+    "목": "木の性（きのせい）を持つ、まっすぐ成長しようとする向上心の持ち主です。",
+    "화": "火の性（ひのせい）を持つ、情熱と表現力で周りを照らすタイプです。",
+    "토": "土の性（つちのせい）を持つ、周りから信頼される安定した人格です。",
+    "금": "金の性（かねのせい）を持つ、物事をはっきり決められる決断力の人です。",
+    "수": "水の性（みずのせい）を持つ、知性と柔軟さで物事を流れるように進める人です。",
+  };
+  const tgt = TEN_GOD_JA;
+  const tg1 = s.majorLuck.find((d) => d.startAge <= 36 && d.endAge >= 27);
+  const lines = [
+    `【あなたの基本性質】`,
+    `日干（あなたの本質）は${dm.han}（${dmE.kanji}）。${dmLine[dm.element] ?? ""}`,
+    ``,
+    `【五行のバランス】`,
+    `いちばん強い気は「${ELEMENT_JA[strongest]?.kanji}」（${s.elementCount[strongest]}個）— ${ELEMENT_JA[strongest]?.desc}。これがあなたの得意分野です。`,
+    `いちばん少ない気は「${ELEMENT_JA[weakest]?.kanji}」（${s.elementCount[weakest]}個）— 意識して補うと運気が整います。`,
+    ``,
+    `【これからの10年】`,
+    tg1 ? `現在の大運は${tgt[tg1.tenGod.name]?.ja ?? tg1.tenGod.name}の時期（${tg1.startAge}〜${tg1.endAge}歳）。${tgt[tg1.tenGod.name]?.desc ?? ""}` : "",
+    ``,
+    `※ これは計算エンジンによる自動概要です。`,
+  ];
+  return lines.filter(Boolean).join("\n");
 }
 
 function ResultInner() {
@@ -55,16 +145,20 @@ function ResultInner() {
   const [gpt, setGpt] = useState("");
   const [gptState, setGptState] = useState<"loading" | "done" | "locked" | "error">("loading");
   const [gptError, setGptError] = useState("");
-  const [checkout, setCheckout] = useState<{ loading: boolean; url?: string; mode?: string; error?: string }>({ loading: false });
+  const [checkout, setCheckout] = useState<{ loading: boolean; url?: string; mode?: string; error?: string; step?: "idle" | "ready" }>({ loading: false, step: "idle" });
+
+  const [userName, setUserName] = useState("");
+  // 결제 수단 선택: "paddle"(크레드카드) | "komoju"(PayPay·컨비니). 기본은 카드(Paddle).
 
   useEffect(() => {
     const stored = sessionStorage.getItem("sajuResult");
     if (!stored) { router.replace("/"); return; }
     const payload = JSON.parse(stored) as SajuPayload;
     setData(payload);
+    setUserName(sessionStorage.getItem("sajuUserName") ?? "");
 
-    if (!isFree) { setGptState("locked"); return; }
-    requestGpt(payload, product?.gptLevel ?? "free");
+    // 모든 상품 공통: 계산 결과만 무료 표시. 해석 본문은 결제 후 수령 화면(/payment/deliver)에서 제공.
+    setGptState("locked");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId]);
 
@@ -85,33 +179,41 @@ function ResultInner() {
         }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error ?? "GPT 오류");
+      if (!res.ok)      throw new Error(d.error ?? "解説の生成エラー");
       setGpt(d.interpretation);
       setGptState("done");
     } catch (e) {
-      setGptError(e instanceof Error ? e.message : "GPT 해석 오류");
+      setGptError(e instanceof Error ? e.message : "解説の生成エラー");
       setGptState("error");
     }
   };
+  void requestGpt; void gpt; void gptError;
+
+  const [payMethod, setPayMethod] = useState<"paddle" | "komoju">("paddle");
 
   const startCheckout = async () => {
-    setCheckout({ loading: true });
+    setCheckout((c) => ({ ...c, loading: true, step: "ready" }));
     try {
       const stored = sessionStorage.getItem("sajuInput");
-      const res = await fetch("/api/checkout", {
+      const endpoint = payMethod === "komoju" ? "/api/checkout/komoju" : "/api/checkout";
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId, sajuInput: stored ? JSON.parse(stored) : undefined }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error ?? "결제 세션 생성 실패");
+      if (!res.ok) throw new Error(d.error ?? "決済セッションの作成に失敗しました");
+      if (d.error && typeof d.error === "string" && containsHangul(d.error)) {
+        throw new Error("決済の準備に失敗しました。しばらくしてからもう一度お試しください。");
+      }
       if (d.checkoutUrl?.startsWith("http")) {
-        window.location.href = d.checkoutUrl; // Paddle overlay/hosted
+        window.location.href = d.checkoutUrl; // Paddle overlay/hosted / KOMOJU hosted (PayPay)
       } else {
+        // 데모/자체 결제 흐름: 결제 완료 페이지로 연결되기 전, 금액 안내는 이미 표시된 상태로 둔다
         router.push(d.checkoutUrl); // demo flow
       }
     } catch (e) {
-      setCheckout({ loading: false, error: e instanceof Error ? e.message : "오류" });
+      setCheckout({ loading: false, step: "idle", error: e instanceof Error ? e.message : "エラー" });
     }
   };
 
@@ -119,121 +221,247 @@ function ResultInner() {
 
   const s = data.saju;
   const ec = s.elementCount;
-  const ecMax = Math.max(ec.목, ec.화, ec.토, ec.금, ec.수, 1);
+  const ecTotal = ec.목 + ec.화 + ec.토 + ec.금 + ec.수;
+  const dmE = ELEMENT_JA[s.dayMaster.element];
+  const strongest = (["목", "화", "토", "금", "수"] as const).reduce((a, b) => (ec[a] >= ec[b] ? a : b));
+  const weakest = (["목", "화", "토", "금", "수"] as const).reduce((a, b) => (ec[a] <= ec[b] ? a : b));
+  const yongEl = data.yongSin?.finalSelection?.element ?? "";
+  const yongJa = ELEMENT_SENTENCE_JA[yongEl] ?? yongEl;
+  const yongTenGod = data.yongSin?.finalSelection?.tenGod ?? "";
+  const yongTenGodJa = TEN_GOD_JA[yongTenGod]?.ja ?? yongTenGod;
+
+  // 만세력 상세 — 한글이 섞여 있으면 접기 처리 (기본 숨김 유지)
+  const mText = data.manseryeokText ?? "";
 
   return (
     <div className="wrap">
       <h1 className="ttl">四柱推命 鑑定結果</h1>
-      {product && <p className="sub">{product.name} · {s.lunarDate.year}.{s.lunarDate.month}.{s.lunarDate.day} (旧暦)</p>}
-
       {product && (
-        <div className="cover">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={TEMPLATE(product.template)} alt={product.name} />
+        <p className="sub">
+          {userName ? `${userName} 様 · ` : ""}{product.name} · {s.lunarDate.year}.{s.lunarDate.month}.{s.lunarDate.day}（旧暦）
+        </p>
+      )}
+
+      {/* ── 해석 첫 장: 템플릿 배경 + 그 위에 바로 요약 (빈 표지 없음) ── */}
+      {product && (
+        <div
+          className="cover-summary"
+          style={{ backgroundImage: `linear-gradient(rgba(255,255,255,0.82), rgba(255,255,255,0.95)), url(${TEMPLATE(product.template)})` }}
+        >
+          <div className="cs-head">
+            <span className="cs-product">{userName ? `${userName} 様` : product.name}</span>
+            <span className="cs-date">{s.lunarDate.year}.{s.lunarDate.month}.{s.lunarDate.day}（旧暦）</span>
+          </div>
+          <div className="cs-body">
+            <h2 className="cs-title">鑑定レポート</h2>
+            <p className="cs-note">
+              命式・用神・大運・神殺までを総合した詳細鑑定解説を、A4 PDF保存版レポートとして発行します。<br />
+              レポートはこのページ上とメール（PDF）でお受け取りいただけます。
+            </p>
+            {product && (
+              <div className="pay-choice" role="radiogroup" aria-label="お支払い方法">
+                <button
+                  type="button"
+                  className={`pay-opt ${payMethod === "paddle" ? "on" : ""}`}
+                  onClick={() => setPayMethod("paddle")}
+                  aria-pressed={payMethod === "paddle"}
+                >
+                  <span className="pay-opt-t">クレジットカード</span>
+                  <span className="pay-opt-d">VISA・Master・JCB（Paddle）</span>
+                </button>
+                <button
+                  type="button"
+                  className={`pay-opt ${payMethod === "komoju" ? "on" : ""}`}
+                  onClick={() => setPayMethod("komoju")}
+                  aria-pressed={payMethod === "komoju"}
+                >
+                  <span className="pay-opt-t">PayPay・コンビニ</span>
+                  <span className="pay-opt-d">スマホ決済（KOMOJU）</span>
+                </button>
+              </div>
+            )}
+            {product && (
+              <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>
+                {checkout.loading
+                  ? "決済ページへ..."
+                  : `購入する（${payMethod === "komoju" ? "PayPay・コンビニ" : "カード"}・¥${product.price.toLocaleString()}）`}
+              </button>
+            )}
+            {checkout.step === "ready" && product && (
+              <p className="lockprice">
+                {product.orig > product.price
+                  ? `定価 ¥${product.orig.toLocaleString()} → ¥${product.price.toLocaleString()}（${product.discount}% OFF）`
+                  : `¥${product.price.toLocaleString()}`}
+              </p>
+            )}
+            {checkout.error && <p className="cs-err">{checkout.error}</p>}
+          </div>
         </div>
       )}
 
-      <div className="pillars">
-        <PillarCard label="年柱" pillar={s.yearPillar} />
-        <PillarCard label="月柱" pillar={s.monthPillar} />
-        <PillarCard label="日柱" pillar={s.dayPillar} isDay />
-        <PillarCard label="時柱" pillar={s.hourPillar} />
-      </div>
-      <p className="void">空亡: {s.voidBranches.join("・")}</p>
+      {/* ── 무료 등급 요약은 위 표지에 통합됨 (중복 방지) ── */}
 
-      <section className="sec">
-        <h2>五行分布</h2>
-        <div className="elem">
-          {(["목", "화", "토", "금", "수"] as const).map((k) => (
-            <div key={k} className="elem-col">
-              <div className="elem-bar" style={{ height: `${(ec[k] / ecMax) * 80 + 8}px`, background: ELEMENT_COLOR[k] }} />
-              <div className="elem-l">{ELEMENT_JA[k]} ({ec[k]})</div>
-            </div>
-          ))}
+      {/* ── あなたの本質カード ── */}
+      <section className="me">
+        <div className="me-head">あなたの生まれ持った気は…</div>
+        <div className="me-body">
+          <span className="me-badge" style={{ background: dmE?.color }}>{dmE?.kanji}（{dmE?.kana}）の気</span>
+          <span className="me-han">{s.dayMaster.han}</span>
         </div>
+        <p className="me-desc">{dmE?.desc}を日干に持っています。四柱推命では、この日干が「生まれたときのあなた自身」を表します。</p>
       </section>
 
+      {/* ── 四柱 ── */}
+      <div className="pillars">
+        <PillarCard label="年柱" role="祖父・幼少期の運" pillar={s.yearPillar} />
+        <PillarCard label="月柱" role="親・仕事の運" pillar={s.monthPillar} />
+        <PillarCard label="日柱" role="あなた自身・配偶者" pillar={s.dayPillar} isDay />
+        <PillarCard label="時柱" role="子供・晩年の運" pillar={s.hourPillar} />
+      </div>
+      {s.voidBranches.length > 0 && (
+        <p className="void">空亡（うんそう）: {s.voidBranches.map((b) => VOID_JA[b] ?? b).join("・")}</p>
+      )}
+
+      {/* ── 五行分布（色分けバー + 割合） ── */}
+      <section className="sec">
+        <h2>五行のバランス（五行分布）</h2>
+        <div className="elem">
+          {(["목", "화", "토", "금", "수"] as const).map((k) => {
+            const el = ELEMENT_JA[k];
+            const pct = Math.round((ec[k] / ecTotal) * 100);
+            const isMe = k === s.dayMaster.element;
+            return (
+              <div key={k} className="elem-col">
+                <div className="elem-pct">{pct}%</div>
+                <div className="elem-bar" style={{ height: `${(ec[k] / ecTotal) * 90 + 8}px`, background: el.color, opacity: isMe ? 1 : 0.75 }} />
+                <div className="elem-l" style={{ color: el.color, fontWeight: isMe ? 800 : 500 }}>
+                  {el.kanji}（{ec[k]}個）{isMe && <div className="elem-me">あなた</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="elem-note">
+          最も強い気: <strong style={{ color: ELEMENT_JA[strongest]?.color }}>{ELEMENT_JA[strongest]?.kanji}</strong> — {ELEMENT_JA[strongest]?.desc}<br />
+          補うと良い気: <strong style={{ color: ELEMENT_JA[weakest]?.color }}>{ELEMENT_JA[weakest]?.kanji}</strong> — 持っていない気は「意識すると吉」のポイントです。
+        </p>
+      </section>
+
+      {/* ── 用神 ── */}
       {data.yongSin?.finalSelection && (
         <section className="sec">
-          <h2>用神（あなたの最強運気）</h2>
+          <h2>用神（あなたを支える最強の気）</h2>
           <p className="yg">
-            {data.yongSin.finalSelection.element ?? ""} {data.yongSin.finalSelection.tenGod ?? ""}
+            <span className="yg-badge">{yongJa}</span>
+            {yongTenGodJa && <span className="yg-tg">{yongTenGodJa}</span>}
           </p>
-          {data.yongSin.summary && <p className="ygdesc">{data.yongSin.summary}</p>}
+          {data.yongSin.summary && !containsHangul(data.yongSin.summary) && (
+            <p className="ygdesc">{data.yongSin.summary}</p>
+          )}
+          {containsHangul(data.yongSin.summary ?? "") && (
+            <p className="ygdesc">
+              あなたの命式を整える鍵は「{yongJa}」です。この気を日常（色・方角・趣味・職業）に取り入れると運気が流れに乗ります。
+            </p>
+          )}
         </section>
       )}
 
+      {/* ── 大運 ── */}
       <section className="sec">
-        <h2>大運（10年ごとの流れ）</h2>
+        <h2>大運（じょううん）— 10年ごとの人生の流れ</h2>
         <div className="scroll">
-          {s.majorLuck.map((d) => (
-            <div key={d.order} className="luck">
-              <span className="lnum">{d.startAge}〜{d.endAge}歳</span>
-              <span className="lhan">{d.pillar.stem.han}{d.pillar.branch.han}</span>
-              <span className="ltg">{d.tenGod.name}</span>
-            </div>
-          ))}
+          {s.majorLuck.map((d) => {
+            const tg = TEN_GOD_JA[d.tenGod.name];
+            return (
+              <div key={d.order} className="luck">
+                <span className="lnum">{d.startAge}〜{d.endAge}歳</span>
+                <span className="lhan">{d.pillar.stem.han}{d.pillar.branch.han}</span>
+                <span className="ltg">{tg?.short ?? d.tenGod.name}</span>
+                <span className="ldesc">{tg?.desc.split("。")[0] ?? ""}</span>
+              </div>
+            );
+          })}
         </div>
       </section>
 
+      {/* ── 歳運 ── */}
       <section className="sec">
-        <h2>歳運（2026〜2030）</h2>
+        <h2>歳運（さいうん）— これから5年の流れ</h2>
         <div className="scroll">
-          {data.yearlyLuck.map((y) => (
-            <div key={y.year} className="luck">
-              <span className="lnum">{y.year}</span>
-              <span className="lhan">{y.stem.han}{y.branch.han}</span>
-              <span className="ltg">{y.tenGod.name}</span>
-            </div>
-          ))}
+          {data.yearlyLuck.map((y) => {
+            const tg = TEN_GOD_JA[y.tenGod.name];
+            return (
+              <div key={y.year} className="luck">
+                <span className="lnum">{y.year}年</span>
+                <span className="lhan">{y.stem.han}{y.branch.han}</span>
+                <span className="ltg">{tg?.short ?? y.tenGod.name}</span>
+                <span className="ldesc">{tg?.desc.split("。")[0] ?? ""}</span>
+              </div>
+            );
+          })}
         </div>
       </section>
 
+      {/* ── 神殺 ── */}
       {s.sinsal.length > 0 && (
         <section className="sec">
-          <h2>神殺</h2>
+          <h2>神殺（しんさつ）— 生まれ持った特別な星</h2>
           <ul className="sinsal">
-            {s.sinsal.map((x, i) => (
-              <li key={i}><strong>{x.name}</strong>（{x.type === "길신" ? "吉星" : "凶星"}）— {x.description}</li>
-            ))}
+            {s.sinsal.map((x, i) => {
+              const ja = SINSAL_JA[x.name];
+              const good = (ja?.typeJa ?? (x.type === "길신" ? "吉星" : "凶星")) === "吉星";
+              return (
+                <li key={i} className={good ? "ss-good" : "ss-bad"}>
+                  <strong>{ja?.ja ?? x.name}</strong>
+                  <span className="ss-type">{good ? "吉星" : "凶星"}</span>
+                  <div className="ss-desc">{ja?.descJa ?? x.description}</div>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
 
+      {/* ── 詳細解説の案内 (解説本文は決済後の受け取りページで提供) ── */}
       <section className="sec">
-        <h2>AI 総合解説</h2>
-        {gptState === "loading" && <div className="gpt loading"><span className="spin" />鑑定文を作成中...</div>}
-
-        {gptState === "locked" && (
-          <div className="gpt locked">
-            <p className="locktitle">🔒 プレミアム解説は決済後に表示されます</p>
-            <p className="lockdesc">
-              万歳力・用神・大運・神殺をすべて含む完全鑑定文をAIが生成します。
+        <h2>詳細解説レポートについて</h2>
+        <div className="gpt locked">
+          <p className="locktitle">このページでは計算結果までを無料でご確認いただけます</p>
+          <p className="lockdesc">
+            十星・十二運星・大運・神殺・用神まですべてを総合した詳細鑑定文（A4 PDF保存版）は、
+            ご購入後にこのページ上で表示され、お客様のメールアドレスにもお送りします。
+          </p>
+          {product && (
+            <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>
+              {checkout.loading
+                ? "決済ページへ..."
+                : `購入する（${payMethod === "komoju" ? "PayPay・コンビニ" : "カード"}・¥${product.price.toLocaleString()}）`}
+            </button>
+          )}
+          {checkout.step === "ready" && product && (
+            <p className="lockprice">
+              {product.orig > product.price
+                ? `定価 ¥${product.orig.toLocaleString()} → ¥${product.price.toLocaleString()}（${product.discount}% OFF）`
+                : `¥${product.price.toLocaleString()}`}
             </p>
-            {product && (
-              <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>
-                {checkout.loading ? "決済ページへ..." : `¥${product.price.toLocaleString()}で解説を解錠（${product.discount}% OFF）`}
-              </button>
-            )}
-            {checkout.error && <p className="err">{checkout.error}</p>}
-            {orderId && <p className="ordnote">注文番号: {orderId}</p>}
-          </div>
-        )}
-
-        {gptState === "error" && (
-          <div className="gpt error">
-            <p>解説の生成に失敗しました: {gptError}</p>
-            <button className="retry" onClick={() => requestGpt(data, product?.gptLevel ?? "free")}>再試行</button>
-          </div>
-        )}
-
-        {gptState === "done" && <div className="gpt done">{gpt}</div>}
+          )}
+          {checkout.error && <p className="err">{checkout.error}</p>}
+          {orderId && <p className="ordnote">注文番号: {orderId}</p>}
+        </div>
       </section>
 
-      <details className="manseryeok">
-        <summary>万歳力 計算詳細を見る</summary>
-        <pre>{data.manseryeokText}</pre>
-      </details>
+      {mText && !containsHangul(mText) && (
+        <details className="manseryeok">
+          <summary>万歳力 計算詳細を見る</summary>
+          <pre>{mText}</pre>
+        </details>
+      )}
+      {mText && containsHangul(mText) && (
+        <details className="manseryeok">
+          <summary>万歳力 計算詳細を見る</summary>
+          <pre>{mText.replace(/[\uac00-\ud7a3]+/g, "")}</pre>
+        </details>
+      )}
 
       <button className="home" onClick={() => router.push("/")}>← ホームへ戻る</button>
 
@@ -242,31 +470,73 @@ function ResultInner() {
         .ttl { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
         .sub { font-size: 12px; color: #888; margin-bottom: 16px; }
         .dimtxt { color: #999; padding: 40px 0; text-align: center; }
-        .cover { border-radius: 14px; overflow: hidden; margin-bottom: 18px; box-shadow: 0 6px 18px rgba(0,0,0,0.12); }
-        .cover img { width: 100%; display: block; }
+        .cover-summary {
+          position: relative;
+          border-radius: 14px;
+          overflow: hidden;
+          margin-bottom: 18px;
+          box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+          background-size: cover;
+          background-position: center;
+          border: 1px solid #EEE;
+        }
+        .cs-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px; }
+        .cs-product { font-size: 12.5px; font-weight: 800; color: #4E342E; }
+        .cs-date { font-size: 10.5px; color: #8D6E63; }
+        .cs-body { padding: 4px 16px 18px; }
+        .cs-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+        .cs-note { font-size: 12.5px; color: #5D4037; line-height: 1.85; background: rgba(255,255,255,0.72); border-radius: 10px; padding: 12px 14px; border: 1px solid rgba(255,255,255,0.9); }
+        .cs-err { color: #C62828; font-size: 12px; margin-top: 8px; }
+        .pay-choice { display: flex; gap: 8px; margin-top: 12px; }
+        .pay-opt { flex: 1; padding: 10px 8px; border: 1.5px solid #D8D8D8; border-radius: 10px; background: #fff; display: flex; flex-direction: column; gap: 2px; align-items: center; transition: all .15s; }
+        .pay-opt.on { border-color: #111; background: #111; }
+        .pay-opt-t { font-size: 13px; font-weight: 800; color: #111; }
+        .pay-opt-d { font-size: 9.5px; color: #888; }
+        .pay-opt.on .pay-opt-t { color: #fff; }
+        .pay-opt.on .pay-opt-d { color: rgba(255,255,255,0.7); }
+        .cover-summary .unlock { margin-top: 12px; }
+        .me { background: linear-gradient(135deg, #FFF8F0, #FFF0F5); border: 1px solid #FFE0B2; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+        .me-head { font-size: 12px; color: #8D6E63; margin-bottom: 8px; }
+        .me-body { display: flex; align-items: center; gap: 10px; }
+        .me-badge { color: #fff; font-weight: 800; font-size: 15px; padding: 6px 14px; border-radius: 999px; }
+        .me-han { font-size: 26px; font-weight: 800; letter-spacing: 3px; }
+        .me-desc { font-size: 12.5px; color: #6D4C41; margin-top: 10px; line-height: 1.8; }
         .pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
         .pcard { background: #F7F7F7; border-radius: 10px; padding: 12px 4px; text-align: center; }
         .pcard.dim { opacity: 0.6; }
         .plabel { font-size: 10px; color: #888; }
         .phan { font-size: 20px; font-weight: 700; letter-spacing: 2px; margin: 4px 0 2px; }
-        .pkor { font-size: 10px; color: #888; }
-        .pelem { font-size: 10px; color: #aaa; margin-top: 2px; }
+        .pkana { font-size: 9.5px; color: #777; line-height: 1.5; }
+        .pelem { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
+        .edot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+        .prole { font-size: 9px; color: #aaa; margin-top: 4px; }
         .pnone { font-size: 12px; color: #aaa; padding: 18px 0; }
         .void { font-size: 11px; color: #999; margin-top: 8px; }
         .sec { margin-top: 26px; }
         .sec h2 { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
         .elem { display: flex; gap: 10px; align-items: flex-end; }
         .elem-col { flex: 1; text-align: center; }
+        .elem-pct { font-size: 10px; color: #888; margin-bottom: 3px; }
         .elem-bar { width: 100%; border-radius: 6px 6px 0 0; margin: 0 auto 4px; }
-        .elem-l { font-size: 11px; color: #666; }
-        .yg { font-size: 22px; font-weight: 800; color: #111; }
-        .ygdesc { font-size: 12px; color: #666; margin-top: 6px; line-height: 1.7; }
+        .elem-l { font-size: 11px; }
+        .elem-me { font-size: 9px; background: #111; color: #fff; border-radius: 999px; padding: 1px 6px; margin-top: 3px; display: inline-block; }
+        .elem-note { font-size: 12px; color: #555; background: #F8F8F8; border-radius: 10px; padding: 10px 12px; margin-top: 12px; line-height: 1.8; }
+        .yg { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .yg-badge { background: #111; color: #fff; font-size: 16px; font-weight: 800; padding: 8px 16px; border-radius: 999px; }
+        .yg-tg { font-size: 14px; color: #444; font-weight: 700; }
+        .ygdesc { font-size: 12px; color: #666; margin-top: 8px; line-height: 1.8; }
         .scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
-        .luck { flex-shrink: 0; background: #FAFAFA; border: 1px solid #F0F0F0; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 88px; }
+        .luck { flex-shrink: 0; background: #FAFAFA; border: 1px solid #F0F0F0; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 118px; max-width: 118px; }
         .lnum { font-size: 10px; color: #888; }
         .lhan { font-size: 16px; font-weight: 700; }
-        .ltg { font-size: 11px; color: #666; }
-        .sinsal { padding-left: 18px; font-size: 13px; color: #444; line-height: 2; }
+        .ltg { font-size: 11px; color: #444; font-weight: 600; }
+        .ldesc { font-size: 9.5px; color: #999; line-height: 1.5; }
+        .sinsal { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+        .sinsal li { border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+        .ss-good { background: #F1F8E9; border: 1px solid #C5E1A5; }
+        .ss-bad { background: #FFF8F0; border: 1px solid #FFCCBC; }
+        .ss-type { font-size: 10px; padding: 1px 8px; border-radius: 999px; margin-left: 8px; background: rgba(0,0,0,0.08); }
+        .ss-desc { font-size: 11.5px; color: #555; margin-top: 4px; line-height: 1.7; }
         .gpt { padding: 16px; border-radius: 12px; font-size: 14px; line-height: 1.9; }
         .gpt.done { background: #FAFAFA; white-space: pre-wrap; }
         .gpt.loading { color: #888; text-align: center; }
@@ -275,15 +545,15 @@ function ResultInner() {
         .lockdesc { font-size: 12px; opacity: 0.75; margin-bottom: 14px; }
         .unlock { display: block; width: 100%; padding: 14px; background: #FFD700; color: #111; font-weight: 700; font-size: 14px; border-radius: 10px; }
         .ordnote { font-size: 11px; opacity: 0.6; margin-top: 10px; }
-        .gpt.error { background: #FFF3F3; color: #C62828; }
-        .retry { margin-top: 10px; padding: 8px 18px; border: 1px solid #C62828; color: #C62828; border-radius: 8px; font-size: 13px; font-weight: 600; }
+        .fallback-note { margin-top: 14px; font-size: 11.5px; color: #999; }
+        .retry { margin-top: 8px; padding: 8px 18px; border: 1px solid #111; color: #111; background: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; }
         .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid #ccc; border-top-color: #111; border-radius: 50%; animation: sp 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
         @keyframes sp { to { transform: rotate(360deg); } }
         .manseryeok { margin-top: 26px; }
         .manseryeok summary { font-size: 13px; color: #888; cursor: pointer; }
         .manseryeok pre { margin-top: 10px; background: #F7F7F7; padding: 14px; border-radius: 10px; font-size: 11px; line-height: 1.7; overflow-x: auto; white-space: pre-wrap; }
         .home { display: block; width: 100%; margin-top: 24px; padding: 14px; border: 1px solid #E1E1E1; border-radius: 10px; font-size: 14px; font-weight: 600; color: #555; }
-        .err { color: #FFB0B0; font-size: 12px; margin-top: 8px; }
+        .err { color: #C62828; font-size: 12px; margin-top: 8px; }
       `}</style>
     </div>
   );

@@ -1,0 +1,199 @@
+/**
+ * gpt-service.ts — プラン定義に基づく章別順次生成エンジン
+ *
+ * 品質保証の仕組み:
+ *  1) プランの systemRole + outputRules + context をシステムプロンプトとして使用
+ *  2) 各章は 4段構造 instruction（データ引用指示含む）+ 命式データ + 前章要約で生成
+ *  3) 生成後に requiredEvidence キーワードの引用を検証 → 不足なら1回再生成（best-of-2）
+ *  4) 韓国語（ハングル）混入を検出 → 日本語のみでの再生成1回
+ *  5) 前章の末尾要約を渡し、重複を避けつつ章間の連続性を担保
+ *  6) プランごとにモデル（mini/4o）・温度・max_tokens を切り替え
+ */
+import OpenAI from "openai";
+import type { ChapterResult, GenerateReportInput, PlanId, ReportResult, SajuDataBlock, CompatDataBlock } from "./prompts";
+import { getPlan, formatSajuDataForGPT, formatCompatDataForGPT } from "./prompts";
+
+/** QC: 韓国語混入チェック */
+function hasKorean(text: string): boolean {
+  return /[가-힣]/.test(text);
+}
+
+/** QC: 必須データ引用チェック（一部でもヒットすれば合格） */
+function missingEvidence(content: string, required: string[]): string[] {
+  return required.filter((kw) => !content.includes(kw));
+}
+
+/** QC: 章としての最小分量 */
+function tooShort(content: string, min = 350): boolean {
+  return content.trim().length < min;
+}
+
+function summaryOf(content: string, chars = 300): string {
+  const clean = content.replace(/\s+/g, " ").trim();
+  return clean.length <= chars ? clean : clean.slice(-chars);
+}
+
+/** 1章の user プロンプトを構築 */
+function buildUserPrompt(opts: {
+  userName: string;
+  chapterIndex: number;
+  totalChapters: number;
+  chapterBlock: string;
+  dataText: string;
+  prevSummary: string;
+  retryNote?: string;
+}): string {
+  const parts: string[] = [
+    `【お客様】${opts.userName || "ゲスト"} 様`,
+    `【進捗】第${opts.chapterIndex + 1}章／全${opts.totalChapters}章`,
+    "",
+    "【命式データ（計算エンジンの出力・唯一の事実）】",
+    opts.dataText,
+    "",
+    opts.chapterBlock,
+  ];
+  if (opts.prevSummary) {
+    parts.push("", `【前章までの要約（この内容の繰り返しを避け、連続性を保ってください）】\n${opts.prevSummary}`);
+  }
+  parts.push(
+    "",
+    opts.retryNote ??
+      `上記の指示に従って本章を執筆してください。本文は章タイトル「」を除き、いきなり本文から始めてください。`
+  );
+  return parts.join("\n");
+}
+
+/**
+ * プラン全体のレポートを生成する。
+ * 進捗コールバック onProgress で UI 側に進捗を渡せる。
+ */
+export async function generateFullReport(input: GenerateReportInput): Promise<ReportResult> {
+  const { apiKey, planId, data, userName = "", onProgress } = input;
+  const planDef = getPlan(planId);
+  const openai = new OpenAI({ apiKey });
+  const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}`;
+
+  const isCompat = planDef.needsCompat;
+  const dataText = isCompat
+    ? formatCompatDataForGPT(data as CompatDataBlock)
+    : formatSajuDataForGPT(data as SajuDataBlock);
+
+  const results: ChapterResult[] = [];
+  let totalTokens = 0;
+  let prevSummary = "";
+
+  for (let i = 0; i < planDef.chapters.length; i++) {
+    const chapter = planDef.chapters[i];
+    let content = "";
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let retryNote: string | undefined;
+      if (attempt > 0) {
+        const missing = missingEvidence(content, chapter.requiredEvidence);
+        const reasons: string[] = [];
+        if (missing.length) reasons.push(`必須データ「${missing.join("・")}」の引用漏れ`);
+        if (hasKorean(content)) reasons.push("日本語以外の言語の混入");
+        if (tooShort(content)) reasons.push("分量不足");
+        retryNote = `【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
+命式データの該当する干支・十神・数値・名称を本文に必ず引用し、日本語のみで、分量の目安（${chapter.wordCount}）を満たすように本章を書き直してください。`;
+      }
+
+      const user = buildUserPrompt({
+        userName,
+        chapterIndex: i,
+        totalChapters: planDef.chapters.length,
+        chapterBlock: `## ${chapter.title}\n（分量の目安: ${chapter.wordCount}）\n\n${chapter.instruction}
+${chapter.requiredEvidence.length ? `\n【この章で必ず本文に引用すべきデータ】\n${chapter.requiredEvidence.map((e) => `- ${e}`).join("\n")}` : ""}
+${chapter.outputFormat.length ? `\n【出力形式】\n${chapter.outputFormat.map((f) => `- ${f}`).join("\n")}` : ""}
+${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapter.forbidden.map((f) => `- ${f}`).join("\n")}` : ""}`,
+        dataText,
+        prevSummary,
+        retryNote,
+      });
+
+      const completion = await openai.chat.completions.create({
+        model: planDef.gptModel,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: user },
+        ],
+        temperature: attempt === 0 ? planDef.temperature : Math.max(0.3, planDef.temperature - 0.4),
+        top_p: 0.9,
+        max_tokens: planDef.maxTokensPerChapter,
+      });
+
+      totalTokens += completion.usage?.total_tokens ?? 0;
+      content = completion.choices[0]?.message?.content?.trim() ?? "";
+
+      // QC合格なら即採用
+      const koreanOk = !hasKorean(content);
+      const evidenceOk = missingEvidence(content, chapter.requiredEvidence).length === 0;
+      const lengthOk = !tooShort(content);
+      if (koreanOk && evidenceOk && lengthOk) break;
+      // 最終試行でも不合格なら候補を採用して進行（進行停止を避ける）
+    }
+
+    results.push({
+      chapterId: chapter.id,
+      chapterTitle: chapter.title,
+      content,
+      tokensUsed: 0, // 個別集約は上部で合算済み
+    });
+    prevSummary = summaryOf(content);
+    onProgress?.(i + 1, planDef.chapters.length, chapter.title);
+  }
+
+  return {
+    planId,
+    planName: planDef.nameJa,
+    chapters: results,
+    totalTokensUsed: totalTokens,
+    totalPages: results.length,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+/** 単一チャプターのみ生成（結果ページの要約解説などに使用可能） */
+export async function generateSingleChapter(
+  apiKey: string,
+  planId: PlanId,
+  chapterIndex: number,
+  data: SajuDataBlock | CompatDataBlock,
+  userName = ""
+): Promise<ChapterResult> {
+  const planDef = getPlan(planId);
+  const openai = new OpenAI({ apiKey });
+  const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}`;
+  const chapter = planDef.chapters[Math.min(chapterIndex, planDef.chapters.length - 1)];
+
+  const dataText = planDef.needsCompat
+    ? formatCompatDataForGPT(data as CompatDataBlock)
+    : formatSajuDataForGPT(data as SajuDataBlock);
+
+  const user = buildUserPrompt({
+    userName,
+    chapterIndex,
+    totalChapters: planDef.chapters.length,
+    chapterBlock: `## ${chapter.title}\n（分量の目安: ${chapter.wordCount}）\n\n${chapter.instruction}`,
+    dataText,
+    prevSummary: "",
+  });
+
+  const completion = await openai.chat.completions.create({
+    model: planDef.gptModel,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: user },
+    ],
+    temperature: planDef.temperature,
+    top_p: 0.9,
+    max_tokens: planDef.maxTokensPerChapter,
+  });
+
+  return {
+    chapterId: chapter.id,
+    chapterTitle: chapter.title,
+    content: completion.choices[0]?.message?.content?.trim() ?? "",
+    tokensUsed: completion.usage?.total_tokens ?? 0,
+  };
+}

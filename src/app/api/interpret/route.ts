@@ -73,13 +73,15 @@ export async function POST(req: NextRequest) {
     const interpretation = completion.choices[0]?.message?.content ?? "";
     return NextResponse.json({ interpretation, model: OPENAI_MODEL });
   } catch (e: unknown) {
-    const raw = e instanceof Error ? e.message : "GPT 해석 오류";
-    let msg = raw;
-    if (raw.includes("429") || raw.toLowerCase().includes("no credits")) {
-      msg = "OpenAI 크레딧이 소진되었습니다. platform.openai.com에서 결제 수단/크레딧을 확인하세요. (429)";
+    const raw = e instanceof Error ? e.message : "GPT interpret error";
+    // 고객에게는 일본어 안내만 노출. 기술 상세는 서버 로그에만 기록.
+    let msg = "現在解説を生成できない状態です。しばらくしてからもう一度お試しください。";
+    if (raw.includes("429") || raw.toLowerCase().includes("no credits") || raw.includes("insufficient_quota")) {
+      msg = "大変申し訳ございません。現在鑑定文の生成環境が混み合っております。時間をおいてもう一度お試しください。";
     } else if (raw.includes("401")) {
-      msg = "OPENAI_API_KEY가 유효하지 않습니다. .env.local 또는 시스템 환경변수를 확인하세요. (401)";
+      msg = "大変申し訳ございません。鑑定システムの設定に問題があります。運営までお問い合わせください。";
     }
+    console.error("[interpret] raw error:", raw);
     return err(msg, 502);
   }
 }

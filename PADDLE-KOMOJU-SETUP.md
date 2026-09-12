@@ -1,0 +1,137 @@
+# Paddle 온보딩 step 3 — 붙여넣을 URL 모음
+
+사이트가 배포된 도메인을 `https://사이트도메인` 이라고 하면, Paddle 온보딩(step 3: 웹사이트 정보)에 아래 5개를 그대로 넣으면 됩니다.
+모든 페이지는 이미 코드에 구현돼 있고 빌드 검증까지 완료된 상태입니다 (`sajujp-site/src/app` 아래).
+
+## 1) 붙여넣을 URL
+
+| Paddle 입력란 | 넣을 값 |
+|---|---|
+| **Website URL (웹 도메인)** | `https://사이트도메인` |
+| **Pricing page** | `https://사이트도메인/pricing` |
+| **Terms of Service** | `https://사이트도메인/terms` |
+| **Privacy Policy** | `https://사이트도메인/privacy` |
+| **Refund policy** | `https://사이트도메인/refunds` |
+
+추가(선택)로 特定商取引法 표기도 공개 URL이 있습니다:
+- `https://사이트도메인/tokushoho`
+
+## 2) 도메인 확인 방법
+
+- Vercel에 배포했다면: Vercel 대시보드 → 프로젝트 → Settings → Domains 에서 할당된 도메인 확인 (예: `sajujp.vercel.app` 또는 커스텀 도메인)
+- `vercel.app` 기본 도메인으로도 Paddle 심사는 통과 가능하지만, 커스텀 도메인이 있으면 더 좋습니다.
+- URL은 반드시 `https://` 로 시작해야 합니다. Paddle은 크롤링해서 페이지가 실제 열리는지 확인합니다.
+
+## 3) 각 페이지에 실제로 있는 내용 (심사 대응 완료)
+
+- `/pricing` — 8개 상품 전체 가격표 (정가/할인가/할인율/구성), 결제수단 표기 (Paddle 카드 + KOMOJU PayPay)
+- `/terms` — 利用規約 (서비스 내용·요금·디지털 콘텐츠 성격·면책)
+- `/privacy` — 개인정보처리방침 (수집 데이터: 이메일만, 결제정보는 Paddle/KOMOJU가 처리)
+- `/refunds` — 返金ポリシー (디지털 콘텐츠 원칙 불가 + 시스템 결함 시 14일 내 환불)
+- `/tokushoho` — 特定商取引法に基づく表記 (판매자/소재지/연락처/인도시기/환불)
+
+이 내용들은 `sajujp-site/src/lib/legal.ts` 한 곳에서 관리됩니다.
+
+## 4) 심사 통과 팁
+
+- 5개 URL 모두 **로그인 없이** 공개 접근 가능해야 합니다.
+- Paddle이 요구하는 "website must be live" 조건: 도메인 접속 시 랜딩 페이지가 정상 렌더링되는지 먼저 브라우저에서 확인하세요.
+- 심사에서 "describe your product"를 물으면: `デジタル鑑定レポート（四柱推命）をオンラインで即時提供するサービス` 정도로 답하면 됩니다.
+
+---
+
+# PayPay 결제 구현 가이드 (KOMOJU)
+
+PayPay는 일본 국내 결제수단이라 Paddle로는 불가하고, **KOMOJU**를 통해 구현합니다. 코드는 이미 전부 구현돼 있고, 키만 넣으면 즉시 켜집니다.
+
+## 1) 이미 구현돼 있는 것 (코드 검증 완료)
+
+| 구성요소 | 파일 | 상태 |
+|---|---|---|
+| 세션 생성 (PayPay + 카드) | `src/app/api/checkout/komoju/route.ts` | ✅ |
+| 결제 복귀 후 검증 | `src/app/api/checkout/komoju-verify/route.ts` | ✅ |
+| 웹훅 (payment.captured) | `src/app/api/webhook/komoju/route.ts` | ✅ |
+| 서명 검증 (HMAC-SHA256) | `src/lib/komoju.ts` | ✅ |
+| 복귀 페이지 | `src/app/payment/komoju-return/page.tsx` | ✅ |
+
+## 2) KOMOJU 계정 만들기
+
+1. https://komoju.com 에서 회원가입 (일본 법인/개사업자 필요 — 일본 내 결제수단이라 일본 사업자 정보 요구)
+2. 심사 통과 후 대시보드 활성화 (보통 1~2영업일)
+
+## 3) API 키 발급
+
+1. KOMOJU 대시보드 → **設定 → APIキー**
+2. `sk_xxx...` 형태의 **Secret Key** 복사
+3. Webhook 설정 화면에서 **Webhook Secret** (`whsec_...`) 복사
+
+## 4) .env.local (또는 Vercel Environment Variables)에 추가
+
+```bash
+KOMOJU_SECRET_KEY=sk_xxxxxxxxxxxxxxxx
+KOMOJU_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxx
+```
+
+## 5) Webhook URL 등록 (KOMOJU 대시보드)
+
+```
+https://사이트도메인/api/webhook/komoju
+```
+
+수신 이벤트: `payment.captured` (필수), `payment.updated` (선택)
+
+## 6) 동작 흐름 (이미 코드에 구현됨)
+
+1. 유료 상품 결과 페이지 → 解説を解錠 버튼 클릭
+2. `POST /api/checkout/komoju` → KOMOJU session 생성 (amount=상품 가격, payment_types=["paypay","credit_card"], locale=ja)
+3. 응답의 `checkoutUrl`(KOMOJU 결제 페이지)로 리다이렉트
+4. 고객이 PayPay 앱/QR로 결제
+5. 결제 완료 → `https://사이트도메인/payment/komoju-return?order=주문ID&session_id=세션ID` 로 복귀
+6. 복귀 페이지가 `POST /api/checkout/komoju-verify` 호출 → 서버가 KOMOJU 세션 상태 재확인 (status=complete && payment.status=captured)
+7. 성공 시 주문을 paid로 표시 → `/payment/success` → `/payment/deliver` 에서 PDF 리포트 생성·이메일 발송
+8. 백업으로 KOMOJU 웹훅(`payment.captured`)이 `POST /api/webhook/komoju` 로 들어와 서명 검증 후 markPaid 처리
+
+## 7) 테스트 방법
+
+- KOMOJU는 **sandbox(テスト環境)** 를 제공합니다. 대시보드에서 テストモード 전환 후 테스트 키를 `.env.local`에 넣으면 실결제 없이 PayPay 플로우 전체를 검증할 수 있습니다.
+- 테스트 없이 바로 프로덕션 키를 넣으면, 실제 1건 결제로 플로우 검증해야 합니다 (가장 저렴한 月間運勢 ¥2,480 추천).
+
+## 8) 자주 막히는 지점
+
+| 증상 | 원인 | 해결 |
+|---|---|---|
+| 세션 생성 401 | Secret Key 잘못/미설정 | `.env.local`의 `KOMOJU_SECRET_KEY` 재확인 |
+| 결제 후 주문이 paid로 안 바뀜 | Webhook 미등록 또는 서버 재시작으로 인메모리 주문 소실 | Webhook URL 등록 + (장기적으로) 주문 저장소를 DB로 |
+| PayPay 버튼이 안 보임 | KOMOJU 심사에서 PayPay 활성화 전 | KOMOJU 지원팀에 PayPay 활성화 요청 |
+| 복귀 URL 404 | 도메인/경로 오타 | 정확히 `/payment/komoju-return` 인지 확인 |
+
+## 9) 참고: 주문 저장이 인메모리인 점
+
+`src/lib/orders.ts`는 서버 메모리(Map)에 주문을 저장합니다. 서버리스(Vercel)에서는 인스턴스가 바뀌면 주문이 사라질 수 있으므로, **프로덕션에서는 Supabase 같은 DB로 주문 저장을 옮기는 것**을 권장합니다. KOMOJU/Paddle 웹훅은 독립적으로 도착하므로, 웹훅 기반 markPaid가 최종 기준이 되도록 설계돼 있습니다.
+
+---
+
+# Paddle 라이브 키 연결 (온보딩 통과 후)
+
+1. Paddle 대시보드 → Developer tools → **API keys** → `pdl_live_...` 또는 sandbox `pdl_sdbx_...` 복사
+2. Product → **Prices** 에서 상품별 가격 ID(`pri_...`) 생성 — 8개 상품 각각
+3. `.env.local` / Vercel 환경변수:
+
+```bash
+PADDLE_API_KEY=pdl_xxxxxxxxxxxxxxxx
+PADDLE_PRICE_light=pri_xxx
+PADDLE_PRICE_standard=pri_xxx
+PADDLE_PRICE_premium=pri_xxx
+PADDLE_PRICE_full=pri_xxx
+PADDLE_PRICE_compat=pri_xxx
+PADDLE_PRICE_wealth=pri_xxx
+PADDLE_PRICE_monthly=pri_xxx
+PADDLE_PRICE_yearly=pri_xxx
+PADDLE_WEBHOOK_SECRET=pdl_ntfset_xxxxxxxxxxxx
+```
+
+4. Webhook 등록: Paddle 대시보드 → Developer tools → Notifications → URL `https://사이트도메인/api/webhook/paddle`, 이벤트 `transaction.completed`
+
+> `src/app/api/checkout/route.ts`는 `PADDLE_PRICE_{productId에서 saju-를 뺀 부분}` (예: `saju-light` → `PADDLE_PRICE_light`) 형식으로 가격 ID를 읽습니다.
+
+키가 없으면 자동으로 데모 결제(`/payment/demo`)로 떨어지므로, 온보딩 전에도 전체 흐름 테스트는 가능합니다.

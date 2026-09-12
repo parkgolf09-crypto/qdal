@@ -575,12 +575,17 @@ export function calcMonthPillar(year: number, month: number, day: number, hour =
 export function calcDayPillar(year: number, month: number, day: number, hour: number): Pillar {
   let y = year, m = month, d = day;
   if (hour >= 23) {
-    const next = fromJDN(Math.floor(toJDN(y, m, d, 12) + 0.5) + 1);
+    // 야자시(23:00~)는 다음 날 일주를 사용 (일본 관습: 夜子時도 다음날 간지 적용)
+    const next = fromJDN(toJDN(y, m, d, 12) + 1);
     y = next.year; m = next.month; d = next.day;
   }
-  const intJDN = Math.floor(toJDN(y, m, d, 12) + 0.5);
-  const si = ((intJDN + 1) % 10 + 10) % 10;
-  const bi = ((intJDN + 11) % 12 + 12) % 12;
+  // 공식: 자정 기준 정수 JDN에 K=50을 더한 것을 60으로 나눈 나머지가 60갑자 인덱스
+  // 기원 검증: 2000-01-01 (JDN 2451544) → (2451544+50)%60 = 54 = 戊午 ✓
+  //            2024-01-01 → 甲子 ✓ / 1990-05-15 → 庚辰 ✓ (복수 만세력 교차 확인)
+  const intJDN = Math.floor(toJDN(y, m, d, 0));
+  const idx60 = ((intJDN + 50) % 60 + 60) % 60;
+  const si = idx60 % 10;
+  const bi = idx60 % 12;
   return { stem: STEMS[si], branch: BRANCHES[bi], stemIndex: si, branchIndex: bi };
 }
 
@@ -588,7 +593,10 @@ export function calcHourPillar(dayStemIndex: number, hour: number): Pillar {
   let bi: number;
   if (hour >= 23 || hour < 1) bi = 0;
   else bi = Math.floor((hour + 1) / 2);
-  const si = (dayStemIndex * 2 + bi) % 10;
+  // 오합(五鼠遁): 갑·기일 → 자시 甲子 / 을·경일 → 丙子 / 병·신일 → 戊子 / 정·임일 → 庚子 / 무·계일 → 壬子
+  // 공식: 시간 = (일간인덱스*2 + 시지인덱스) % 10
+  // 검증: 갑(0)자시 → 0=甲 ✓ / 을(1)자시 → 2=丙 ✓ / 병(2)자시 → 4=戊 ✓ / 기(5)자시 → 0=甲 ✓
+  const si = ((dayStemIndex * 2 + bi) % 10 + 10) % 10;
   return { stem: STEMS[si], branch: BRANCHES[bi], stemIndex: si, branchIndex: bi };
 }
 

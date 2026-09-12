@@ -68,13 +68,14 @@ export const HERO_SLIDES = [
 ];
 
 // ── 유료 상품 (랜딩 PRICING 패널과 동일 가격/문구) ──
+// template: 각 상품에 서로 다른 리포트 표지 (8종 전부 다름 — asset-manifest.json에서 자동 매칭)
 export const PRODUCTS: Product[] = [
   {
     id: "saju-light",
     name: "ライト四柱鑑定",
     desc: "基本から始める、あなたの運勢診断",
     hook: "まずは気軽に試してみませんか？",
-    orig: 9800, price: 3800, usd: "$24.99", discount: 61,
+    orig: 9800, price: 4480, usd: "$22.99", discount: 54,
     features: [
       "四柱計算（年柱・月柱・日柱・時柱）",
       "十星分析で「あなたの本音」を解明",
@@ -91,7 +92,7 @@ export const PRODUCTS: Product[] = [
     name: "スタンダード四柱鑑定",
     desc: "総合解釈 + 用神分析",
     hook: "一番人気！恋愛・仕事・金運の「最大のチャンス時期」がわかる",
-    orig: 9800, price: 6500, usd: "$42.99", discount: 34, badge: "人気No.1",
+    orig: 9800, price: 6800, usd: "$44.99", discount: 31, badge: "人気No.1",
     features: [
       "ライト全内容を含む",
       "用神5法で「あなたの最強の運気」を選定",
@@ -110,7 +111,7 @@ export const PRODUCTS: Product[] = [
     name: "プレミアム四柱鑑定",
     desc: "大運・神殺・格局の完全分析",
     hook: "人生の転換期を見逃すな！10年ごとの運気変動を完全予測",
-    orig: 19800, price: 12800, usd: "$84.99", discount: 35, badge: "高評価",
+    orig: 19800, price: 13800, usd: "$89.99", discount: 30, badge: "高評価",
     features: [
       "スタンダード全内容を含む",
       "大運10年ごと詳細分析（次の転機は〇〇年！）",
@@ -124,7 +125,7 @@ export const PRODUCTS: Product[] = [
       "あなただけの運勢アドバイス（専門家による個別解説）",
     ],
     video: m("길흉화복"), poster: m("전통사주"),
-    template: t("midnight-jade-archive"),
+    template: t("midnight-jade-archive"), // 보라빛 도크 아카이브 — 프리미엄용
     mode: "premium", gptLevel: "premium",
   },
   {
@@ -193,7 +194,7 @@ export const PRODUCTS: Product[] = [
     name: "月間運勢鑑定",
     desc: "今月の吉日・凶日を完全ガイド",
     hook: "今月いつがチャンス？恋愛・仕事・金運のバイオリズムを完全把握",
-    orig: 3800, price: 1980, usd: "$12.99", discount: 48, badge: "月額",
+    orig: 3800, price: 2480, usd: "$15.99", discount: 35, badge: "月額",
     features: [
       "旧暦月の代表宿と本命宿で「月の運気」を判定",
       "吉日・凶日カレンダー（恋愛・仕事・金運別）",

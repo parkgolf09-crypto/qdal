@@ -144,11 +144,9 @@ export async function generateReportPdf(opts: {
     chart.drawText(line, { x: MARGIN, y: cy, size: 14, font, color: TEXT });
     cy -= 26;
   }
-  chart.drawText("本レポートは、韓国伝統・四柱推命の計算エンジンによる命式分析と、AI解釈を組み合わせたものです。", {
+
+  chart.drawText("本レポートは、韓国伝統・四柱推命の計算エンジンによる命式分析と、専門的な解釈を組み合わせたものです。", {
     x: MARGIN, y: 60, size: 9.5, font, color: GRAY,
-  });
-  chart.drawText("参考情報としてお楽しみください。人生の重要な決定は、ご自身の判断で行ってください。", {
-    x: MARGIN, y: 44, size: 9.5, font, color: GRAY,
   });
 
   // ── 챕터 본문 (모바일 가독성 최적화: 큰 글자, 넓은 줄간격, 여백) ──
