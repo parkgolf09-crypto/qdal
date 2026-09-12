@@ -12,6 +12,15 @@ interface Stem { han: string; kor: string; element: string; }
 interface Pillar { stem: Stem; branch: Stem; }
 /** 만세력 상세 카드 블록 (API manseryeokBlocks) */
 interface DetailBlock { kind: "data" | "guide" | "note" | "ziwei"; title: string; lines: string[]; }
+/** 월간운세 무료 요약 (API monthlySummary) */
+interface MonthlySummary {
+  targetYear: number; targetMonth: number; monthPillar: string;
+  reader: { name: string; age: number; ageGroup: string; isMinor: boolean; currentDaeyun: string };
+  monthlyTheme: string; oneLineHooks: string[]; currentLuckSummary: string;
+  studyOrWorkAdvice: string; relationshipAdvice: string; healthOrConditionAdvice: string; moneyAdvice: string;
+  actionTip: string; reportPreview: string;
+  basis: { monthTenGod: string; bestDays: string[]; carefulDays: string[]; restDays: string[] };
+}
 interface SajuPayload {
   saju: {
     yearPillar: Pillar; monthPillar: Pillar; dayPillar: Pillar; hourPillar: Pillar | null;
@@ -27,6 +36,7 @@ interface SajuPayload {
   advancedText: string;
   manseryeokText: string;
   manseryeokBlocks?: DetailBlock[];
+  monthlySummary?: MonthlySummary;
 }
 
 /** 지지 kor → 일본어 표기 ("병오" → "丙午（ひのえ・うま）") */
@@ -250,6 +260,16 @@ function ResultInner() {
       : []);
   const hasBlocks = blocks.length > 0;
 
+  const isMonthly = productId === "saju-monthly";
+  const ms = isMonthly ? data.monthlySummary : undefined;
+  // 상품별 CTA — 월간은 혜택 중심 문구로 교체
+  const ctaText = (base: string) =>
+    isMonthly
+      ? base.includes("PayPay")
+        ? `今月の運勢レポートを受け取る（PayPay・¥${product?.price.toLocaleString()}）`
+        : `あなた専用の月間運勢レポートを見る（¥${product?.price.toLocaleString()}）`
+      : base;
+
   return (
     <div className="wrap">
       <h1 className="ttl">四柱推命 鑑定結果</h1>
@@ -270,10 +290,11 @@ function ResultInner() {
             <span className="cs-date">{s.solarDate ? `${s.solarDate.year}.${s.solarDate.month}.${s.solarDate.day}生まれ` : ""}{s.lunarDate ? `（旧暦 ${s.lunarDate.year}.${s.lunarDate.month}.${s.lunarDate.day}）` : ""}</span>
           </div>
           <div className="cs-body">
-            <h2 className="cs-title">鑑定レポート</h2>
+            <h2 className="cs-title">{isMonthly && ms ? `${ms.targetYear}年${ms.targetMonth}月の鑑定レポート` : "鑑定レポート"}</h2>
             <p className="cs-note">
-              命式・用神・大運・神殺までを総合した詳細鑑定解説を、A4 PDF保存版レポートとして発行します。<br />
-              レポートはこのページ上とメール（PDF）でお受け取りいただけます。
+              {isMonthly && ms
+                ? `${ms.targetYear}年${ms.targetMonth}月（月柱 ${ms.monthPillar}）のあなた専用レポートを、A4 PDF保存版で発行します。日ごとの干支・十星を全日分析し、仕事・人間関係・コンディション・お金の乗りやすい日をカレンダーにまとめます。`
+                : "命式・用神・大運・神殺までを総合した詳細鑑定解説を、A4 PDF保存版レポートとして発行します。レポートはこのページ上とメール（PDF）でお受け取りいただけます。"}
             </p>
             {product && (
               <div className="pay-choice" role="radiogroup" aria-label="お支払い方法">
@@ -301,8 +322,13 @@ function ResultInner() {
               <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>
                 {checkout.loading
                   ? "決済ページへ..."
-                  : `購入する（${payMethod === "komoju" ? "PayPay・コンビニ" : "カード"}・¥${product.price.toLocaleString()}）`}
+                  : ctaText(`購入する（${payMethod === "komoju" ? "PayPay・コンビニ" : "カード"}・¥${product.price.toLocaleString()}）`)}
               </button>
+            )}
+            {product && (
+              <p className="delivery-note">
+                購入後すぐこのページで表示 ＋ PDFをメールでお届け（日本語レポート・決済後に生成）
+              </p>
             )}
             {checkout.step === "ready" && product && (
               <p className="lockprice">
@@ -327,6 +353,35 @@ function ResultInner() {
         </div>
         <p className="me-desc">{dmE?.desc}を持つ日干です。四柱推命では、この日干が「生まれたときのあなた自身」を表します。</p>
       </section>
+
+      {/* ── 月間運勢：今月のテーマ + 分野別アドバイス（計算エンジンのみで生成） ── */}
+      {isMonthly && ms && (
+        <section className="msec">
+          <div className="mtheme">
+            <div className="mtheme-label">今月のテーマ（{ms.targetYear}年{ms.targetMonth}月・月柱 {ms.monthPillar}）</div>
+            <p className="mtheme-text">{ms.monthlyTheme}</p>
+            {ms.oneLineHooks.map((h, i) => <p key={i} className="mhook">{h}</p>)}
+          </div>
+          <div className="mflow">
+            <h3>今月の流れ</h3>
+            <p>{ms.currentLuckSummary}</p>
+          </div>
+          <div className="mfields">
+            <div className="mfield"><span className="mfield-t">学び・仕事</span><p>{ms.studyOrWorkAdvice}</p></div>
+            <div className="mfield"><span className="mfield-t">人間関係</span><p>{ms.relationshipAdvice}</p></div>
+            <div className="mfield"><span className="mfield-t">コンディション</span><p>{ms.healthOrConditionAdvice}</p></div>
+            <div className="mfield"><span className="mfield-t">お金・活動</span><p>{ms.moneyAdvice}</p></div>
+          </div>
+          <div className="maction">{ms.actionTip}</div>
+          <div className="mpreview">
+            <div className="mpreview-t">有料レポートでわかること</div>
+            <p>{ms.reportPreview}</p>
+          </div>
+          {ms.basis.bestDays.length > 0 && (
+            <p className="mbasis">計算根拠：{ms.targetMonth}月の月柱「{ms.monthPillar}」（十星：{ms.basis.monthTenGod}）と、{ms.targetMonth}月{ms.targetMonth > 9 ? "" : ""}1日〜{new Date(ms.targetYear, ms.targetMonth, 0).getDate()}日分の日柱干支カレンダー（{ms.basis.bestDays.length + ms.basis.carefulDays.length + ms.basis.restDays.length}日分を抽出）から作成しています。</p>
+          )}
+        </section>
+      )}
 
       {/* ── 四柱 ── */}
       <div className="pillars">
@@ -452,8 +507,13 @@ function ResultInner() {
             <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>
               {checkout.loading
                 ? "決済ページへ..."
-                : `購入する（${payMethod === "komoju" ? "PayPay・コンビニ" : "カード"}・¥${product.price.toLocaleString()}）`}
+                : ctaText(`購入する（${payMethod === "komoju" ? "PayPay・コンビニ" : "カード"}・¥${product.price.toLocaleString()}）`)}
             </button>
+          )}
+          {product && (
+            <p className="delivery-note">
+              購入後すぐこのページで表示 ＋ PDFをメールでお届け（日本語レポート・決済後に生成）
+            </p>
           )}
           {checkout.step === "ready" && product && (
             <p className="lockprice">
@@ -548,6 +608,7 @@ function ResultInner() {
         .cs-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
         .cs-note { font-size: 12.5px; color: #5D4037; line-height: 1.85; background: rgba(255,255,255,0.72); border-radius: 10px; padding: 12px 14px; border: 1px solid rgba(255,255,255,0.9); }
         .cs-err { color: #C62828; font-size: 12px; margin-top: 8px; }
+        .delivery-note { font-size: 10.5px; color: #8D6E63; background: rgba(255,255,255,0.8); border-radius: 8px; padding: 8px 10px; margin-top: 8px; line-height: 1.6; }
         .pay-choice { display: flex; gap: 8px; margin-top: 12px; }
         .pay-opt { flex: 1; padding: 10px 8px; border: 1.5px solid #D8D8D8; border-radius: 10px; background: #fff; display: flex; flex-direction: column; gap: 2px; align-items: center; transition: all .15s; }
         .pay-opt.on { border-color: #111; background: #111; }
@@ -605,6 +666,24 @@ function ResultInner() {
         .locktitle { font-weight: 700; margin-bottom: 6px; }
         .lockdesc { font-size: 12px; opacity: 0.75; margin-bottom: 14px; }
         .unlock { display: block; width: 100%; padding: 14px; background: #FFD700; color: #111; font-weight: 700; font-size: 14px; border-radius: 10px; }
+        /* ── 月間運勢セクション ── */
+        .msec { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+        .mtheme { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; border-radius: 14px; padding: 18px 16px; }
+        .mtheme-label { font-size: 11px; opacity: 0.75; margin-bottom: 8px; }
+        .mtheme-text { font-size: 15.5px; font-weight: 800; line-height: 1.8; margin: 0 0 10px; }
+        .mhook { font-size: 12.5px; line-height: 1.9; margin: 6px 0 0; padding-left: 12px; border-left: 3px solid #FFD700; opacity: 0.95; }
+        .mflow { background: #FAFAF7; border: 1px solid #EEE; border-radius: 12px; padding: 14px 16px; }
+        .mflow h3 { font-size: 13px; margin: 0 0 6px; }
+        .mflow p { font-size: 12.5px; color: #444; line-height: 1.9; margin: 0; }
+        .mfields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .mfield { background: #fff; border: 1px solid #EEE; border-radius: 12px; padding: 12px; }
+        .mfield-t { display: inline-block; font-size: 11px; font-weight: 800; color: #6D4C41; background: #FFF3E0; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px; }
+        .mfield p { font-size: 11.5px; color: #555; line-height: 1.8; margin: 0; }
+        .maction { background: #E8F5E9; border: 1px solid #C5E1A5; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #33691E; line-height: 1.9; }
+        .mpreview { background: #FFF8F0; border: 1px dashed #FFB74D; border-radius: 12px; padding: 14px 16px; }
+        .mpreview-t { font-size: 12px; font-weight: 800; color: #E65100; margin-bottom: 6px; }
+        .mpreview p { font-size: 12px; color: #5D4037; line-height: 1.9; margin: 0; }
+        .mbasis { font-size: 10.5px; color: #999; line-height: 1.7; }
         .ordnote { font-size: 11px; opacity: 0.6; margin-top: 10px; }
         .fallback-note { margin-top: 14px; font-size: 11.5px; color: #999; }
         .retry { margin-top: 8px; padding: 8px 18px; border: 1px solid #111; color: #111; background: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; }

@@ -86,6 +86,7 @@ export default function ProductPage({ params }: { params: { id: string } }) {
           year: y, month: mo, day: d,
           hour: form.hour === "" ? null : Number(form.hour),
           gender: form.gender,
+          userName: name,
         }),
       });
       const data = await res.json();

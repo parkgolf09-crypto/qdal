@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { calculateSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
 import { selectYongSin } from "@/engine/yong-sin-calculator";
 import { formatSajuJa, splitDetailForDisplay } from "@/lib/manseryeok-ja";
+import { buildMonthlySummary } from "@/lib/monthly-summary";
 import { calculateZiwei } from "@/engine/ziwei-engine";
 import {
   analyzeAllNayin,
@@ -96,6 +97,8 @@ export async function POST(req: NextRequest) {
       /** 화면 카드 렌더링용 구조 분해 (원자료/대화형 해설/주의사항/자미두수) */
       manseryeokBlocks: splitDetailForDisplay(manseryeokText),
       ziwei,
+      /** 월간운세 상품용 무료 요약 (계산 엔진 기반·GPT 불사용) */
+      monthlySummary: buildMonthlySummary(saju, String(body.userName ?? ""), gender),
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "사주 계산 오류";

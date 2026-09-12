@@ -34,6 +34,33 @@ export interface PlanPrompt {
   needsYearCalendar: boolean;
 }
 
+/**
+ * 月間運勢プラン専用の安全ガードレール。
+ * - 運命の断定禁止（可能性・傾向表現）
+ * - 未成年（18歳未満）には恋愛・異性表現を使わない（友情・表現力・創作中心）
+ * - 疾病・事故・死亡・妊娠・投資収益・合格などを断定しない
+ * - 日本語のみ（ハングル・簡体字・空カッコ・内部デバッグ用語の禁止）
+ */
+const MONTHLY_OUTPUT_RULES = `${OUTPUT_RULES_BASE}
+
+## 月間運勢プラン固有のルール（厳守）
+
+### 表現の原則
+- 運命を断定しない。「〜しやすい時期です」「〜を意識するとよいでしょう」の可能性・傾向表現で書く
+- 「必ず」「絶対に」「確実に」などの断定語は使わない
+- 客の名前と年齢（10代・20代などの年代）を考慮した言葉遣いにする
+- 疾病・事故・死亡・妊娠・投資収益・合格・落第などの具体的结果は書かない。
+  体調やお金の話は「コンディション」「金銭の流れ」程度の表現に留める
+- 成年に達していない客（18歳未満）の場合、恋愛・異性縁の章は
+  「友情」「信頼関係」「表現力」「創作活動」の話題に置き換える。
+  桃花殺・紅艶殺などの神殺も「人気・魅力・表現力」として前向きに説明する
+
+### 言語の検査
+- 出力は日本語のみ。ハングル・簡体字（中国語）・空の括弧「（）」・内部計算用語
+  （ kor ・要素コード・デバッグ表記 ）が含まれていてはいけない
+- 漢字には必要に応じて読みを添える：丙（ひのえ）・本質・性質・エネルギーの語彙を使い、
+  翻訳機で「心」「病」などと誤変換される曖昧な表現を避ける`;
+
 function plan(
   id: PlanId,
   name: string,
@@ -48,7 +75,7 @@ function plan(
     nameJa,
     description,
     systemRole: SYSTEM_ROLE_BASE,
-    outputRules: OUTPUT_RULES_BASE,
+    outputRules: id === "monthly" ? MONTHLY_OUTPUT_RULES : OUTPUT_RULES_BASE,
     context: PRODUCT_CONTEXT[id],
     chapters,
     maxTokensPerChapter: opts.tokens ?? 2400,
