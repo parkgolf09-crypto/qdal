@@ -94,6 +94,8 @@ export async function generateReportPdf(opts: {
   chapters: ReportChapter[];
   pillarsText: string;
   birthText: string;
+  /** 만세력 상세（読み方＋紫微斗数 포함 3부 구성 일본어 텍스트）— 명식 다음 장에 삽입 */
+  detailText?: string;
 }): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const jpFont = await loadJapaneseFont();
@@ -151,6 +153,34 @@ export async function generateReportPdf(opts: {
 
   // ── 챕터 본문 (모바일 가독성 최적화: 큰 글자, 넓은 줄간격, 여백) ──
   const maxWidth = A4W - MARGIN * 2;
+
+  // ── 命式詳細ページ（計算表 + 読み方 + 注意事項 + 紫微斗数）──
+  // 챕터 본문과 같은 wrap/페이징 로직으로 흘려 넣어 가독성을 유지한다.
+  if (opts.detailText) {
+    const detail = pdf.addPage([A4W, A4H]);
+    detail.drawRectangle({ x: 0, y: 0, width: A4W, height: A4H, color: rgb(1, 1, 1) });
+    detail.drawText("命式詳細と読み方", { x: MARGIN, y: A4H - MARGIN - 10, size: 17, font: fontB, color: TEXT });
+    let dy = A4H - MARGIN - 46;
+    const dLines = parseMarkdown(opts.detailText);
+    for (const line of dLines) {
+      if (line.gap > 0) dy -= line.gap * 0.8;
+      if (!line.text) continue;
+      const wrapped = wrapLine(line, font, maxWidth);
+      for (const w of wrapped) {
+        if (dy < MARGIN + 30) {
+          const np = pdf.addPage([A4W, A4H]);
+          np.drawRectangle({ x: 0, y: 0, width: A4W, height: A4H, color: rgb(1, 1, 1) });
+          dy = A4H - MARGIN - 20;
+        }
+        detail.drawText(w, { x: MARGIN + (line.bullet ? 16 : 0), y: dy, size: Math.min(line.size, 11), font: line.bold ? fontB : font, color: TEXT });
+        dy -= 16;
+        void detail;
+      }
+    }
+    // 마지막 상세 페이지에 페이지 번호
+    detail.drawText(`- ${pdf.getPageCount() - 1} -`, { x: A4W / 2 - 14, y: 24, size: 9, font, color: GRAY });
+  }
+
   let page: ReturnType<typeof pdf.addPage> | null = null;
   let y = 0;
 

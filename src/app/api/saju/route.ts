@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { calculateSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
 import { selectYongSin } from "@/engine/yong-sin-calculator";
 import { formatSajuJa } from "@/lib/manseryeok-ja";
+import { calculateZiwei } from "@/engine/ziwei-engine";
 import {
   analyzeAllNayin,
   analyzeStemRelations as advStemRelations,
@@ -74,8 +75,12 @@ export async function POST(req: NextRequest) {
     // 5) 심화 포맷 (프리미엄 등급에서 사용)
     const advancedText = formatAdvancedAnalysis(nayin, stemRelations, gyeokGuk, interpretation);
 
-    // 6) 만세력 텍스트 — 결과 화면 표시용은 일본어 (GPT 프롬프트는 별도 데이터블록 사용)
-    const manseryeokText = formatSajuJa(saju);
+    // 6) 자미두수 계산 (사주원국과 같은 입력으로 — 시각 미상이면 unavailable)
+    const ziwei = calculateZiwei(year, month, day, hour, gender);
+
+    // 7) 만세력 텍스트 — 결과 화면 표시용은 일본어 (GPT 프롬프트는 별도 데이터블록 사용)
+    //    사주 명식 + 독해 가이드 + 자미두수 섹션이 3부 구성으로 들어간다
+    const manseryeokText = formatSajuJa(saju, { gender, ziwei });
 
     return NextResponse.json({
       saju,
@@ -87,6 +92,7 @@ export async function POST(req: NextRequest) {
       yearlyLuck,
       advancedText,
       manseryeokText,
+      ziwei,
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "사주 계산 오류";

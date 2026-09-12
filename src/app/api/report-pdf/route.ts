@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { calculateSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
+import { calculateZiwei } from "@/engine/ziwei-engine";
+import { formatSajuJa } from "@/lib/manseryeok-ja";
 import { selectYongSin, judgeDayMasterStrength } from "@/engine/yong-sin-calculator";
 import {
   planIdFromProduct,
@@ -110,6 +112,7 @@ export async function POST(req: NextRequest) {
     let data: SajuDataBlock | CompatDataBlock;
     let pillarsText = "";
     let birthText = "";
+    let detailText = "";
 
     if (planDef.needsCompat) {
       const pb = body.personB as { year: number; month: number; day: number; hour: number | null; gender: "남" | "여" } | undefined;
@@ -180,6 +183,17 @@ export async function POST(req: NextRequest) {
         // 결제 후 자동 열람 시 주문번호로 "수정 전 생성 리포트"와 구분할 수 있게 한다
         pillarsText += `\n受注番号: ${orderId}`;
       }
+
+      // ── 만세력 상세（命式データ＋読み方＋注意事項＋紫微斗数）— PDF 명식 다음 장에 삽입 ──
+      // 서버에서 최신 엔진으로 재계산한 값 기준이므로 화면·API·PDF가 항상 동일 데이터가 된다.
+      const ziwei = calculateZiwei(
+        saju.solarDate?.year ?? saju.lunarDate.year,
+        saju.solarDate?.month ?? saju.lunarDate.month,
+        saju.solarDate?.day ?? saju.lunarDate.day,
+        saju.hourPillar ? (body.hour === null || body.hour === undefined || body.hour === "" ? 12 : Number(body.hour)) : null,
+        gender,
+      );
+      detailText = formatSajuJa(saju, { gender, ziwei });
     }
 
     // ── 4) 고품질 챕터 생성 (신규 프롬프트 시스템) ──
@@ -200,6 +214,7 @@ export async function POST(req: NextRequest) {
       chapters: report.chapters.map((c) => ({ id: c.chapterId, title: c.chapterTitle, content: c.content })),
       pillarsText,
       birthText,
+      detailText,
     });
 
     // ── 5.5) 주문 기록 저장 (Supabase orders 테이블 — 테이블이 없으면 건너뜀) ──
