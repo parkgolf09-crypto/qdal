@@ -46,12 +46,28 @@ export async function saveCustomerEmail(email: string, source = "checkout"): Pro
   if (isServiceRole) headers.Authorization = `Bearer ${key}`;
 
   try {
+    // 1차: upsert (merge-duplicates) — update RLS 정책이 있으면 중복도 조용히 처리
     const res = await fetch(`${URL}/rest/v1/customer_emails`, {
       method: "POST",
       headers,
       body: JSON.stringify({ email: normalized, source }),
     });
     if (res.ok || res.status === 409) return { saved: true };
+
+    // 2차 폴백: upsert가 RLS/권한 문제(42501이 401로 포장돼 옴)로 거부되면
+    // 순수 insert로 재시도. 중복 이메일이면 DB unique 제약이 409를 돌려주는데,
+    // 이것도 저장 성공으로 처리한다 (이미 저장된 이메일이므로).
+    if (res.status === 401 || res.status === 403 || res.status === 404) {
+      const retry = await fetch(`${URL}/rest/v1/customer_emails`, {
+        method: "POST",
+        headers: { apikey: headers.apikey, "Content-Type": headers["Content-Type"] },
+        body: JSON.stringify({ email: normalized, source }),
+      });
+      if (retry.ok || retry.status === 409) return { saved: true };
+      const t2 = await retry.text();
+      return { saved: false, reason: `supabase ${retry.status}: ${t2.slice(0, 160)}` };
+    }
+
     const text = await res.text();
     return { saved: false, reason: `supabase ${res.status}: ${text.slice(0, 160)}` };
   } catch (e) {

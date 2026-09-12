@@ -31,6 +31,18 @@ create policy "server can insert emails"
     email ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
   );
 
+-- 3-1) 중복 이메일 upsert(merge-duplicates)용 update 정책
+--      unique 충돌 시 PostgREST가 update로 전환 — update RLS 정책이 없으면 42501
+drop policy if exists "server can update emails" on public.customer_emails;
+create policy "server can update emails"
+  on public.customer_emails
+  for update
+  to anon, authenticated
+  using (true)
+  with check (
+    email ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+  );
+
 -- select/update/delete 정책은 만들지 않음 → 외부 키로는 조회 자체가 불가
 
 -- 4) (선택) 관리자 확인용 집계 뷰
@@ -48,3 +60,17 @@ create index if not exists idx_customer_emails_created on public.customer_emails
 -- [추가] 권한 문제(42501) 발생 시 아래 2줄만 다시 실행하세요.
 -- ============================================================
 grant insert, select on public.customer_emails to anon, authenticated;
+
+-- ============================================================
+-- [추가 2] 중복 이메일 upsert(merge-duplicates)를 쓰려면 아래 6줄도 실행하세요.
+--          (unique 충돌 시 PostgREST가 insert를 update로 전환 — update RLS 정책 필요)
+-- ============================================================
+drop policy if exists "server can update emails" on public.customer_emails;
+create policy "server can update emails"
+  on public.customer_emails
+  for update
+  to anon, authenticated
+  using (true)
+  with check (
+    email ~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
+  );
