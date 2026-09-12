@@ -153,6 +153,8 @@ export function judgeGyeokGuk(
   const producesMe = PRODUCES[bonGiElem] === dmElem;
 
   const isStrong = dayMasterStrength === "강" || dayMasterStrength === "극강";
+  // 일간과 본기의 음양 극성 비교 — 같은 극성이면 偏格, 다르면 正格 (십성 판정과 동일 규칙)
+  const samePol = STEMS[dayMasterIdx].yinYang === STEMS[bonGiIdx].yinYang;
 
   let gyeokName: string;
 
@@ -161,17 +163,17 @@ export function judgeGyeokGuk(
     // 강하면 양인격, 그 외 건록격
     gyeokName = isStrong ? "양인격" : "건록격";
   } else if (controlsMe) {
-    // 본기가 일간을 극함 → 관격
-    gyeokName = "정관격";
+    // 본기가 일간을 극함 → 관격 (같은 극성: 偏官 / 다른 극성: 正官)
+    gyeokName = samePol ? "편관격" : "정관격";
   } else if (iControl) {
-    // 일간이 본기를 극함 → 재격
-    gyeokName = "정재격";
+    // 일간이 본기를 극함 → 재격 (같은 극성: 偏財 / 다른 극성: 正財)
+    gyeokName = samePol ? "편재격" : "정재격";
   } else if (iProduce) {
-    // 일간이 본기를 생함 → 식상격
-    gyeokName = "식신격";
+    // 일간이 본기를 생함 → 식상격 (같은 극성: 食神 / 다른 극성: 傷官)
+    gyeokName = samePol ? "식신격" : "상관격";
   } else if (producesMe) {
-    // 본기가 일간을 생함 → 인격
-    gyeokName = "정인격";
+    // 본기가 일간을 생함 → 인격 (같은 극성: 偏印 / 다른 극성: 正印)
+    gyeokName = samePol ? "편인격" : "정인격";
   } else {
     return null;
   }

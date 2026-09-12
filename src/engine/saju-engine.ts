@@ -224,7 +224,7 @@ export const STEMS: HeavenlyStem[] = [
 
 export const BRANCHES: EarthlyBranch[] = [
   { index: 0,  han: "子", kor: "자", element: "수", yinYang: "양", hiddenStems: [9] },
-  { index: 1,  han: "丑", kor: "축", element: "토", yinYang: "음", hiddenStems: [9, 5, 7] },
+  { index: 1,  han: "丑", kor: "축", element: "토", yinYang: "음", hiddenStems: [5, 9, 7] }, // 표준 지장간: 本氣 己·中氣 癸·餘氣 辛 (이전 [癸,己,辛]은 본기 순서 오류 — 격국·십성 오염 원인)
   { index: 2,  han: "寅", kor: "인", element: "목", yinYang: "양", hiddenStems: [0, 2, 4] },
   { index: 3,  han: "卯", kor: "묘", element: "목", yinYang: "음", hiddenStems: [1] },
   { index: 4,  han: "辰", kor: "진", element: "토", yinYang: "양", hiddenStems: [4, 1, 9] },
@@ -442,19 +442,34 @@ export function findSolarTermJDN(year: number, targetLong: number): number {
   if (offsetDeg > 180) offsetDeg -= 360;
   let jd = springEq + (offsetDeg / 360) * 365.2422;
 
-  for (let i = 0; i < 60; i++) {
-    const lng = solarLongitude(jd);
-    let diff = targetLong - lng;
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    if (Math.abs(diff) < 0.0001) {
-      _solarTermCache.set(key, jd);
-      return jd;
+  const converge = (start: number): number => {
+    let j = start;
+    for (let i = 0; i < 60; i++) {
+      const lng = solarLongitude(j);
+      let diff = targetLong - lng;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      if (Math.abs(diff) < 0.0001) return j;
+      j += diff / 0.9856;
     }
-    jd += diff / 0.9856;
+    return j;
+  };
+
+  jd = converge(jd);
+  // 수렴 결과가 요청 연도의 절기가 아니면 1년 이동 후 재수렴.
+  // ※ 초기 추정이 전년도로 떨어지는 한가을(195°)·입동(225°)·대설(255°) 보정 —
+  //    이 버그가 있으면 10~12월생 월지가 한 달 이상 어긋났다.
+  let convergedYear = fromJDN(jd).year;
+  let guard = 0;
+  while (convergedYear !== year && guard < 3) {
+    jd = converge(jd + (convergedYear < year ? 365.2422 : -365.2422));
+    convergedYear = fromJDN(jd).year;
+    guard++;
   }
 
-  console.warn(`[saju-engine] 절기 수렴 실패: year=${year}, targetLong=${targetLong}`);
+  if (convergedYear !== year) {
+    console.warn(`[saju-engine] 절기 수렴 실패: year=${year}, targetLong=${targetLong}`);
+  }
   _solarTermCache.set(key, jd);
   return jd;
 }
@@ -580,7 +595,12 @@ export function calcMonthPillar(year: number, month: number, day: number, hour =
   }
 
   const yearStem = ((sajuYear - 4) % 10 + 10) % 10;
-  const monthStem = (yearStem * 2 + monthBranch) % 10;
+  // 오호둔월(五虎遁) 범용 공식: 寅월(연초)을 기준점으로 월지 오프셋을 더한다.
+  //   monthStem = (연간*2 + 2 + (월지-2)) % 10
+  // ※ 이전 공식 (연간*2 + 월지) % 10 은 寅~亥월에서만 우연히 일치하고
+  //    子月(12월)·丑月(1~2월)에서 +2 오류(예: 乙巳년 丑월 己丑→丁丑)가 났다.
+  const monthOffset = (monthBranch - 2 + 12) % 12;
+  const monthStem = (yearStem * 2 + 2 + monthOffset) % 10;
 
   return { stem: STEMS[monthStem], branch: BRANCHES[monthBranch], stemIndex: monthStem, branchIndex: monthBranch };
 }

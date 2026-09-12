@@ -83,10 +83,17 @@ for (const c of yearCases) {
 console.log("\n=== 3) 월주(月柱) 절기 구간 테스트 ===");
 
 // 2024-02-10 (설날) → 寅월(丙寅월). 1990-05-15 → 巳월(辛巳월).
+// 子월·丑월 케이스: 오호둔월(五虎遁) 경계(어린왕년 12월~익년 2월)에서
+// 이전 공식 (연간*2+월지)%10 이 +2 오류를 내던 구간 — 표준 만세력 값으로 고정 검증.
 const monthCases: { date: [number, number, number]; expect: string; note: string }[] = [
   { date: [2024, 2, 10], expect: "丙寅", note: "2024년 입춘~경칩 사이 = 丙寅월" },
   { date: [1990, 5, 15], expect: "辛巳", note: "1990년 입하~망종 사이 = 辛巳월" },
   { date: [2026, 9, 12], expect: "丁酉", note: "2026년 백로~한로 사이 = 丁酉월" },
+  { date: [2025, 12, 20], expect: "戊子", note: "2025년 대설~소한 사이 = 戊子월 (乙巳년 子월)" },
+  { date: [2026, 1, 20], expect: "己丑", note: "2026년 소한~입춘 사이 = 己丑월 (乙巳년 丑월)" },
+  { date: [2026, 2, 1], expect: "己丑", note: "2026-02-01 (사용자 테스트 케이스) = 己丑월" },
+  { date: [2024, 1, 10], expect: "乙丑", note: "甲辰년 丑월 = 乙丑월 (오호둔월: 갑기년 → 丙寅月起, 역산)" },
+  { date: [2025, 1, 10], expect: "丁丑", note: "甲辰년 丑월 = 丁丑월 (오호둔월: 을경년 → 戊寅月起)" },
 ];
 
 for (const c of monthCases) {
@@ -177,6 +184,31 @@ for (const s of samples) {
     `${s.y}-${s.m}-${s.d} 오행 개수 합=${ecSum} (6~8)`,
     ecSum >= 6 && ecSum <= 8
   );
+  // 지장간 본기 검증: 각 지지의 지장간 첫 번째는 반드시 그 지지의 오행과 같은 오행이어야 한다
+  // (丑 본기 오염 [癸,己,辛] 버그 재발 방지)
+  for (const p of [r.yearPillar, r.monthPillar, r.dayPillar, ...(r.hourPillar ? [r.hourPillar] : [])]) {
+    const bg = STEMS[p.branch.hiddenStems[0]];
+    check(
+      `지장간 본기 ${p.branch.han} → ${bg.han}(${bg.element}) = 지지오행(${p.branch.element})`,
+      bg.element === p.branch.element,
+      `실제 본기 ${bg.han}(${bg.element})`
+    );
+  }
+}
+
+// ══════════════════════════════════════════════════
+// 5-2) 월간 오호둔월 전년도(子월·丑월) 앵커 — 통합 경유
+// ══════════════════════════════════════════════════
+console.log("\n=== 5-2) 사용자 케이스 전체 명식 앵커 (2026-02-01 05시 남) ===");
+{
+  const r = calculateSaju(2026, 2, 1, 5, "남");
+  const g = (p: { stem: { han: string }; branch: { han: string } }) => p.stem.han + p.branch.han;
+  check("2026-02-01 년주 乙巳", g(r.yearPillar) === "乙巳", `실제 ${g(r.yearPillar)}`);
+  check("2026-02-01 월주 己丑 (五虎遁)", g(r.monthPillar) === "己丑", `실제 ${g(r.monthPillar)}`);
+  check("2026-02-01 일주 丙午", g(r.dayPillar) === "丙午", `실제 ${g(r.dayPillar)}`);
+  check("2026-02-01 시주 辛卯", r.hourPillar !== null && g(r.hourPillar) === "辛卯", `실제 ${r.hourPillar ? g(r.hourPillar) : "null"}`);
+  // 陰男(乙년생) 역행: 대운은 월주 己丑에서 역방향 → 첫 대운 戊子
+  check("2026-02-01 대운 첫 기둥 戊子 (陰男 역행)", r.majorLuck[0] && g(r.majorLuck[0].pillar) === "戊子", `실제 ${r.majorLuck[0] ? g(r.majorLuck[0].pillar) : "없음"}`);
 }
 
 // ══════════════════════════════════════════════════

@@ -70,7 +70,7 @@ export const STEMS: HeavenlyStem[] = [
 
 export const BRANCHES: EarthlyBranch[] = [
   { index: 0,  han: "子", kor: "자", element: "수", yinYang: "양", hiddenStems: [9] },
-  { index: 1,  han: "丑", kor: "축", element: "토", yinYang: "음", hiddenStems: [9, 5, 7] },
+  { index: 1,  han: "丑", kor: "축", element: "토", yinYang: "음", hiddenStems: [5, 9, 7] }, // 표준 지장간: 本氣 己·中氣 癸·餘氣 辛 (saju-engine.ts와 동일하게 유지)
   { index: 2,  han: "寅", kor: "인", element: "목", yinYang: "양", hiddenStems: [0, 2, 4] },
   { index: 3,  han: "卯", kor: "묘", element: "목", yinYang: "음", hiddenStems: [1] },
   { index: 4,  han: "辰", kor: "진", element: "토", yinYang: "양", hiddenStems: [4, 1, 9] },
