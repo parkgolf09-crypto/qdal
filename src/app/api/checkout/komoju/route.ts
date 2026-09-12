@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createKomojuSession, komojuConfigured } from "@/lib/komoju";
-import { findProduct } from "@/lib/catalog";
+import { findProduct, isSellableProduct } from "@/lib/catalog";
 import { createOrder, generateOrderId } from "@/lib/orders";
 import { saveCustomerEmail } from "@/lib/supabase";
 
@@ -11,7 +11,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const product = findProduct(String(body.productId ?? ""));
-    if (!product) return NextResponse.json({ error: "商品が見つかりません" }, { status: 404 });
+    if (!product || !isSellableProduct(product.id))
+      return NextResponse.json({ error: "商品が見つかりません" }, { status: 404 });
 
     const email = typeof body.email === "string" ? body.email.trim() : "";
     const orderId = generateOrderId();

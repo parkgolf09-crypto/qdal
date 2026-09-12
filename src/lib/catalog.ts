@@ -120,7 +120,6 @@ export const PRODUCTS: Product[] = [
       "天干・地支の関係（合・沖・刑・破・害）で「人間関係の相性」を分析",
       "用神活用ガイド（吉方位・ラッキーカラー・天職）",
       "空亡で「注意すべき時期」を警告",
-      "韓国伝統・紫微斗数（しびとすう）14主星分析",
       "一生運勢マップ（生涯の転機を完全可視化・詳細分析）",
       "あなただけの運勢アドバイス（専門家による個別解説）",
     ],
@@ -226,6 +225,19 @@ export const PRODUCTS: Product[] = [
 
 export function findProduct(id: string): Product | undefined {
   return PRODUCTS.find((p) => p.id === id);
+}
+
+/**
+ * 販売可能 상품 gate — 엔진이 실제 존재하는 상품만 판매한다.
+ * 紫微斗数 전용 엔진(12宮·14主星·命宮·五行局)은 아직 미구현이므로,
+ * 자미두수 전용 상품이 추가되면 그 id를 SUSPENDED_PRODUCT_IDS에 넣어
+ * 랜딩 노출·결제·리포트를 한 번에 차단한다 (현재는 자미두수 카드 자체가 숨겨져 있다).
+ * 현재 8개 상품은 전부 四柱推命 엔진 기반이므로 모두 판매 가능하다.
+ */
+export const SUSPENDED_PRODUCT_IDS = new Set<string>();
+
+export function isSellableProduct(productId: string): boolean {
+  return findProduct(productId) != null && !SUSPENDED_PRODUCT_IDS.has(productId);
 }
 
 /** 상품 ID → Paddle 가격 ID (env로 주입) */

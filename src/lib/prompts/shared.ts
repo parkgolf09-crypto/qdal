@@ -50,6 +50,133 @@ const STATUS_JA: Record<string, string> = { 왕: "旺", 상: "相", 휴: "休", 
 const HIDDEN_JA: Record<string, string> = { 본기: "本気", 중기: "中気", 여기: "余気" };
 const REL_JA: Record<string, string> = { 합: "合", 충: "冲", 형: "刑", 파: "破", 해: "害" };
 const SINSAL_JA: Record<string, string> = { 길신: "吉星", 흉살: "凶星" };
+
+// ── 신살 이름 (한국어 → 일본어) ──
+const SINSAL_NAME_JA: Record<string, string> = {
+  "도화살": "桃花殺（とうかさつ）",
+  "역마살": "駅馬殺（えきばさつ）",
+  "화개살": "華蓋殺（かがいさつ）",
+  "양인살": "羊刃殺（ようじんさつ）",
+  "괴강살": "魁罡殺（かいこうさつ）",
+  "홍염살": "紅艶殺（こうえんさつ）",
+  "천을귀인": "天乙貴人（てんいつきじん）",
+  "천덕귀인": "天徳貴人（てんとくきじん）",
+  "월덕귀인": "月徳貴人（げつとくきじん）",
+  "문창귀인": "文昌貴人（ぶんしょうきじん）",
+  "부드러운귀인": "福星貴人（ふくせいきじん）",
+};
+// ── 신살 설명 (한국어 → 일본어, 엔진 설명문과 1:1 대응) ──
+const SINSAL_DESC_JA: Record<string, string> = {
+  "이성관계·매력·감성": "異性縁・魅力・感性をもたらす星",
+  "학문·예술·종교·고독": "学問・芸術・宗教の才能と孤独を兼ね備える星",
+  "강한 성격·의지력·파괴력": "強い意志と行動力の星 — 強い分、気難しさも出やすい",
+  "이동·여행·변화": "移動・転機・変化を司る星",
+  "하늘의 덕으로 화를 복으로 바꿈": "天の徳に守られ、悪運を幸運へ転じる星",
+  "달의 덕으로 재난을 막음": "月の徳に守られ、災いを和らげる星",
+  "총명·문서·학문의 귀인": "聡明さと学問・文書運の貴人",
+  "부드러운 인연과 귀인의 도움": "穏やかな人縁と貴人の助けをもたらす星",
+  "특이한 기질과 강한 카리스마": "並外れた気質とカリスマを持つ星",
+  "매력과 인기": "魅力と人気を呼ぶ星",
+};
+
+// ── 격국 (한국어 → 일본어) ──
+const GYEOKGUK_NAME_JA: Record<string, string> = {
+  "정관격": "正官格（せいかんかく）", "편관격": "偏官格（へんかんかく）",
+  "정재격": "正財格（せいざいかく）", "편재격": "偏財格（へんざいかく）",
+  "식신격": "食神格（しょくしんかく）", "상관격": "傷官格（しょうかんかく）",
+  "정인격": "正印格（せいいんかく）", "편인격": "偏印格（へんいんかく）",
+  "건록격": "建祿格（けんろくかく）", "양인격": "羊刃格（ようじんかく）",
+  "특수격": "特別格（とくべつかく）", "특별격": "特別格（とくべつかく）",
+};
+const GYEOKGUK_DESC_JA: Record<string, string> = {
+  "반항적 재능과 비판적 사고": "鋭い批判精神と独自の才能",
+  "신중하고 책임감 있는 리더십": "慎重さと責任感を兼ね備えたリーダー気質",
+  "꾸준한 재물 축적과 안정": "堅実に財を築く安定型",
+  "큰 재물과 사교성": "大きな財と人望をつかむ器",
+  "풍부한 표현력과 식탐": "豊かな表現力と食を楽しむ心",
+  "학문·보호·수용의 힘": "学問と受容の力",
+  "직감과 특수한 재능": "直感と特殊な才能",
+};
+const CATEGORY_JA: Record<string, string> = { "정격": "正格", "편격": "偏格", "특수격": "特別格", "특별격": "特別格" };
+
+// ── 강약 판정 카테고리 (한국어 → 일본어) ──
+const STRENGTH_CAT_JA: Record<string, string> = {
+  "득령": "得令", "득지": "得地", "득세": "得勢", "득기": "得気", "통근": "通根", "생조": "生助",
+};
+
+// ── 방위·색 (한국어 → 일본어) ──
+const DIRECTION_JA: Record<string, string> = {
+  "동쪽": "東", "남쪽": "南", "서쪽": "西", "북쪽": "北", "중앙": "中央",
+  "남동": "南東", "남서": "南西", "북동": "北東", "북서": "北西",
+};
+const COLOR_JA: Record<string, string> = {
+  "초록": "緑", "연두": "黄緑", "청색": "青", "빨강": "赤", "보라": "紫",
+  "분홍": "ピンク", "주황": "オレンジ", "노랑": "黄", "갈색": "茶色",
+  "베이지": "ベージュ", "황토색": "黄土色", "흰색": "白", "금색": "金色",
+  "은색": "銀色", "밝은 회색": "明るいグレー", "검정": "黒", "파랑": "青", "남색": "紺", "진청색": "濃い青",
+};
+const CAREER_JA: Record<string, string> = {
+  "교육": "教育", "출판": "出版", "목재": "木材", "식물": "植物", "환경": "環境",
+  "의료(한의학)": "医療（中医学）", "섬유": "繊維", "미디어": "メディア", "예술": "芸術",
+  "요리": "料理", "에너지": "エネルギー", "IT": "IT", "엔터테인먼트": "エンタメ", "뷰티": "美容",
+  "부동산": "不動産", "건설": "建設", "농업": "農業", "식품": "食品", "금융": "金融",
+  "공무원": "公務員", "관리직": "管理職", "법률": "法律", "의료(외과)": "医療（外科）",
+  "기계": "機械", "자동차": "自動車", "귀금속": "貴金属", "IT하드웨어": "ITハードウェア",
+  "유통": "流通", "운송": "運輸", "해운": "海運", "수산": "水産", "철학": "哲学",
+  "연구": "研究", "IT소프트웨어": "ITソフトウェア", "여행": "旅行",
+};
+
+// ── 용신 선정법 (한국어 → 일본어) ──
+const METHOD_JA: Record<string, string> = {
+  "억부": "扶抑（ふよく）", "조후": "調候（ちょうこう）", "통관": "通関（つうかん）",
+  "병약": "病薬（びょうやく）", "종격": "従格（じゅうかく）", "격국": "格局（かくきょく）",
+};
+
+// ── 지지 (한국어 → 간지 한자: 空亡 표기용) ──
+const BRANCH_HAN: Record<string, string> = {
+  "자": "子", "축": "丑", "인": "寅", "묘": "卯", "진": "辰", "사": "巳",
+  "오": "午", "미": "未", "신": "申", "유": "酉", "술": "戌", "해": "亥",
+};
+
+// ── 격국 직업 (한국어 → 일본어) ──
+const CAREER_LINE_JA: Record<string, string> = {
+  "예술, IT, 혁신": "芸術・IT・イノベーション", "IT, 예술, 철학": "IT・芸術・哲学",
+  "공직, 대기업, 법률": "公務・大手企業・法律", "교육, 연구, 종교": "教育・研究・宗教",
+  "군경, 스포츠, 수술의학": "警察・消防・スポーツ・外科医療", "사업, 군경, 스포츠": "事業・警察・スポーツ",
+  "예술, 요리, 교육": "芸術・料理・教育", "자영업, 전문직": "独立開業・専門職",
+  "투자, 사업, 무역": "投資・事業・貿易", "회계, 금융, 부동산": "会計・金融・不動産",
+};
+
+// ── 강약 근거 요약 (점수 기반 일본어 요약 — 원문 한국어 문장은 GPT에 흘리지 않는다) ──
+function evidenceJa(e: { category: string; score: number }): string {
+  const cat = STRENGTH_CAT_JA[e.category] ?? e.category;
+  const v = e.score >= 12 ? "強く成立" : e.score >= 5 ? "やや成立" : e.score > 0 ? "わずかに成立" : "不成立";
+  return `${cat}: ${v}（${e.score}点）`;
+}
+
+// 地支関係の種別（한국어 subType → 일본어）
+const REL_SUB_JA: Record<string, string> = {
+  "육합": "六合", "삼합": "三合", "방합": "方合", "육충": "六冲", "육파": "六破",
+  "육해": "六害", "삼형": "三刑", "자형(自刑)": "自刑", "자형(無禮之刑)": "無礼之刑",
+};
+
+// 位置（年支・月支…）
+const POS_JA: Record<string, string> = {
+  "년지": "年支", "월지": "月支", "일지": "日支", "시지": "時支",
+  "년간": "年干", "월간": "月干", "일간": "日干", "시간": "時干",
+};
+const posJa = (p: string) => POS_JA[p] ?? (/[\uac00-\ud7a3]/.test(p) ? "" : p);
+
+/**
+ * 납음명 → 일본어 표기. GPT 프롬프트에 한글이 흘러들어가면 GPT가 한글을
+ * 그대로 복사해버리므로(실제 결함), 데이터 단계에서 반드시 일본어로 변환한다.
+ * 엔진의 NAYIN_HANJA 테이블(60갑자 검증済)을 사용한다.
+ */
+function nayinJa(n: { labelHanja?: string; label?: string } | null | undefined): string {
+  if (!n) return "-";
+  if (n.labelHanja && !/[\uac00-\ud7a3]/.test(n.labelHanja)) return n.labelHanja;
+  return "-";
+}
 const JONG_JA: Record<string, string> = { 종재: "従財格", 종관: "従官格", 종아: "従児格", 종왕: "従旺格" };
 
 const godJa = (name: string) => GOD_JA[name] ?? name;
@@ -264,7 +391,7 @@ function pillarView(
         ? withReading(godJa(tenGod.name), GOD_READING[godJa(tenGod.name)] ?? "")
         : "-",
     twelveStage: stage ? stageJa(stage.stage, stage.han) : "-",
-    nayin: nayin?.label ?? "-",
+    nayin: nayinJa(nayin),
   };
 }
 
@@ -337,7 +464,7 @@ export function toSajuDataBlock(
       strength: strength ? (GRADE_JA[strength.grade] ?? strength.grade) : yongSin.yongSinPresence.status === "강함" ? "身強" : "身弱",
       strengthScore: strength?.totalScore ?? 0,
       strengthRatio: strength?.ratio ?? 50,
-      strengthEvidences: (strength?.evidences ?? []).map((e) => `${e.category}: ${e.description}（${e.score}点）`),
+      strengthEvidences: (strength?.evidences ?? []).map(evidenceJa),
     },
     tenGods: {
       yearStem: saju.tenGods.yearStem ? withReading(godJa(saju.tenGods.yearStem.name), GOD_READING[godJa(saju.tenGods.yearStem.name)] ?? "") : "-",
@@ -354,10 +481,10 @@ export function toSajuDataBlock(
       hour: saju.twelveStages.hour ? stageJa(saju.twelveStages.hour.stage, saju.twelveStages.hour.han) : null,
     },
     nayin: {
-      year: saju.nayin.year.label,
-      month: saju.nayin.month.label,
-      day: saju.nayin.day.label,
-      hour: saju.nayin.hour?.label ?? null,
+      year: nayinJa(saju.nayin.year),
+      month: nayinJa(saju.nayin.month),
+      day: nayinJa(saju.nayin.day),
+      hour: nayinJa(saju.nayin.hour),
     },
     elementBalance: { distribution, strengths, strongest, weakest },
     hiddenStems: {
@@ -367,36 +494,36 @@ export function toSajuDataBlock(
       hour: hs(saju.hiddenStems.hour),
     },
     relations: {
-      stemRelations: saju.stemRelations.map((r) => `${r.description}（${r.positions.join("・")}）`),
-      branchRelations: saju.branchRelations.map((r) => `${REL_JA[r.category] ?? r.category}（${r.subType}）: ${r.description}（${r.positions.join("・")}）`),
+      stemRelations: saju.stemRelations.map((r) => `${r.description.replace(/[\uac00-\ud7a3]/g, "").replace(/[()\s]+$/g, "").trim() || (REL_JA[r.category] ?? r.category)}（${r.positions.map(posJa).filter(Boolean).join("・")}）`),
+      branchRelations: saju.branchRelations.map((r) => `${REL_JA[r.category] ?? r.category}（${REL_SUB_JA[r.subType] ?? ""}）: ${posJa(r.positions[0] ?? "")}${r.positions[1] ? `・${posJa(r.positions[1])}` : ""}`),
     },
     sinsal: saju.sinsal.map((s) => ({
-      name: s.name,
+      name: SINSAL_NAME_JA[s.name] ?? s.han,
       type: SINSAL_JA[s.type] ?? s.type,
-      position: s.foundIn.join("・"),
-      description: s.description,
+      position: s.foundIn.map(posJa).filter(Boolean).join("・"),
+      description: SINSAL_DESC_JA[s.description] ?? s.han,
     })),
     gyeokGuk: saju.gyeokGuk
       ? {
-          name: saju.gyeokGuk.name,
-          category: saju.gyeokGuk.category,
-          description: saju.gyeokGuk.description,
-          career: saju.gyeokGuk.career,
+          name: GYEOKGUK_NAME_JA[saju.gyeokGuk.name] ?? saju.gyeokGuk.han,
+          category: CATEGORY_JA[saju.gyeokGuk.category] ?? saju.gyeokGuk.category,
+          description: GYEOKGUK_DESC_JA[saju.gyeokGuk.description] ?? saju.gyeokGuk.han,
+          career: CAREER_LINE_JA[saju.gyeokGuk.career] ?? saju.gyeokGuk.career,
         }
       : null,
     yongSin: {
       element: withReading(elementJa(yongSin.yongSin), ELEM_READING[elementJa(yongSin.yongSin)] ?? ""),
-      method: yongSin.method,
-      reason: yongSin.reason,
+      method: METHOD_JA[yongSin.method] ?? yongSin.method,
+      reason: `用神=${withReading(elementJa(yongSin.yongSin), "")}を中心に、${METHOD_JA[yongSin.method] ?? yongSin.method}の考え方で選定（信頼度${yongSin.confidence}%）`,
       presence: yongSin.yongSinPresence.status === "강함" ? "強く存在（有根）" : yongSin.yongSinPresence.status === "보통" ? "普通に存在" : "弱く存在",
       heeSin: yongSin.heeSin.map((e) => elementJa(e)),
       giSin: yongSin.giSin.map((e) => elementJa(e)),
       confidence: yongSin.confidence,
       guide: {
-        direction: yongSin.guide.direction,
-        colors: yongSin.guide.colors,
+        direction: DIRECTION_JA[yongSin.guide.direction] ?? yongSin.guide.direction,
+        colors: yongSin.guide.colors.map((c) => COLOR_JA[c] ?? c),
         numbers: yongSin.guide.numbers,
-        careers: yongSin.guide.careers,
+        careers: yongSin.guide.careers.map((c) => CAREER_JA[c] ?? c),
       },
     },
     majorLuck: saju.majorLuck.map((d) => ({
@@ -414,7 +541,7 @@ export function toSajuDataBlock(
       tenGod: withReading(godJa(y.tenGod.name), GOD_READING[godJa(y.tenGod.name)] ?? ""),
       twelveStage: stageJa(y.twelveStage.stage, y.twelveStage.han),
     })),
-    voidBranches: saju.voidBranches,
+    voidBranches: saju.voidBranches.map((b) => BRANCH_HAN[b] ?? b),
     monthCalendar: extras?.monthCalendar,
     yearCalendar: extras?.yearCalendar,
   };

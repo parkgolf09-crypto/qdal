@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "四柱推命◆ほしよみ堂の占い - 四柱推命、タロット、相性、紫微斗数",
+  title: "四柱推命◆ほしよみ堂の占い - 四柱推命、タロット、相性",
   description:
     "2500年の歴史と21万通りの統計データに基づく韓国伝統・四柱推命鑑定。恋愛・相性・金運・一生運を完全解説。",
 };

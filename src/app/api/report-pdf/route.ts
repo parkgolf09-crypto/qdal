@@ -16,8 +16,9 @@ import {
 import { generateFullReport } from "@/lib/gpt-service";
 import { generateReportPdf } from "@/lib/report-pdf";
 import { sendReportEmail } from "@/lib/mailer";
-import { saveCustomerEmail } from "@/lib/supabase";
+import { saveCustomerEmail, saveOrderRecord } from "@/lib/supabase";
 import { findProduct, TEMPLATE } from "@/lib/catalog";
+import { SAJU_ENGINE_VERSION } from "@/engine/saju-engine";
 import type { SajuResult } from "@/engine/saju-engine";
 import type { CompatibilityResult } from "@/engine/compatibility-calculator";
 import { calculateFullCompatibility } from "@/engine/compatibility-calculator";
@@ -72,9 +73,21 @@ export async function POST(req: NextRequest) {
       const hour = body.hour === null || body.hour === undefined || body.hour === "" ? null : Number(body.hour);
       saju = calculateSaju(Number(body.year), Number(body.month), Number(body.day), hour, gender);
     } else if (body.saju) {
-      // 레거시: 클라이언트가 계산된 saju 페이로드를 전달
-      saju = body.saju as SajuResult;
+      // 레거시: 클라이언트가 계산된 saju 페이로드를 전달.
+      // 단, 현재 엔진 버전이 아니면(=2026-09 월주·절기·지장간 수정 이전) 오염 데이터이므로 재계산한다.
+      const legacy = body.saju as SajuResult;
       gender = body.gender === "여" ? "여" : "남";
+      if (legacy.engineVersion === SAJU_ENGINE_VERSION) {
+        saju = legacy;
+      } else {
+        const inY = legacy.solarDate?.year ?? legacy.lunarDate.year;
+        const inM = legacy.solarDate?.month ?? legacy.lunarDate.month;
+        const inD = legacy.solarDate?.day ?? legacy.lunarDate.day;
+        console.warn(
+          `[report-pdf] 엔진 v${SAJU_ENGINE_VERSION} 이전 사주 페이로드 감지 — 재계산 (v${legacy.engineVersion ?? "무표기"})`
+        );
+        saju = calculateSaju(inY, inM, inD, legacy.hourPillar ? 12 : null, gender);
+      }
     } else {
       return err("生年月日データがありません（year/month/day または saju）");
     }
@@ -159,7 +172,14 @@ export async function POST(req: NextRequest) {
         `用神: ${data.yongSin?.element ?? "-"}　格局: ${data.gyeokGuk?.name ?? "特別格なし"}`,
         `五行: ${data.elementBalance.distribution.map((d) => `${d.element}${d.count}`).join(" ")}`,
       ].join("\n");
-      birthText = `${saju.lunarDate.year}年${saju.lunarDate.month}月${saju.lunarDate.day}日（旧暦）${gender === "남" ? "男性" : "女性"}`;
+      const solar = saju.solarDate ?? saju.lunarDate;
+      birthText = `${solar.year}年${solar.month}月${solar.day}日生まれ${gender === "남" ? "男性" : "女性"}（旧暦 ${saju.lunarDate.year}.${saju.lunarDate.month}.${saju.lunarDate.day}）`;
+      // 계산엔진 검증 버전 명기 — 2026-09 이전 오류(월주·절기·지장간) 수정판임을 보증
+      pillarsText += `\n計算エンジン検証版 v${SAJU_ENGINE_VERSION}（2026年9月改訂：月柱・節気・蔵干の精度修正済み）`;
+      if (orderId) {
+        // 결제 후 자동 열람 시 주문번호로 "수정 전 생성 리포트"와 구분할 수 있게 한다
+        pillarsText += `\n受注番号: ${orderId}`;
+      }
     }
 
     // ── 4) 고품질 챕터 생성 (신규 프롬프트 시스템) ──
@@ -182,6 +202,22 @@ export async function POST(req: NextRequest) {
       birthText,
     });
 
+    // ── 5.5) 주문 기록 저장 (Supabase orders 테이블 — 테이블이 없으면 건너뜀) ──
+    const orderSave = orderId
+      ? await saveOrderRecord({
+          orderId,
+          productId,
+          productName,
+          email,
+          birthDate: `${(saju.solarDate ?? saju.lunarDate).year}-${String((saju.solarDate ?? saju.lunarDate).month).padStart(2, "0")}-${String((saju.solarDate ?? saju.lunarDate).day).padStart(2, "0")}`,
+          birthHour: saju.hourPillar ? Number(body.hour ?? 12) : null,
+          gender,
+          pillars: `${saju.yearPillar.stem.han}${saju.yearPillar.branch.han} ${saju.monthPillar.stem.han}${saju.monthPillar.branch.han} ${saju.dayPillar.stem.han}${saju.dayPillar.branch.han}${saju.hourPillar ? ` ${saju.hourPillar.stem.han}${saju.hourPillar.branch.han}` : ""}`,
+          gyeokGuk: saju.gyeokGuk?.name ?? null,
+          engineVersion: SAJU_ENGINE_VERSION,
+        })
+      : { saved: false, reason: "orderId 없음" };
+
     // ── 6) 이메일 발송 ──
     const mail = await sendReportEmail({ to: email, userName, productName, pdf });
 
@@ -194,6 +230,9 @@ export async function POST(req: NextRequest) {
       emailSaveReason: emailSave.reason,
       emailSent: mail.sent,
       emailReason: mail.reason,
+      engineVersion: SAJU_ENGINE_VERSION,
+      orderSaved: orderSave.saved,
+      orderSaveReason: orderSave.reason,
       chapters: report.chapters.map((r) => ({ id: r.chapterId, title: r.chapterTitle, chars: r.content.length })),
       // 결제 후 화면에서 즉시 열람할 수 있도록 전체 본문도 반환
       chaptersFull: report.chapters.map((r) => ({ chapterId: r.chapterId, chapterTitle: r.chapterTitle, content: r.content })),

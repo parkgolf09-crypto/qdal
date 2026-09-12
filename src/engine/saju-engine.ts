@@ -196,6 +196,9 @@ export interface SajuResult {
   lunarDate: LunarDate;
   /** 고객이 입력한 양력 생년월일 (표시용 — lunarDate는 변환된 음력) */
   solarDate?: LunarDate;
+  /** 엔진 계산 정확도 버전 — v2(2026-09): 월간·절기·지장간·격국 오류 수정판.
+   *  이 필드가 없는 사주 페이로드는 수정 전 오염 데이터로 간주해 재계산해야 한다. */
+  engineVersion?: number;
   interpretation: {
     dayMaster: StemInterpretation;
     yearBranch: BranchInterpretation;
@@ -1089,6 +1092,14 @@ function validateInput(year: number, month: number, day: number, hour: number | 
 // 18. 메인 함수
 // ================================================================
 
+/**
+ * 사주 엔진 계산 정확도 버전.
+ * v2 = 2026-09-13 수정판: 월간 五虎遁 범용 공식(子月·丑월 오차 수정),
+ *       겨울 절기 연도 보정, 丑 지장간 본기(己) 순서, 음양 극성 반영 격국 판정.
+ * 이 값이 없거나 다른 사주 페이로드는 "수정 전 오염 데이터"로 간주해 재계산한다.
+ */
+export const SAJU_ENGINE_VERSION = 2;
+
 export function calculateSaju(
   year: number, month: number, day: number,
   hour: number | null, gender: Gender,
@@ -1161,7 +1172,9 @@ export function calculateSaju(
     branchRelations, stemRelations, hiddenStems,
     majorLuck, voidBranches, sinsal,
     elementCount, elementStrength, gyeokGuk,
-    lunarDate, solarDate: { year, month, day, isLeapMonth: false }, interpretation,
+    lunarDate, solarDate: { year, month, day, isLeapMonth: false },
+    engineVersion: SAJU_ENGINE_VERSION,
+    interpretation,
   };
 }
 

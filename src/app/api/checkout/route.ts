@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PRODUCTS, findProduct, paddlePriceId } from "@/lib/catalog";
 import { createOrder, generateOrderId } from "@/lib/orders";
+import { isSellableProduct } from "@/lib/catalog";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const product = findProduct(String(body.productId ?? ""));
-    if (!product) return err("商品が見つかりません", 404);
+    if (!product || !isSellableProduct(product.id)) return err("商品が見つかりません", 404);
 
     const orderId = generateOrderId();
     const priceId = paddlePriceId(product.id);

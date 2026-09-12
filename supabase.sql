@@ -3,6 +3,25 @@
 -- Supabase Dashboard → SQL Editor에서 이 파일 전체를 1회 실행하세요.
 -- ============================================================
 
+-- 0) 주문 기록 테이블 (결제·리포트 발행 이력 + 엔진 버전 추적)
+--    engine_version < 2 && 겨울생(12,1,2월) = 2026-09-13 수정 이전 오염 리포트 → 재생성 대상
+create table if not exists public.orders (
+  id             uuid primary key default gen_random_uuid(),
+  order_id       text not null unique,
+  product_id     text not null,
+  product_name   text not null,
+  email          text,
+  birth_date     date,
+  birth_hour     numeric,
+  gender         text,
+  pillars        text,
+  gyeok_guk      text,
+  engine_version integer not null default 1,
+  created_at     timestamptz not null default now()
+);
+alter table public.orders enable row level security;
+grant insert, select, update on public.orders to anon, authenticated;
+
 -- 1) 고객 이메일 테이블 (이메일만 저장)
 create table if not exists public.customer_emails (
   id         uuid primary key default gen_random_uuid(),

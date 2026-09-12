@@ -70,3 +70,49 @@ export async function saveCustomerEmail(email: string, source = "checkout"): Pro
 export function emailHash(email: string): string {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex").slice(0, 16);
 }
+
+/**
+ * 주문 기록 저장 (public.orders).
+ *
+ * 【리포트 재생성 관리 — 2026-09-13 엔진 정확도 수정 대응】
+ * 2026-09-13 이전에 생성된 겨울생(12月〜2月) 리포트는 월주 오염(丁丑→己丑 등)이
+ * 있으므로 재생성 대상이다. 현재 엔진 버전(2) 미만의 리포트는 아래 쿼리로 추적한다:
+ *   select order_id, email, pillars from public.orders where engine_version < 2 and month(birth_date) in (12,1,2);
+ * 이 함수는 모든 신규 리포트에 현재 엔진 버전을 기록해, 오염 리포트와 자동 구분한다.
+ */
+export async function saveOrderRecord(o: {
+  orderId: string;
+  productId: string;
+  productName: string;
+  email: string;
+  birthDate: string;
+  birthHour: number | null;
+  gender: string;
+  pillars: string;
+  gyeokGuk: string | null;
+  engineVersion: number;
+}): Promise<{ saved: boolean; reason?: string }> {
+  if (!supabaseConfigured()) return { saved: false, reason: "Supabase 미설정" };
+  const key = apiKey()!;
+  const isServiceRole = key.startsWith("sb_secret_") || SERVICE_KEY === key;
+  const headers: Record<string, string> = {
+    apikey: key,
+    "Content-Type": "application/json",
+  };
+  if (isServiceRole) {
+    headers.Authorization = `Bearer ${key}`;
+    headers.Prefer = "resolution=merge-duplicates";
+  }
+  try {
+    const res = await fetch(`${URL}/rest/v1/orders`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(o),
+    });
+    if (res.ok || res.status === 409) return { saved: true };
+    const text = await res.text();
+    return { saved: false, reason: `supabase ${res.status}: ${text.slice(0, 160)}` };
+  } catch (e) {
+    return { saved: false, reason: e instanceof Error ? e.message : "supabase error" };
+  }
+}

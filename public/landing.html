@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>四柱推命◆ほしよみ堂の占い - 四柱推命、タロット、相性、紫微斗数</title>
+<title>四柱推命◆ほしよみ堂の占い - 四柱推命、タロット、相性</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
@@ -183,15 +183,6 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
       <div class="dw-si" onclick="dwN('saju','sy')">今年</div>
     </div>
     <div class="dw-div"></div>
-    <div class="dw-item" onclick="dwT('dz',this)"><span>紫微斗数</span><svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
-    <div class="dw-sub" id="dz">
-      <div class="dw-si" onclick="dwN('ziwei','za')">すべて</div>
-      <div class="dw-si" onclick="dwN('ziwei','zm')">命盤分析</div>
-      <div class="dw-si" onclick="dwN('ziwei','zl')">相性</div>
-      <div class="dw-si" onclick="dwN('ziwei','zw')">仕事運</div>
-      <div class="dw-si" onclick="dwN('ziwei','zq')">金運</div>
-    </div>
-    <div class="dw-div"></div>
     <div class="dw-item" onclick="dwT('dt',this)"><span>タロット</span><svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
     <div class="dw-sub" id="dt">
       <div class="dw-si" onclick="dwN('tarot','ta')">すべて</div>
@@ -221,7 +212,6 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
 <nav class="mtabs" id="mainTabs">
   <a class="mtab on" data-m="all" onclick="mg('all',this)">すべて</a>
   <a class="mtab" data-m="saju" onclick="mg('saju',this)">四柱推命</a>
-  <a class="mtab" data-m="ziwei" onclick="mg('ziwei',this)">紫微斗数</a>
   <a class="mtab" data-m="tarot" onclick="mg('tarot',this)">タロット</a>
   <a class="mtab" data-m="free" onclick="mg('free',this)">無料</a>
 </nav>
@@ -233,13 +223,6 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
   <a class="stab" onclick="sg('sm',this)">金運</a>
   <a class="stab" onclick="sg('sp',this)">一生</a>
   <a class="stab" onclick="sg('sy',this)">今年</a>
-</div>
-<div class="stabs" id="ss-ziwei">
-  <a class="stab on" onclick="sg('za',this)">すべて</a>
-  <a class="stab" onclick="sg('zm',this)">命盤分析</a>
-  <a class="stab" onclick="sg('zl',this)">相性</a>
-  <a class="stab" onclick="sg('zw',this)">仕事運</a>
-  <a class="stab" onclick="sg('zq',this)">金運</a>
 </div>
 <div class="stabs" id="ss-tarot">
   <a class="stab on" onclick="sg('ta',this)">すべて</a>
@@ -255,7 +238,6 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
     <section class="sd"><div class="s-hd"><h3 class="s-tt">恋愛、相性、復縁</h3><a class="s-more" onclick="mg('saju',document.querySelector('[data-m=saju]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gL"></div></div></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">四柱推命 本格鑑定</h3><a class="s-more" onclick="mg('saju',document.querySelector('[data-m=saju]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gT"></div></div></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">金運とキャリア</h3><a class="s-more" onclick="mg('saju',document.querySelector('[data-m=saju]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gM"></div></div></section>
-    <section class="sd"><div class="s-hd"><h3 class="s-tt">紫微斗数 命盤</h3><a class="s-more" onclick="mg('ziwei',document.querySelector('[data-m=ziwei]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gZ"></div></div></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">タロットと神占</h3><a class="s-more" onclick="mg('tarot',document.querySelector('[data-m=tarot]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gR"></div></div></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">無料お試し</h3><a class="s-more" onclick="mg('free',document.querySelector('[data-m=free]'))">もっと見る</a></div><div class="sv-scroll"><div class="sv-g" id="gF"></div></div></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">占いマガジン</h3></div><div class="mg" id="mgList"></div></section>
@@ -267,13 +249,6 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
     <div class="pnl" id="sp-sm"><div class="fg" id="fSm"></div></div>
     <div class="pnl" id="sp-sp"><div class="fg" id="fSp"></div></div>
     <div class="pnl" id="sp-sy"><div class="fg" id="fSy"></div></div>
-  </div>
-  <div class="pnl" id="p-ziwei">
-    <div class="pnl on" id="sp-za"><div class="fg" id="fZa"></div></div>
-    <div class="pnl" id="sp-zm"><div class="fg" id="fZm"></div></div>
-    <div class="pnl" id="sp-zl"><div class="fg" id="fZl"></div></div>
-    <div class="pnl" id="sp-zw"><div class="fg" id="fZw"></div></div>
-    <div class="pnl" id="sp-zq"><div class="fg" id="fZq"></div></div>
   </div>
   <div class="pnl" id="p-tarot">
     <div class="pnl on" id="sp-ta"><div class="fg" id="fTa"></div></div>
@@ -304,7 +279,7 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
   <h2>第4条（デジタルコンテンツの性質）</h2>
   <p>鑑定結果はデジタルコンテンツであり、支払い完了後すぐに閲覧可能となります。デジタルコンテンツの性質上、内容の閲覧後の返金は原則として行いません。</p>
   <h2>第5条（免責事項）</h2>
-  <p>鑑定結果は、2500年の韓国伝統命理学（万世暦・四柱原局・紫微斗数）と統計データ分析に基づく参考情報です。人生の重大な決定における唯一の判断基準として使用すべきではありません。当サービスの利用により生じた損害について、運営者は責任を負いません。</p>
+  <p>鑑定結果は、2500年の韓国伝統命理学（万世暦・四柱原局）と統計データ分析に基づく参考情報です。人生の重大な決定における唯一の判断基準として使用すべきではありません。当サービスの利用により生じた損害について、運営者は責任を負いません。</p>
   <h2>第6条（個人情報）</h2>
   <p>当サービスは個人情報を収集しません。ユーザーの入力データは鑑定結果の生成のみに使用され、保存されません。詳細については、別途定める「個人情報処理方針」をご参照ください。</p>
   <h2>第7条（規約の変更）</h2>
@@ -391,7 +366,7 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
       <div class="ft-d"></div>
       <div><strong>事業者番号</strong> 515-37-83718</div>
     </div>
-    <div><strong>韓国伝統・四柱推命・紫微斗数・タロット 運勢分析サービス</strong></div>
+    <div><strong>韓国伝統・四柱推命・タロット 運勢分析サービス</strong></div>
     <div>2500年の歴史と21万通りの統計データに基づく本格派</div>
     <div><strong>韓国で100万人以上、日本でも話題の的中率。</strong></div>
     <div style="margin-top:8px"><strong>カスタマーセンター</strong></div>
@@ -423,7 +398,7 @@ var RV=[
   {a:"ta",n:"tarou",d:"3日前",s:5,t:"信じられないくらい正確でした。先生の解説もわかりやすくて感謝です。"},
   {a:"ha",n:"hana",d:"5日前",s:5,t:"友達にすぐおすすめしました。大満足です！"},
   {a:"yu",n:"yuki",d:"1週間前",s:4,t:"四柱推命の原局分析がとても詳しくて驚きました。"},
-  {a:"mi",n:"miki",d:"1週間前",s:5,t:"紫微斗数の命盤を見てびっくり。本当に正確ですね。"},
+  {a:"mi",n:"miki",d:"1週間前",s:5,t:"四柱推命の命式を見てびっくり。本当に正確ですね。"},
   {a:"ke",n:"kenji",d:"2週間前",s:5,t:"占い結果が実際の生活とぴったり合っていました。"},
   {a:"ay",n:"ayaka",d:"2週間前",s:4,t:"恋愛運の鑑定がとても参考になりました。"},
   {a:"ry",n:"ryou",d:"3週間前",s:5,t:"金運の時期を教えてもらえて、本当に助かりました。"},
@@ -478,27 +453,6 @@ var D={
     {t:"子宝運鑑定 - 妊娠と出産時期",d:"子宝運強い時期と妊娠出産タイミングを分析します。",m:"임신자녀운"},
     {t:"神殺精密分析 - 今年吉凶判断",d:"今年作用する神殺影響を精密分析します。",m:"흉살막고 복마놀"}
   ],
-  zm:[
-    {t:"紫微斗数命盤精密分析",d:"12宮配置主要星曜基盤人生全体分析。",b:"精密",m:"자미두수운세"},
-    {t:"紫微斗数12宮総合解釈",d:"各宮位別星曜配置意味詳細解釈。",m:"자미두수운세"},
-    {t:"紫微斗数性格分析 - 命宮語る私",d:"命宮星曜配置生まれ持性格適性分析。",m:"자미두수지아이"},
-    {t:"紫微斗数人生流れ - 大運別変化",d:"紫微斗数大運流れ人生転換期分析。",m:"자미두수운세1"}
-  ],
-  zl:[
-    {t:"紫微斗数相性 - 二名盤比較分析",d:"二人命盤比較相性関係アドバイス提供。",m:"연인궁합"},
-    {t:"紫微斗数恋愛運 - 夫妻宮語る愛",d:"夫妻宮星曜恋愛パターン理想型分析。",m:"연애운사주"},
-    {t:"紫微斗数結婚運 - 結婚時期相手",d:"結婚適合時期相手特性紫微斗数分析。",m:"결혼은할수있을까"}
-  ],
-  zw:[
-    {t:"紫微斗数職業運 - 官禄宮語るキャリア",d:"官禄宮星曜職業適性成功方向分析。",m:"사회생활운"},
-    {t:"紫微斗数昇進運 - 昇進可能性時期",d:"昇進可能性有利時期紫微斗数分析。",m:"커리어사주"},
-    {t:"紫微斗数創業運 - 事業成功可能性",d:"創業適合度事業成功可能性紫微斗数分析。",m:"재테크"}
-  ],
-  zq:[
-    {t:"紫微斗数金運 - 財帛宮語る金",d:"財帛宮星曜金銭パターン豊時期分析。",m:"재물운사주"},
-    {t:"紫微斗数投資運 - 投資適合時期",d:"投資有利時期方向紫微斗数分析。",m:"재테크"},
-    {t:"紫微斗数健康運 - 疾厄宮語る健康",d:"疾厄宮星曜健康注意事項分析。",m:"길흉화복"}
-  ],
   td:[
     {t:"今日タロ - 今日一日運勢",d:"今日一日運勢タロカード案内。",m:"월간재회운타로"},
     {t:"今週タロ - 週間運勢",d:"今週流れタロカード分析。",m:"월간재회운타로"},
@@ -526,15 +480,14 @@ var D={
     {ic:"干",nm:"干支今日運勢",m:"길흉화복"}
   ]
 };
-var MG=["四柱で見る金運上位1%の特徴","紫微斗数で見る2026年運勢総整理","桃花殺とは？生まれ持った魅力の秘密","大運が変わる年起こる出来事","十星で読む私の職業適性"];
-var MG_THUMBS=["재테크카리나","자미두수운","도화살","전통사주","커리어사주"];
+var MG=["四柱で見る金運上位1%の特徴","桃花殺とは？生まれ持った魅力の秘密","大運が変わる年起こる出来事","十星で読む私の職業適性"];
+var MG_THUMBS=["재테크카리나","도화살","전통사주","커리어사주"];
 var HERO=[
   {v:"전통사주월간",g:"전통사주월간운지아이",cap:"韓国伝統・四柱推命 本格鑑定",p:"saju-premium"},
   {v:"연애운사주",g:"연애운없는사주지아이",cap:"恋愛運 - あの人の本心がわかる",p:"saju-light"},
   {v:"귀인사주",g:"귀인사주지아이",cap:"貴人運 - あなたを助ける人は誰？",p:"saju-standard"},
   {v:"커플궁합2",g:"커플궁합지아이2",cap:"相性鑑定 - 二人の運命の絆",p:"saju-compat"},
   {v:"전통사주 월간",g:"길흉화복지아이",cap:"吉凶禍福 - 残り人生の大きな流れ",p:"saju-yearly"},
-  {v:"자미두수운세",g:"자미두수지아이",cap:"紫微斗数 命盤分析",p:"saju-premium"},
   {v:"재물운사주",g:"재물운사주지아이",cap:"金運 - 2026年お金の流れ",p:"saju-wealth"},
   {v:"수능시험운",g:"수능시험운 지아이",cap:"試験運 - 合格タイミング",p:"saju-monthly"},
   {v:"사주종합최상위",g:"사주종합지아이",cap:"一生四柱 - 生まれた瞬間の運命",p:"saju-full"},
@@ -542,7 +495,7 @@ var HERO=[
 ];
 var AD_M=["재테크","도화살","커플궁합2","전통사주월간"];
 
-var si=0,st=10;
+var si=0,st=9;
 function A(name){var hit=window.ASSETS&&window.ASSETS.media[name];if(hit){if(hit.mp4)return hit.mp4;if(hit.gif)return hit.gif;if(hit.png)return hit.png;if(hit.jpeg)return hit.jpeg;if(hit.webp)return hit.webp;}return "/media/mi00000.png";}
 function AV(name){var hit=window.ASSETS&&window.ASSETS.media[name];return (hit&&hit.mp4)||"";}
 function posterOf(name){var hit=window.ASSETS&&window.ASSETS.media[name];return (hit&&(hit.png||hit.jpeg||hit.webp||hit.gif))||"";}
@@ -635,7 +588,7 @@ function dwO(){document.getElementById("dm").className="dm on";document.getEleme
 function dwC(){document.getElementById("dm").className="dm";document.getElementById("dw").className="dw";var s=document.querySelectorAll(".dw-sub");for(var i=0;i<s.length;i++)s[i].className="dw-sub";var it=document.querySelectorAll(".dw-item");for(var j=0;j<it.length;j++)it[j].className="dw-item";}
 function dwT(id,el){var sub=document.getElementById(id);var open=sub.className.indexOf("on")>-1;var all=document.querySelectorAll(".dw-sub");for(var i=0;i<all.length;i++)all[i].className="dw-sub";var items=document.querySelectorAll(".dw-item");for(var j=0;j<items.length;j++){if(items[j].querySelector(".arr"))items[j].className="dw-item";}if(!open){sub.className="dw-sub on";el.className="dw-item open";}}
 function dwN(m,s){dwC();goHome();setTimeout(function(){var tab=document.querySelector('[data-m="'+m+'"]');mg(m,tab);if(s){setTimeout(function(){var all=document.querySelectorAll('#ss-'+m+' .stab');for(var i=0;i<all.length;i++){var oc=all[i].getAttribute("onclick");if(oc&&oc.indexOf("'"+s+"'")>-1){sg(s,all[i]);break;}}},50);}},50);}
-function mg(m,tab){var mt=document.querySelectorAll(".mtab");for(var i=0;i<mt.length;i++)mt[i].className="mtab";if(tab)tab.className="mtab on";document.getElementById("ss-saju").className="stabs"+(m==="saju"?" on":"");document.getElementById("ss-ziwei").className="stabs"+(m==="ziwei"?" on":"");document.getElementById("ss-tarot").className="stabs"+(m==="tarot"?" on":"");var pn=document.querySelectorAll(".bdy > .pnl");for(var p=0;p<pn.length;p++)pn[p].className="pnl";var tg=document.getElementById("p-"+m);if(tg)tg.className="pnl on";rs(m);window.scrollTo({top:0,behavior:"smooth"});autoplayVideos(document.getElementById("p-"+m));}
+function mg(m,tab){var mt=document.querySelectorAll(".mtab");for(var i=0;i<mt.length;i++)mt[i].className="mtab";if(tab)tab.className="mtab on";document.getElementById("ss-saju").className="stabs"+(m==="saju"?" on":"");document.getElementById("ss-tarot").className="stabs"+(m==="tarot"?" on":"");var pn=document.querySelectorAll(".bdy > .pnl");for(var p=0;p<pn.length;p++)pn[p].className="pnl";var tg=document.getElementById("p-"+m);if(tg)tg.className="pnl on";rs(m);window.scrollTo({top:0,behavior:"smooth"});autoplayVideos(document.getElementById("p-"+m));}
 function sg(s,tab){var pa=tab.parentElement;var tabs=pa.querySelectorAll(".stab");for(var i=0;i<tabs.length;i++)tabs[i].className="stab";tab.className="stab on";var pr;if(s.charAt(0)==="s")pr="p-saju";else if(s.charAt(0)==="z")pr="p-ziwei";else pr="p-tarot";var pn=document.querySelectorAll("#"+pr+" > .pnl");for(var j=0;j<pn.length;j++)pn[j].className="pnl";var tg=document.getElementById("sp-"+s);if(tg)tg.className="pnl on";}
 function rs(m){var sm={saju:"ss-saju",ziwei:"ss-ziwei",tarot:"ss-tarot"};var pm={saju:"p-saju",ziwei:"p-ziwei",tarot:"p-tarot"};var fm={saju:"sa",ziwei:"za",tarot:"ta"};if(!sm[m])return;var tabs=document.querySelectorAll("#"+sm[m]+" .stab");for(var i=0;i<tabs.length;i++)tabs[i].className="stab";if(tabs[0])tabs[0].className="stab on";var pn=document.querySelectorAll("#"+pm[m]+" > .pnl");for(var j=0;j<pn.length;j++)pn[j].className="pnl";var f=document.getElementById("sp-"+fm[m]);if(f)f.className="pnl on";}
 var ai=0,at=4;
@@ -643,7 +596,7 @@ function initAd(){
   if(localStorage.getItem("adOff")===new Date().toDateString())return;
   var h="";
   for(var i=0;i<AD_M.length;i++){
-    h+='<div class="ad-sl'+(i===0?" on":"")+'">'+mediaHTML(AD_M[i],"ad-vid",' autoplay')+'<span>'+["ほしよみ堂 新規オープン記念","プレミアム四柱鑑定体験","紫微斗数命盤分析","加入ボーナスイベント"][i]+'</span></div>';
+    h+='<div class="ad-sl'+(i===0?" on":"")+'">'+mediaHTML(AD_M[i],"ad-vid",' autoplay')+'<span>'+["ほしよみ堂 新規オープン記念","プレミアム四柱鑑定体験","金運特化鑑定","加入ボーナスイベント"][i]+'</span></div>';
   }
   document.getElementById("adS").innerHTML=h;
   document.getElementById("adM").className="ad on";
@@ -657,7 +610,7 @@ function goHome(){var pages=document.querySelectorAll('.sub-page');for(var i=0;i
 var PRICING=[
   {id:'saju-light',name:'ライト四柱鑑定',desc:'基本から始める、あなたの運勢診断',hook:'まずは気軽に試してみませんか？',orig:9800,price:3800,usd:'$24.99',discount:61,btn:'今すぐ基本運勢をチェック（61% OFF）',m:'사주종합최상위1',features:['四柱計算（年柱・月柱・日柱・時柱）','十星分析で「あなたの本音」を解明','十二運星で「今のエネルギー状態」を判定','五行分布チャートで「足りない運気」を可視化','基本性格分析レポート（A4 10枚・PDF保存版）']},
   {id:'saju-standard',name:'スタンダード四柱鑑定',desc:'総合解釈 + 用神分析',hook:'一番人気！恋愛・仕事・金運の「最大のチャンス時期」がわかる',orig:9800,price:6500,usd:'$42.99',discount:34,badge:'人気No.1',btn:'今すぐ総合運勢を解明（34% OFF）',m:'사주종합관계',features:['ライト全内容を含む','用神5法で「あなたの最強の運気」を選定','喜神・忌神・救神・寒神で「吉方・凶方」を完全判定','生業運勢レポート（A4 30枚超・完全分析・生涯保存版）','納音五行で「隠れた才能」を分析','地蔵干で「前世からの課題」を解明','韓国伝統・四柱原局（サジュウォングク）完全解析']},
-  {id:'saju-premium',name:'プレミアム四柱鑑定',desc:'大運・神殺・格局の完全分析',hook:'人生の転換期を見逃すな！10年ごとの運気変動を完全予測',orig:19800,price:12800,usd:'$84.99',discount:35,badge:'高評価',btn:'今すぐ人生の転機を特定（35% OFF）',m:'길흉화복',features:['スタンダード全内容を含む','大運10年ごと詳細分析（次の転機は〇〇年！）','神殺10種で「吉星・凶星」を精密判定','格局で「あなたの人生パターン」を完全解釈','天干・地支の関係（合・沖・刑・破・害）で「人間関係の相性」を分析','用神活用ガイド（吉方位・ラッキーカラー・天職）','空亡で「注意すべき時期」を警告','韓国伝統・紫微斗数（しびとすう）14主星分析','一生運勢マップ（生涯の転機を完全可視化・詳細分析）','あなただけの運勢アドバイス（専門家による個別解説）']},
+  {id:'saju-premium',name:'プレミアム四柱鑑定',desc:'大運・神殺・格局の完全分析',hook:'人生の転換期を見逃すな！10年ごとの運気変動を完全予測',orig:19800,price:12800,usd:'$84.99',discount:35,badge:'高評価',btn:'今すぐ人生の転機を特定（35% OFF）',m:'길흉화복',features:['スタンダード全内容を含む','大運10年ごと詳細分析（次の転機は〇〇年！）','神殺10種で「吉星・凶星」を精密判定',  '格局で「あなたの人生パターン」を完全解釈','天干・地支の関係（合・沖・刑・破・害）で「人間関係の相性」を分析','用神活用ガイド（吉方位・ラッキーカラー・天職）','空亡で「注意すべき時期」を警告','一生運勢マップ（生涯の転機を完全可視化・詳細分析）','あなただけの運勢アドバイス（専門家による個別解説）']},
   {id:'saju-full',name:'フルパッケージ四柱鑑定',desc:'全分析 + 歳運 + 相性 + カスタム',hook:'最高峰の鑑定体験。5年分の歳運 + 恋人・配偶者との相性 + あなただけのアドバイス',orig:29800,price:19800,usd:'$129.99',discount:34,badge:'最上位',btn:'今すぐ究極の鑑定をゲット（34% OFF）',m:'재물운사주1',features:['プレミアム全内容を含む','歳運分析5年分（2026〜2030年の詳細運勢）','相手の四柱との相性比較（恋愛・結婚・ビジネスパートナー）','PDFダウンロード対応（永久保存・いつでも見返せる）','あなただけのカスタム運勢アドバイス（専門家による個別解説・完全解釈）','大運ごとの用神変化分析','天干・地支の全関係詳細分析','韓国伝統・万世暦（マンセリョク）統計データ照合','21万通りの命式パターンから最適解を導出','生涯運勢完全マップ（誕生から最期までの全転機・完全分析）','生業運勢レポート（永久保存版・詳細分析・精密集約）']},
   {id:'saju-compat',name:'四柱相性鑑定',desc:'恋人・配偶者との運命の絆',hook:'この人との相性は？結婚・別れ・復縁の運命を完全解明',orig:12800,price:7800,usd:'$51.99',discount:39,badge:'相性',btn:'今すぐ相性をチェック',m:'커플궁합',features:['二人の四柱を完全比較（天干・地支・十星・十二運星）','相性スコア100点満点で表示','復縁運・再会運の時期を特定','結婚適齢期・別れ注意期を警告','相性レポート（A4 15枚・永久保存版・完全分析）','韓国伝統・相性統計データベース照合（10万組の夫婦データ・精密分析）','あなただけの相性アドバイス（専門家による個別解説）']},
   {id:'saju-wealth',name:'金運特化鑑定',desc:'副業・投資・転職の最佳期',hook:'2026年の「金運ピーク」はいつ？お金の流れを完全予測',orig:9800,price:5800,usd:'$38.99',discount:41,badge:'金運',btn:'今すぐ金運をアップ',m:'재테크',features:['五行分布で「金運の強弱」を詳細分析','用神で「儲かる方位・業界・色」を特定','副業・投資・転職の最佳期を3つ提示','財庫分析で「貯まる体質」を判定','金運レポート（A4 12枚・生涯活用版・完全分析）','韓国伝統・金運統計（5000人の成功者データ・精密分析）','あなただけの金運アドバイス（専門家による個別解説）']},
@@ -693,9 +646,8 @@ function renderPricing(){
 }
 
 initSw();mkRV();
-mkG("gL",D.sl.slice(0,6));mkG("gT",D.sp.slice(0,6));mkG("gM",D.sm.slice(0,6));mkG("gZ",D.zm.slice(0,4));mkG("gR",D.tl.slice(0,4));mkS("gF",D.fr);
+mkG("gL",D.sl.slice(0,6));mkG("gT",D.sp.slice(0,6));mkG("gM",D.sm.slice(0,6));mkG("gR",D.tl.slice(0,4));mkS("gF",D.fr);
 var saAll=D.sl.concat(D.sg,D.sm,D.sp,D.sy);mkF("fSa",saAll);mkF("fSl",D.sl);mkF("fSg",D.sg);mkF("fSm",D.sm);mkF("fSp",D.sp);mkF("fSy",D.sy);
-var zaAll=D.zm.concat(D.zl,D.zw,D.zq);mkF("fZa",zaAll);mkF("fZm",D.zm);mkF("fZl",D.zl);mkF("fZw",D.zw);mkF("fZq",D.zq);
 var taAll=D.td.concat(D.tl,D.ts);mkF("fTa",taAll);mkF("fTd",D.td);mkF("fTl",D.tl);mkF("fTs",D.ts);
 mkS("gFA",D.fr);mkMG();renderPricing();initAd();
 </script>
