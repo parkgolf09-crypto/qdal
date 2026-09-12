@@ -35,6 +35,20 @@ const RELATION_JA: Record<string, string> = {
   "합": "◎", "충": "╳", "파": "◇", "형": "△", "해": "▽", "모순": "◇",
 };
 
+/** 격국 — 한국어명 → 일본어 표기 */
+const GYEOKGUK_JA: Record<string, string> = {
+  "정관격": "正官格（せいかんかく）",
+  "편관격": "偏官格（へんかんかく）",
+  "정재격": "正財格（せいざいかく）",
+  "편재격": "偏財格（へんざいかく）",
+  "식신격": "食神格（しょくしんかく）",
+  "상관격": "傷官格（しょうかんかく）",
+  "정인격": "正印格（せいいんかく）",
+  "편인격": "偏印格（へんいんかく）",
+  "건록격": "建祿格（けんろくかく）",
+  "양인격": "羊刃格（ようじんかく）",
+};
+
 /** 위치 표기（년지/월지/일지/시지 → 年支/月支/日支/時支） */
 const POSITION_JA: Record<string, string> = {
   "년지": "年支", "월지": "月支", "일지": "日支", "시지": "時支",
@@ -126,13 +140,14 @@ export function formatSajuJa(r: SajuResult): string {
   }
   L.push("");
 
-  // ── 6) 格局 ── 한글 필드는 무시하고 한자명만 사용
-  if (r.gyeokGuk && r.gyeokGuk.han && !/[\uac00-\ud7a3]/.test(r.gyeokGuk.han)) {
-    L.push(`【格局】${r.gyeokGuk.han}（${r.gyeokGuk.name.replace(/[\uac00-\ud7a3]/g, "").trim() || "격국"}）`);
-    L.push("");
-  } else if (r.gyeokGuk) {
-    L.push(`【格局】${r.gyeokGuk.han || r.gyeokGuk.name}`);
-    L.push("");
+  // ── 6) 格局 ── 한국어명 → 일본어 매핑 (매핑 없으면 한자명만)
+  if (r.gyeokGuk) {
+    const gg = GYEOKGUK_JA[r.gyeokGuk.name]
+      ?? (r.gyeokGuk.han && !/[\uac00-\ud7a3]/.test(r.gyeokGuk.han) ? r.gyeokGuk.han : "");
+    if (gg) {
+      L.push(`【格局】${gg}`);
+      L.push("");
+    }
   }
 
   // ── 7) 蔵干十星 ──

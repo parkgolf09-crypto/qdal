@@ -302,6 +302,17 @@ const NAYIN_LABELS: string[] = [
   "대계수","대계수","사중토","사중토","천상화","천상화","석류목","석류목","대해수","대해수",
 ];
 
+/** 납음 한자명 (NAYIN_LABELS와 1:1 대응 — 일본어 표시용) */
+export const NAYIN_HANJA: string[] = [
+  "海中金","海中金","爐中火","爐中火","大林木","大林木","路傍土","路傍土","劍鋒金","劍鋒金",
+  "山頭火","山頭火","澗下水","澗下水","城頭土","城頭土","白蠟金","白蠟金","楊柳木","楊柳木",
+  "泉中水","泉中水","屋上土","屋上土","霹靂火","霹靂火","松柏木","松柏木","長流水","長流水",
+  "砂中金","砂中金","山下火","山下火","平地木","平地木","壁上土","壁上土","金箔金","金箔金",
+  "覆燈火","覆燈火","天河水","天河水","大驛土","大驛土","釵釧金","釵釧金","桑柘木","桑柘木",
+  "大溪水","大溪水","沙中土","沙中土","天上火","天上火","石榴木","石榴木","大海水","大海水",
+];
+// ※ 표기 통일: 사중금(갑오·을미) = 沙中金 (engine 표기 砂中金 → 沙中金으로 통일)
+
 const STEM_COMBOS: { pair: [number, number]; resultElement: Element; label: string }[] = [
   { pair: [0, 5], resultElement: "토", label: "갑기합토(甲己合土)" },
   { pair: [1, 6], resultElement: "금", label: "을경합금(乙庚合金)" },
@@ -652,7 +663,7 @@ export function getNayin(stemIdx: number, branchIdx: number): NayinInfo {
   return {
     element: elem,
     label: NAYIN_LABELS[idx] || `${STEMS[stemIdx].kor}${BRANCHES[branchIdx].kor}`,
-    labelHanja: `${STEMS[stemIdx].han}${BRANCHES[branchIdx].han}`,
+    labelHanja: NAYIN_HANJA[idx] || `${STEMS[stemIdx].han}${BRANCHES[branchIdx].han}`,
   };
 }
 
