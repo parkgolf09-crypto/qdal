@@ -354,7 +354,7 @@ export function buildPersonalSummary(opts: {
     (yongSin.guide.careers.length > 0
       ? `用神の流れでは「${yongSin.guide.careers.slice(0, 3).map((c) => YONG_CAREER_JA[c] ?? c.replace(/[가-힣]/g, "")).filter(Boolean).join("・")}」も相性が良いと読めます。`
       : "") +
-    `大事なのは職種そのものより、「${ELEMENT_TRAIT_JA[dm.element] ?? ""}を発揮できる環境か」です。お金の運は、${curTg ? `いまの大運「${curTg.short}」の時期は${TEN_GOD_ACTION_JA[cur!.tenGod.name]?.split("。")[0] ?? "計画的な行動"}が功を奏しやすい流れです。` : "計画的な積み立て型の行動が功を奏しやすい流れです。"}`;
+    `大事なのは職種そのものより、「${ELEMENT_TRAIT_JA[dm.element] ?? ""}を発揮できる環境か」です。お金の運は、${curTg ? `いまの大運「${curTg.short}」の時期。${TEN_GOD_ACTION_JA[cur!.tenGod.name] ?? "計画的な行動が功を奏しやすい流れです。"}` : "計画的な積み立て型の行動が功を奏しやすい流れです。"}`;
 
   const relationshipNote =
     (gyeok
