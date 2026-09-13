@@ -221,14 +221,14 @@ function ResultInner() {
   };
   void requestGpt; void gpt; void gptError;
 
-  const [payMethod, setPayMethod] = useState<"paddle" | "komoju">("paddle");
+  const [payMethod, setPayMethod] = useState<"paddle" | "komoju">("komoju");
 
+  // 카드 선택이 들어와도 실제 결제는 전부 KOMOJU 세션(PayPay·카드)으로 라우팅한다.
   const startCheckout = async () => {
     setCheckout((c) => ({ ...c, loading: true, step: "ready" }));
     try {
       const stored = sessionStorage.getItem("sajuInput");
-      const endpoint = payMethod === "komoju" ? "/api/checkout/komoju" : "/api/checkout";
-      const res = await fetch(endpoint, {
+      const res = await fetch("/api/checkout/komoju", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId, sajuInput: stored ? JSON.parse(stored) : undefined }),
@@ -329,7 +329,7 @@ function ResultInner() {
                   aria-pressed={payMethod === "paddle"}
                 >
                   <span className="pay-opt-t">クレジットカード</span>
-                  <span className="pay-opt-d">VISA・Master・JCB（Paddle）</span>
+                  <span className="pay-opt-d">VISA・Master・JCB</span>
                 </button>
                 <button
                   type="button"

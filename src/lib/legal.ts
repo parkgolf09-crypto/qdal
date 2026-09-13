@@ -30,7 +30,7 @@ export const TERMS: { h: string; ps: string[] }[] = [
   {
     h: "第3条（料金と支払い）",
     ps: [
-      "サービスの料金は各プランページに表示された金額です。支払いはクレジットカード（Paddle決済）、PayPay・コンビニ決済（KOMOJU決済）または銀行振込（Wise）にて行います。表示価格には消費税が含まれています。",
+      "サービスの料金は各プランページに表示された金額です。支払いはクレジットカード、PayPay・コンビニ決済（KOMOJU決済）にて行います。表示価格には消費税が含まれています。",
     ],
   },
   {
@@ -77,7 +77,7 @@ export const PRIVACY: { h: string; ps?: string[]; ul?: string[] }[] = [
   {
     h: "3. 決済情報",
     ps: [
-      "決済情報（クレジットカード番号・PayPayアカウント等）は、決済代行サービス（Paddle Inc.、KOMOJU株式会社）が処理し、当サービスでは一切保存しません。",
+      "決済情報（クレジットカード番号・PayPayアカウント等）は、決済代行サービス（KOMOJU株式会社）が処理し、当サービスでは一切保存しません。",
     ],
   },
   {
@@ -126,7 +126,7 @@ export const REFUNDS: { h: string; ps?: string[]; ul?: string[] }[] = [
   {
     h: "4. 返金手続き",
     ps: [
-      "返金をご希望の場合は、注文番号とともにunmeisaju@gmail.comまでご連絡ください。5営業日以内に対応いたします。返金は原則として同じ決済方法で行われます（Paddle・KOMOJU経由）。",
+      "返金をご希望の場合は、注文番号とともにunmeisaju@gmail.comまでご連絡ください。5営業日以内に対応いたします。返金は原則として同じ決済方法で行われます（KOMOJU経由）。",
     ],
   },
   {
@@ -148,7 +148,13 @@ export const TOKUSHOHO: { h: string; ps: string[] }[] = [
   {
     h: "お支払い方法",
     ps: [
-      "クレジットカード（Paddle決済）、PayPay・コンビニ決済（KOMOJU決済）、銀行振込（Wise）",
+      "クレジットカード・PayPay・コンビニ決済（KOMOJU決済）",
+    ],
+  },
+  {
+    h: "事業者住所・連絡先",
+    ps: [
+      "〒39181 大韓民国慶尚北道亀尾市 Okgyebuk-ro 1-gil 4-3（Gyeongsangbuk-do, Gumi-si）",
     ],
   },
   {
