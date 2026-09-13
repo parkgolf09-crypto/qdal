@@ -284,12 +284,11 @@ function ResultInner() {
   const ps = data.personalSummary;
   // 상품별 CTA — 혜택 중심 문구 (계산값·가격은 그대로 반영)
   const ctaText = (method?: "カード" | "PayPay") => {
+    void method;
     const yen = product ? `¥${product.price.toLocaleString()}` : "";
-    const suffix = method ? `（${method}・${yen}）` : `（${yen}）`;
+    const suffix = `（${yen}）`;
     if (isMonthly) {
-      return method === "PayPay"
-        ? `今月の運勢レポートを受け取る${suffix}`
-        : `あなた専用の月間運勢レポートを見る${suffix}`;
+      return `あなた専用の月間運勢レポートを見る${suffix}`;
     }
     return `あなたの命式を深く読み解く${suffix}`;
   };
@@ -345,7 +344,7 @@ function ResultInner() {
             {product && (
               <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>                  {checkout.loading
                     ? "決済ページへ..."
-                    : ctaText(payMethod === "komoju" ? "PayPay" : "カード")}
+                    : ctaText()}
               </button>
             )}
             {product && (
