@@ -148,7 +148,7 @@ export const TOKUSHOHO: { h: string; ps: string[] }[] = [
   {
     h: "お支払い方法",
     ps: [
-      "クレジットカード・PayPay・コンビニ決済（KOMOJU決済）",
+      "クレジットカード・PayPay・コンビニ決済・あと払い（Paidy）（KOMOJU決済）",
     ],
   },
   {
