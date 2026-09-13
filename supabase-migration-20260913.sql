@@ -1,28 +1,15 @@
 -- ============================================================
--- sajujp — 2026-09-13 마이그레이션: orders 테이블 확장
--- (E2E 추적 필드: tier·결제/리포트 상태·엔진 버전·토큰·비용·PDF·이메일)
--- Supabase Dashboard → SQL Editor에서 이 파일 전체를 1회 실행하세요.
--- 기존 supabase.sql과 함께 실행해도 안전 (if not exists / add column if not exists)
+-- sajujp — 2026-09-13: 결제사(PSP) 이중화 마이그레이션
+-- Paddle 거절 대비: 주문 레코드에 결제사/방법 기록 추가
+-- Supabase Dashboard → SQL Editor에서 전체 실행 (기존 supabase.sql과 함께 실행해도 안전)
 -- ============================================================
 
--- 1) 신규 컬럼 추가 (기존 행은 NULL/기본값 유지 — 과거 주문 재현 불가 필드는 비워둠)
-alter table public.orders add column if not exists tier              text;
-alter table public.orders add column if not exists payment_provider  text;
-alter table public.orders add column if not exists payment_status    text default 'pending';
-alter table public.orders add column if not exists report_status     text default 'pending';   -- pending|generating|completed|failed
-alter table public.orders add column if not exists prompt_version    text;
-alter table public.orders add column if not exists ziwei_engine_version text;
-alter table public.orders add column if not exists input_tokens      integer;
-alter table public.orders add column if not exists output_tokens     integer;
-alter table public.orders add column if not exists estimated_ai_cost numeric(10, 4);
-alter table public.orders add column if not exists pdf_pages         integer;
-alter table public.orders add column if not exists pdf_bytes         integer;
-alter table public.orders add column if not exists email_status      text;                      -- sent|failed|skipped
-alter table public.orders add column if not exists error_message     text;
+-- 1) orders: 결제사 정보
+alter table public.orders
+  add column if not exists payment_provider text default 'paddle';
 
--- 2) anon/authenticated 권한 갱신 (기존 grant 유지 확인)
-grant insert, select, update on public.orders to anon, authenticated;
+-- 2) 인덱스
+create index if not exists orders_payment_provider_idx on public.orders (payment_provider);
 
--- 3) 리포트 실패 추적용 인덱스 (운영 모니터링: select ... where report_status='failed')
-create index if not exists orders_report_status_idx on public.orders (report_status);
-create index if not exists orders_created_at_idx    on public.orders (created_at desc);
+-- 3) 이메일 저장 테이블은 이미 존재 (customer_emails) — 확인용 주석
+-- 기존 customer_emails 테이블과 RLS 정책은 이전 마이그레이션으로 적용 완료
