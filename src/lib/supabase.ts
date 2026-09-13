@@ -15,7 +15,10 @@ const PUBLISHABLE_KEY =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
 
 function apiKey(): string | undefined {
-  if (SERVICE_KEY && SERVICE_KEY.length > 100 && !SERVICE_KEY.includes("YOUR_")) return SERVICE_KEY;
+  // service_role: legacy JWT(200자+) 또는 신규 sb_secret_ 형식 모두 허용 (length>100 단독 검사는 sb_secret_을 누락)
+  if (SERVICE_KEY && !SERVICE_KEY.includes("YOUR_") && (SERVICE_KEY.startsWith("sb_secret_") || SERVICE_KEY.length > 100)) {
+    return SERVICE_KEY;
+  }
   if (PUBLISHABLE_KEY && PUBLISHABLE_KEY.length > 20 && !PUBLISHABLE_KEY.includes("YOUR_")) return PUBLISHABLE_KEY;
   return undefined;
 }

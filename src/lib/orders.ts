@@ -47,7 +47,11 @@ const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function sbReady(): boolean {
-  return supabaseConfigured() && Boolean(SB_KEY && SB_KEY.length > 100 && !SB_KEY.includes("YOUR_"));
+  // service_role 키 형식: legacy JWT(200자+) 또는 신규 sb_secret_(39자) — 둘 다 허용.
+  // length>100 만 검사하면 sb_secret_ 키를 "미설정"으로 오판해 메모리 폴백으로 빠진다 (2026-09-14 수정).
+  return supabaseConfigured() && Boolean(
+    SB_KEY && !SB_KEY.includes("YOUR_") && (SB_KEY.startsWith("sb_secret_") || SB_KEY.length > 100)
+  );
 }
 
 function sbHeaders(): Record<string, string> {
