@@ -20,6 +20,7 @@ import { generateReportPdf } from "@/lib/report-pdf";
 import { sendReportEmail } from "@/lib/mailer";
 import { saveCustomerEmail, saveOrderRecord } from "@/lib/supabase";
 import { findProduct, TEMPLATE } from "@/lib/catalog";
+import { getOrder, claimIssuance } from "@/lib/orders";
 import { SAJU_ENGINE_VERSION } from "@/engine/saju-engine";
 import { estimateAiCost, modelForProduct, PRICE_TABLE_VERSION } from "@/lib/ai-costs";
 import { ZIWEI_ENGINE_VERSION } from "@/engine/ziwei-engine";
@@ -63,6 +64,37 @@ export async function POST(req: NextRequest) {
     email = typeof body.email === "string" ? body.email.trim() : "";
     orderId = typeof body.orderId === "string" ? body.orderId : "";
     if (!email) return err("メールアドレスが必要です（解説レポートをメールで送信します）");
+
+    // ── 결제 게이트: paid가 확인된 주문에만 PDF 생성·이메일 발송을 허용한다 (2026-09-14) ──
+    // 미결제·실패·취소 주문과 orderId 없는 구형 클라이언트는 일절 발행하지 않는다.
+    const IS_PROD = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+    if (!orderId) {
+      return err(
+        IS_PROD
+          ? "ご注文情報が確認できません。決済完了ページからもう一度お試しください。"
+          : "orderId 필요（결제 후 발행 대상）",
+        403
+      );
+    }
+    const paidOrder = await getOrder(orderId);
+    if (!paidOrder || paidOrder.status !== "paid") {
+      // 미결제/미확인 주문 — 무료 리포트 유출 차단. 원인은 서버 로그에만 기록.
+      console.warn(`[report-pdf] blocked unpaid/unknown order ${orderId} (status=${paidOrder?.status ?? "none"})`);
+      return err(
+        "決済が完了していないため、レポートを発行できません。決済をお済みください。",
+        402
+      );
+    }
+    // ── 발행 1회 보장: 같은 주문으로 PDF·이메일 중복 발행 방지 (조건부 DB 갱신) ──
+    const claim = await claimIssuance(orderId);
+    if (!claim.claimed) {
+      console.warn(`[report-pdf] duplicate issuance blocked for ${orderId} (already issued)`);
+      return err("この注文のレポートはすでに発行済みです。メールボックスをご確認ください。", 409);
+    }
+    if (claim.degraded) {
+      // issued_at 컬럼 미생성 등 — paid 게이트는 유지된 상태에서 발행 허용 (마이그레이션 권고 로그)
+      console.warn(`[report-pdf] issuance claim degraded for ${orderId}: ${claim.degraded}`);
+    }
 
     planId = planIdFromProduct(productId);
     const planDef = getPlan(planId);

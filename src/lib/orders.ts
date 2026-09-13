@@ -5,10 +5,11 @@
  *   - RLS 활성화 + 익명 정책 없음 → publishable key로는 접근 불가
  *   - 서버는 SUPABASE_SERVICE_ROLE_KEY(실제 키)로만 읽기/쓰기
  *
- * 폴백: Supabase 미설정 시 기존처럼 서버 메모리(Map) 사용.
- *   데모/로컬 개발용. 프로덕션(Vercel)에서는 Supabase 필수 —
- *   결제 검증(komoju-verify)과 웹훅이 서로 다른 인스턴스에서 실행되므로
- *   인메모리면 주문을 잃어 결제가 유실된다.
+ * 폴백: 로컬/데모 개발(프로덕션 외)에서만 서버 메모리(Map) 사용.
+ *   프로덕션(VERCEL_ENV=production)에서는 DB 없이 주문을 만들지 않는다 (2026-09-14 강화):
+ *   인메모리 폴백은 결제 검증·웹훅이 다른 인스턴스에서 실행될 때 주문을 유실시키고,
+ *   "결제는 됐는데 주문이 없다"는 장애의 원인이 된다. DB 실패 시 500으로 실패해
+ *   고객에게 재시도를 유도하는 편이 무료 리포트 유출보다 안전하다.
  *
  * 인터페이스는 기존과 동일 (createOrder / getOrder / markPaid / generateOrderId)
  * → 호출부(checkout, verify, webhook, demo-complete, order/[id]) 수정 불필요.
@@ -32,14 +33,32 @@ export interface Order {
   sajuInput?: SajuInput;
   createdAt: string;
   paidAt?: string;
+  /** 결제 확정 트랜잭션 id (KOMOJU session/payment id) — 중복 발행 방지·증적용 */
+  transactionId?: string;
+  /** 리포트 발행(PDF+메일) 시각 — 1회 발행 보장용. null이면 아직 미발행 */
+  issuedAt?: string;
 }
 
-/* ── 인메모리 폴백 (Supabase 미설정 시에만 사용) ───────────── */
+/* ── 환경 판정 ─────────────────────────────────────────────── */
+
+/** 프로덕션(또는 환경 미지정 서버)에서는 메모리 폴백을 절대 사용하지 않는다. */
+const IS_PROD = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+/** 메모리 폴백 허용: 프로덕션이 아니면서 Supabase가 설정되지 않은 개발 환경뿐 */
+function memFallbackAllowed(): boolean {
+  return !IS_PROD && !supabaseConfigured();
+}
+
+/* ── 인메모리 저장소 (개발/데모 환경 전용 — 프로덕션에서는 미생성) ── */
 
 const memOrders = (
   globalThis as unknown as { __sajujpOrders?: Map<string, Order> }
 ).__sajujpOrders ?? new Map<string, Order>();
 (globalThis as unknown as { __sajujpOrders?: Map<string, Order> }).__sajujpOrders = memOrders;
+
+function memOrderSet(order: Order): Order {
+  memOrders.set(order.id, order);
+  return order;
+}
 
 /* ── Supabase REST 매핑 ─────────────────────────────────────── */
 
@@ -71,6 +90,7 @@ interface PaymentOrderRow {
   saju_input: SajuInput | null;
   created_at: string;
   paid_at: string | null;
+  transaction_id: string | null;
 }
 
 function rowToOrder(r: PaymentOrderRow): Order {
@@ -83,6 +103,7 @@ function rowToOrder(r: PaymentOrderRow): Order {
     sajuInput: r.saju_input ?? undefined,
     createdAt: r.created_at,
     paidAt: r.paid_at ?? undefined,
+    transactionId: r.transaction_id ?? undefined,
   };
 }
 
@@ -96,8 +117,12 @@ export async function createOrder(o: Omit<Order, "createdAt" | "status">): Promi
   const order: Order = { ...o, status: "pending", createdAt: new Date().toISOString() };
 
   if (!sbReady()) {
-    memOrders.set(o.id, order);
-    return order;
+    if (memFallbackAllowed()) {
+      return memOrderSet(order);
+    }
+    // 프로덕션에서 Supabase 미설정/잠금 해제 불가 → 주문 생성 거부 (무료 결제 우회 차단)
+    console.error("[orders] FATAL: production requires Supabase but sbReady()=false — refusing to create order", o.id);
+    throw new Error("ORDER_STORAGE_UNAVAILABLE");
   }
 
   try {
@@ -116,35 +141,40 @@ export async function createOrder(o: Omit<Order, "createdAt" | "status">): Promi
     if (!res.ok && res.status !== 409) {
       const text = await res.text();
       console.error(`[orders] supabase insert failed ${res.status}: ${text.slice(0, 200)}`);
-      // DB 장애 시에도 결제 흐름이 막히지 않도록 메모리로 폴백 (웹훅 유실 위험은 있음)
-      memOrders.set(o.id, order);
+      if (memFallbackAllowed()) return memOrderSet(order);
+      throw new Error("ORDER_STORAGE_UNAVAILABLE");
     }
   } catch (e) {
+    if (e instanceof Error && e.message === "ORDER_STORAGE_UNAVAILABLE") throw e;
     console.error("[orders] supabase insert error:", e instanceof Error ? e.message : e);
-    memOrders.set(o.id, order);
+    if (memFallbackAllowed()) return memOrderSet(order);
+    throw new Error("ORDER_STORAGE_UNAVAILABLE");
   }
   return order;
 }
 
 export async function getOrder(id: string): Promise<Order | undefined> {
-  if (!sbReady()) return memOrders.get(id);
+  if (!sbReady()) {
+    if (memFallbackAllowed()) return memOrders.get(id);
+    return undefined; // 프로덕션에서 DB 없이 조회 결과를 만들어내지 않는다
+  }
 
   try {
     const url = `${SB_URL}/rest/v1/payment_orders?order_id=eq.${encodeURIComponent(id)}&select=*`;
     const res = await fetch(url, { headers: sbHeaders() });
     if (!res.ok) {
       console.error(`[orders] supabase select failed ${res.status}`);
-      return memOrders.get(id);
+      return memFallbackAllowed() ? memOrders.get(id) : undefined;
     }
     const rows = (await res.json()) as PaymentOrderRow[];
     if (rows.length === 0) {
-      // Supabase에 없으면 메모리 폴백도 확인 (DB 장애로 메모리에만 저장된 주문)
-      return memOrders.get(id);
+      // DB에 없으면 메모리 폴백도 확인 (개발 환경에서만 존재할 수 있는 주문)
+      return memFallbackAllowed() ? memOrders.get(id) : undefined;
     }
     return rowToOrder(rows[0]);
   } catch (e) {
     console.error("[orders] supabase select error:", e instanceof Error ? e.message : e);
-    return memOrders.get(id);
+    return memFallbackAllowed() ? memOrders.get(id) : undefined;
   }
 }
 
@@ -176,14 +206,48 @@ export async function markPaid(id: string, transactionId?: string): Promise<bool
   } catch (e) {
     console.error("[orders] supabase update error:", e instanceof Error ? e.message : e);
   }
-  // DB 실패 시 메모리라도 갱신 (같은 인스턴스 내 verify 흐름은 성공)
-  const o = memOrders.get(id);
-  if (o) {
-    o.status = "paid";
-    o.paidAt = transactionId ?? new Date().toISOString();
-    return true;
-  }
+  // 프로덕션에서는 DB 갱신 실패 = paid 전환 실패 (거짓 paid 절대 금지)
   return false;
+}
+
+/**
+ * 리포트 발행 1회 보장(claim): paid 주문에 대해 딱 한 번만 true를 돌려준다.
+ *
+ * 동작: issued_at is null 조건의 조건부 PATCH — 두 요청이 동시에 와도
+ * DB 조건부 갱신이라 한쪽만 1행을 가져가므로 이중 발행이 없다.
+ * (issued_at 컬럼은 supabase-migration-issued-at.sql — 아직 없으면
+ *  PostgREST가 400을 돌려주는데, 그때는 게이트 1(paid 검증)만으로 운영하되
+ *  실패를 로그로 남겨 마이그레이션 실행을 알린다.)
+ */
+export async function claimIssuance(id: string): Promise<{ claimed: boolean; degraded?: string }> {
+  if (!sbReady()) {
+    const o = memOrders.get(id);
+    if (!o || o.status !== "paid") return { claimed: false };
+    if (o.issuedAt) return { claimed: false };
+    o.issuedAt = new Date().toISOString();
+    return { claimed: true };
+  }
+  try {
+    const url =
+      `${SB_URL}/rest/v1/payment_orders?order_id=eq.${encodeURIComponent(id)}` +
+      `&status=eq.paid&issued_at=is.null`;
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { ...sbHeaders(), Prefer: "return=representation" },
+      body: JSON.stringify({ issued_at: new Date().toISOString() }),
+    });
+    if (res.ok) {
+      const rows = (await res.json()) as PaymentOrderRow[];
+      return { claimed: rows.length > 0 };
+    }
+    const text = await res.text();
+    // 컬럼 미생성(마이그레이션 미실행) — paid 게이트는 유지하고 발행은 허용(운영 연속성)
+    console.error(`[orders] claimIssuance degraded (${res.status}): ${text.slice(0, 120)}`);
+    return { claimed: true, degraded: `issued_at unavailable (${res.status}) — paid-gate only` };
+  } catch (e) {
+    console.error("[orders] claimIssuance error:", e instanceof Error ? e.message : e);
+    return { claimed: true, degraded: "claim network error — paid-gate only" };
+  }
 }
 
 export function generateOrderId(): string {
