@@ -49,18 +49,25 @@ export async function POST(req: NextRequest) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return err("OPENAI_API_KEY 미설정", 503);
 
+  // catch 블록의 실패 기록(saveOrderRecord)에서도 쓰이므로 try 밖에서 선언한다.
+  let productId = "saju-light";
+  let email = "";
+  let orderId = "";
+  let productName = "四柱推命鑑定";
+  let planId: PlanId = "light";
+
   try {
     const body = await req.json();
-    const productId = typeof body.productId === "string" ? body.productId : "saju-light";
+    productId = typeof body.productId === "string" ? body.productId : "saju-light";
     const userName = typeof body.userName === "string" ? body.userName.trim().slice(0, 40) : "";
-    const email = typeof body.email === "string" ? body.email.trim() : "";
-    const orderId = typeof body.orderId === "string" ? body.orderId : "";
+    email = typeof body.email === "string" ? body.email.trim() : "";
+    orderId = typeof body.orderId === "string" ? body.orderId : "";
     if (!email) return err("メールアドレスが必要です（解説レポートをメールで送信します）");
 
-    const planId: PlanId = planIdFromProduct(productId);
+    planId = planIdFromProduct(productId);
     const planDef = getPlan(planId);
     const product = findProduct(productId);
-    const productName = product?.name ?? "四柱推命鑑定";
+    productName = product?.name ?? "四柱推命鑑定";
 
     // ── 0) 이메일 먼저 저장 (리포트 성공 여부와 무관) ──
     const emailSave = await saveCustomerEmail(email, `report:${productId}:${orderId}`);
@@ -206,6 +213,24 @@ export async function POST(req: NextRequest) {
       onProgress: (done, total, title) => console.log(`[report-pdf] ${done}/${total} ${title}`),
     });
 
+    // ── 4.5) 출력 스키마 검증 게이트 — 잘못된 출력은 PDF·이메일로 절대 발행하지 않는다 ──
+    // (item 18: Zod 대신 의존성 없는 구조 검증. gpt-service 내부 QC와 이중 방어)
+    const expectedChapters = planDef.chapters.length;
+    const schemaErrors: string[] = [];
+    if (report.chapters.length !== expectedChapters) {
+      schemaErrors.push(`챕터 수 불일치 (기대 ${expectedChapters}, 실제 ${report.chapters.length})`);
+    }
+    for (const c of report.chapters) {
+      if (!c.chapterId || !c.chapterTitle || !c.content || c.content.trim().length < 200) {
+        schemaErrors.push(`빈/미달 챕터: ${c.chapterId ?? "(id없음)"}`);
+      } else if (/[가-힣]/.test(c.content)) {
+        schemaErrors.push(`한글 포함 챕터: ${c.chapterId}`);
+      }
+    }
+    if (schemaErrors.length > 0) {
+      throw new Error(`OUTPUT_SCHEMA_INVALID: ${schemaErrors.slice(0, 3).join(", ")}`);
+    }
+
     // ── 5) PDF 생성: 상품별 템플릿 표지를 첫 장에 삽입 ──
     // 웹표시용 경로(/templates/xxx.webp) 그대로 전달 — PDF 쪽에서 .jpg/.png를 자동 선택
     const templatePath = product ? TEMPLATE(product.template) : "";
@@ -287,6 +312,33 @@ export async function POST(req: NextRequest) {
     }
     console.error("[report-pdf] raw error:", raw);
     console.error("[report-pdf]", e);
+
+    // ── 실패 기록: 결제 완료와 리포트 발행을 혼동하지 않도록 report_status=failed 저장 ──
+    // orderId·productId·planId는 이 시점까지 계산된 변수만 안전하게 사용한다.
+    try {
+      if (orderId) {
+        await saveOrderRecord({
+          orderId,
+          productId,
+          productName,
+          email,
+          birthDate: "",
+          birthHour: null,
+          gender: "",
+          pillars: "",
+          gyeokGuk: null,
+          engineVersion: SAJU_ENGINE_VERSION,
+          tier: planId,
+          paymentProvider: "paddle",
+          paymentStatus: "paid",
+          reportStatus: "failed",
+          promptVersion: PRICE_TABLE_VERSION,
+          emailStatus: "skipped",
+          errorMessage: raw.slice(0, 400),
+        });
+      }
+    } catch { /* 실패 기록 자체의 오류는 무시 (원래 오류를 우선 반환) */ }
+
     return err(msg, 502);
   }
 }

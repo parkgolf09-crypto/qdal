@@ -70,6 +70,11 @@ export async function POST(req: NextRequest) {
     }
 
     // ── sandbox/placeholder: 데모 결제 흐름 (success 페이지에서 모의 완료) ──
+    // 단, 프로덕션 환경에서는 데모 결제를 절대 허용하지 않는다 (실결제 우회 방지).
+    const isProd = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+    if (isProd) {
+      return err("決済システムの設定が完了していません。運営までお問い合わせください。", 503);
+    }
     return NextResponse.json({
       orderId,
       checkoutUrl: `/payment/demo?order=${orderId}&product=${product.id}`,

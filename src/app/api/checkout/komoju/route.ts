@@ -54,7 +54,14 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // ── 데모: KOMOJU 키 없으면 데모 결제로 ──
+    // ── 데모: KOMOJU 키 없으면 데모 결제로 (프로덕션에서는 차단) ──
+    const isProd = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+    if (isProd) {
+      return NextResponse.json(
+        { error: "決済システムの設定が完了していません。運営までお問い合わせください。" },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({
       orderId,
       provider: "komoju",
