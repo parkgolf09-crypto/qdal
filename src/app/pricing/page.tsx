@@ -4,7 +4,7 @@ import { PRODUCTS } from "../../lib/catalog";
 export const metadata = {
   title: "料金プラン | 四柱推命◆ほしよみ堂の占い",
   description:
-    "四柱推命鑑定の料金プラン一覧。ライト¥3,800〜フルパッケージ¥19,800。クレジットカード・PayPay(KOMOJU)決済対応。",
+    "四柱推命鑑定の料金プラン一覧。ライト¥3,800〜フルパッケージ¥19,800。コンビニ決済・あと払い(KOMOJU)対応。",
 };
 
 const yen = (n: number) => "¥" + n.toLocaleString("en-US");
@@ -96,7 +96,7 @@ export default function PricingPage() {
         </section>
       ))}
       <p style={{ marginTop: 28, fontSize: 13, color: "#888" }}>
-        お支払い：クレジットカード／PayPay・コンビニ決済（KOMOJU）
+        お支払い：コンビニ決済・あと払い（Paidy）／クレジットカード（KOMOJU）
       </p>
       <p style={{ fontSize: 13, color: "#888" }}>
         <Link href="/terms" style={{ color: "#555" }}>利用規約</Link>
