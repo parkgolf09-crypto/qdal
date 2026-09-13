@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PRODUCTS } from "../../lib/catalog";
+import PaymentTrust from "../../components/PaymentTrust";
 
 export const metadata = {
   title: "料金プラン | 四柱推命◆ほしよみ堂の占い",
@@ -98,6 +99,7 @@ export default function PricingPage() {
       <p style={{ marginTop: 28, fontSize: 13, color: "#888" }}>
         お支払い：クレジットカード（VISA/MasterCard/JCB）・PayPay・コンビニ決済・あと払い（Paidy）（KOMOJU決済）
       </p>
+      <PaymentTrust />
       <p style={{ fontSize: 12, color: "#aaa" }}>表示価格はすべて税込です。</p>
       <p style={{ fontSize: 13, color: "#888" }}>
         <Link href="/terms" style={{ color: "#555" }}>利用規約</Link>

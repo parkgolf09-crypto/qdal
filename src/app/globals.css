@@ -36,3 +36,11 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
 .hbtn{background:#FFF;border:1.5px solid #E1E1E1;border-radius:10px;padding:10px 4px;font-size:12.5px;font-weight:600;color:#444;transition:all .15s;cursor:pointer}
 .hbtn.on{background:#111;color:#fff;border-color:#111}
 .hbtn-sub{font-size:9.5px;opacity:0.65;font-weight:400}
+
+/* ── PaymentTrust (결제 신뢰 블록: /result 결제 패널 + /pricing 푸터 공용) ── */
+.ptrust{margin-top:12px;background:#FFFDF8;border:1px solid #EEE3D2;border-radius:10px;padding:10px 12px}
+.ptrust-brands{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.ptrust-chip{font-size:9.5px;font-weight:800;letter-spacing:.4px;border-radius:4px;padding:3px 8px;line-height:1}
+.ptrust-notes{list-style:none;margin:0;padding:0}
+.ptrust-notes li{position:relative;font-size:10.5px;color:#6D4C41;line-height:1.7;padding-left:14px;margin:3px 0}
+.ptrust-notes li::before{content:"✓";position:absolute;left:0;top:0;color:#2E7D32;font-weight:800}

@@ -7,6 +7,7 @@ import {
   STEM_JA, BRANCH_JA, ELEMENT_JA, TEN_GOD_JA, SINSAL_JA, VOID_JA,
   ELEMENT_SENTENCE_JA, containsHangul,
 } from "@/lib/jp";
+import PaymentTrust from "@/components/PaymentTrust";
 
 interface Stem { han: string; kor: string; element: string; }
 interface Pillar { stem: Stem; branch: Stem; }
@@ -362,6 +363,7 @@ function ResultInner() {
                 A4 PDF｜日本語レポート｜メール送付｜決済後に作成<br />コンビニ決済・あと払い（Paidy）も同じ決済ページで選択できます
               </p>
             )}
+            {product && <PaymentTrust />}
             {checkout.step === "ready" && product && (
               <p className="lockprice">
                 {product.orig > product.price
@@ -631,6 +633,7 @@ function ResultInner() {
                 A4 PDF｜日本語レポート｜メール送付｜決済後に作成<br />コンビニ決済・あと払い（Paidy）も同じ決済ページで選択できます
               </p>
             )}
+            {product && <PaymentTrust />}
             {checkout.step === "ready" && product && (
               <p className="lockprice">
                 {product.orig > product.price
@@ -732,6 +735,7 @@ function ResultInner() {
         .pay-opt-d { font-size: 9.5px; color: #888; }
         .pay-opt.on .pay-opt-t { color: #fff; }
         .pay-opt.on .pay-opt-d { color: rgba(255,255,255,0.7); }
+        .cover-summary .ptrust { background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); }
         .cover-summary .unlock { margin-top: 12px; }
         .me { background: linear-gradient(135deg, #FFF8F0, #FFF0F5); border: 1px solid #FFE0B2; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
         .me-head { font-size: 12px; color: #8D6E63; margin-bottom: 8px; }
