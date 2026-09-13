@@ -337,7 +337,7 @@ function ResultInner() {
                   aria-pressed={payMethod === "komoju"}
                 >
                   <span className="pay-opt-t">コンビニ・あと払い</span>
-                  <span className="pay-opt-d">セブン・ファミマ・ローソン・Paidy</span>
+                  <span className="pay-opt-d">ファミマ・ローソン・Paidy</span>
                 </button>
               </div>
             )}
