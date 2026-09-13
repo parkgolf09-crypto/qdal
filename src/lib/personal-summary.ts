@@ -28,25 +28,25 @@ const GYEOKGUK_JA: Record<string, string> = {
 const GYEOKGUK_GUIDE: Record<string, { tendency: string; strength: string; caution: string; action: string }> = {
   "정관격": {
     tendency: "規律と名誉を重んじ、周囲から「しっかりしているね」と信頼されやすい傾向があります。",
-    strength: "責任感と公正さ。組織や家族の中で「頼れる存在」になれる力が、あなたの軸です。",
+    strength: "責任感と公正さ。組織や家族の中で「頼れる存在」になれる力が、あなたの軸になりやすいです。",
     caution: "まじめな分、悩みを一人で抱え込みすぎやすいかもしれません。",
     action: "役割を明確にして任される仕事・役割から手がけると、信頼が形になりやすいです。",
   },
   "편관격": {
     tendency: "試練を力に変える推進力と気迫を持つ傾向があります。",
-    strength: "厳しい局面ほど力を発揮する決断力。ピンチのときこそ本領を発揮しやすいタイプです。",
+    strength: "厳しい局面ほど力を発揮する決断力。ピンチのときこそ本領を発揮しやすいタイプかもしれません。",
     caution: "緊張が続くと、せっかくの熱量が周囲との衝突に変わることがあります。",
     action: "目標を一つに絞り、「休息の計画」もセットで組むと力が続きやすいです。",
   },
   "정재격": {
     tendency: "堅実に積み上げていく安定志向の傾向があります。",
-    strength: "継続と計画性。コツコツが得意なあなたは、信頼できる成果を積み上げやすいです。",
+    strength: "継続と計画性。コツコツが得意なあなたは、信頼できる成果を積み上げやすいでしょう。",
     caution: "変化を避けすぎて、せっかくの機会を遠ざけてしまうこともあるかもしれません。",
     action: "お金や予定の「見える化」（家計簿・リスト）から始めると、安定がさらに固まります。",
   },
   "편재격": {
     tendency: "動きの中で財と縁をつかんでいく社交性の傾向があります。",
-    strength: "チャンスを敏感に感じ取る嗅覚。人とのつながりが運を運びやすいタイプです。",
+    strength: "チャンスを敏感に感じ取る嗅覚。人とのつながりが運を運びやすいタイプのようです。",
     caution: "手を広げすぎて、管理が追いつかなくなる場面もあるかもしれません。",
     action: "優先順位をつけ、大事な縁・案件に集中すると流れに乗りやすいです。",
   },
@@ -64,19 +64,19 @@ const GYEOKGUK_GUIDE: Record<string, { tendency: string; strength: string; cauti
   },
   "정인격": {
     tendency: "学びと庇護の流れに乗りやすい傾向があります。",
-    strength: "吸収力と慈しみ。学んだことを人に伝えると、さらに運が回りやすいタイプです。",
+    strength: "吸収力と慈しみ。学んだことを人に伝えると、さらに運が回りやすいタイプといわれています。",
     caution: "受け身になりすぎて、決断が遅れることもあるかもしれません。",
     action: "学んだことを「誰かに教える形」でアウトプットすると理解も信頼も深まります。",
   },
   "편인격": {
     tendency: "独特の直感と、専門分野の深さを持つ傾向があります。",
-    strength: "一般とは違う視点。それを武器にできるのは、あなただけの強みです。",
+    strength: "一般とは違う視点。それを武器にできるのは、あなただけの強みになりやすいです。",
     caution: "一人で考え込む時間が長くなり、孤独に偏りやすい面もあります。",
     action: "その分野のコミュニティに一つ参加すると、直感が現実の力に変わりやすいです。",
   },
   "건록격": {
     tendency: "自分の力で道を切り開いていく自立型の傾向があります。",
-    strength: "困難を耐え抜く持続力。壁にぶつかっても折れない心が強みです。",
+    strength: "困難を耐え抜く持続力。壁にぶつかっても折れない心が、あなたの強みになりやすいです。",
     caution: "なんでも一人で抱えやすく、協力を得にくい局面もあるかもしれません。",
     action: "「信頼できる仲間を一人増やす」を目標にすると、道がぐっと広がります。",
   },
@@ -90,46 +90,46 @@ const GYEOKGUK_GUIDE: Record<string, { tendency: string; strength: string; cauti
 
 // ── 십성별 대운 행동 조언 ──
 const TEN_GOD_ACTION_JA: Record<string, string> = {
-  "비견": "自分の軸で動くと結果が出やすい時期です。仲間と役割を分けると、さらに力が出ます。",
-  "겁재": "行動力が高まる時期です。大きな出費や衝動的な決断だけ、一晩おいて確認を。",
-  "식신": "興味のあることを楽しみながら学べる時期です。作品づくりや発信に向いています。",
-  "상관": "表現力が際立つ時期です。独創的なアイデアを形に。言葉選びだけ丁寧に。",
-  "편재": "動きの中でチャンスがつかみやすい時期です。情報収集を素早く、判断は一晩置いて。",
-  "정재": "コツコツの積み重ねが実を結ぶ時期です。計画どおりに進めるのがいちばんの開運行動です。",
-  "편관": "責任がのしかかりやすい時期です。優先順位を決めて、無理のない範囲で着実に。",
-  "정관": "信頼が育つ時期です。ルールと約束を丁寧に守ることが、評価に直結しやすいです。",
-  "편인": "直感が働く時期です。学び直しや独自の研究に向いています。感覚をメモに残してみて。",
-  "정인": "支えられやすい時期です。学ぶこと・人に教わることが、そのまま運を開きます。",
+  "비견": "自分の軸で動くと結果が出やすい時期です。仲間と役割を分けると、さらに力が出やすいでしょう。",
+  "겁재": "行動力が高まる時期です。大きな出費や衝動的な決断だけは、一晩おいて確認すると安心かもしれません。",
+  "식신": "興味のあることを楽しみながら学べる時期です。作品づくりや発信に向いていると読めます。",
+  "상관": "表現力が際立つ時期です。独創的なアイデアを形にすると好転しやすいでしょう。言葉選びだけ丁寧に。",
+  "편재": "動きの中でチャンスがつかみやすい時期です。情報収集は素早く、判断は一晩置くと安定しやすいでしょう。",
+  "정재": "コツコツの積み重ねが実を結ぶ時期です。計画どおりに進めることが、いちばんの開運行動になりやすいでしょう。",
+  "편관": "責任がのしかかりやすい時期です。優先順位を決めて、無理のない範囲で着実に進めると良いでしょう。",
+  "정관": "信頼が育つ時期です。ルールと約束を丁寧に守ることが、評価に直結しやすいと読めます。",
+  "편인": "直感が働く時期です。学び直しや独自の研究に向いているかもしれません。感覚をメモに残してみてください。",
+  "정인": "支えられやすい時期です。学ぶこと・人に教わることが、そのまま運を開きやすいと読めます。",
 };
 
 // ── 신살별 강점·주의·행동 ──
 const SINSAL_GUIDE_JA: Record<string, { strength: string; caution: string; cautionMinor: string; action: string }> = {
   "도화살": {
-    strength: "人を惹きつける魅力と、愛される力を持つ星です。",
+    strength: "人を惹きつける魅力と、愛される力を持つ星といわれています。",
     caution: "魅力が強い分、誤解やうわさ話がつきまといやすい面も。",
     cautionMinor: "人気と表現力として、クラスや仲間の中で好かれる力になります。",
     action: "第一印象（あいさつ・身だしなみ）を整えるだけで、この星は活きやすくなります。",
   },
   "역마살": {
-    strength: "移動と変化を味方につける行動力の星です。",
+    strength: "移動と変化を味方につける行動力の星で、新しい環境で伸びやすいです。",
     caution: "動きすぎて集中が散りやすい面も。",
     cautionMinor: "新しい環境や学びへの好奇心として、成長の原動力になります。",
     action: "旅行・転居・新しい学びなど「変化の予定」を前向きに計画に取り入れてみてください。",
   },
   "화개살": {
-    strength: "学問・芸術・宗教に通じる深い才能の星です。",
+    strength: "学問・芸術・宗教に通じる深い才能の星で、没頭した分野で輝きやすいです。",
     caution: "一人の世界に入り込み、孤独に偏りやすい面も。",
     cautionMinor: "得意分野への没頭力として、創作や研究の才能になります。",
     action: "作品・研究を定期的に発表する場を作ると、孤独が才能に変わります。",
   },
   "양인살": {
-    strength: "鋭い決断力と推進力を持つ星です。",
+    strength: "鋭い決断力と推進力を持つ星で、まず動ける強さはあなたの味方です。",
     caution: "勢いあまって、対立や突っ走りが起きやすい面も。",
     cautionMinor: "スポーツや競争の場面で力を発揮する、前向きな挑戦心になります。",
     action: "大きな決定の前に一晩おく。この習慣だけで、この星は強力な味方になります。",
   },
   "괴강살": {
-    strength: "強い指導力とカリスマを持つ星です。",
+    strength: "強い指導力とカリスマを持つ星で、中心になれる存在になりやすいです。",
     caution: "頑固さが対立を呼びやすい面も。",
     cautionMinor: "リーダー気質として、グループの中心になれる力になります。",
     action: "「まず聞く」を意識するだけで、指導力が信頼に変わります。",
@@ -141,31 +141,31 @@ const SINSAL_GUIDE_JA: Record<string, { strength: string; caution: string; cauti
     action: "困ったら早めに相談。人に頼ることを覚えると、この星はさらに強く働きます。",
   },
   "천덕귀인": {
-    strength: "天の徳に守られ、悪運を穏やかに流してくれる星です。",
+    strength: "天の徳に守られ、悪運を穏やかに流してくれる星とされています。",
     caution: "守られている安心感から、油断しやすい面も。",
     cautionMinor: "まわりに優しくされる機会が多い、穏やかな星です。",
     action: "受けた親切を言葉にして感謝すると、守りが続いていきます。",
   },
   "월덕귀인": {
-    strength: "月の徳に守られ、災いを和らげる穏やかな貴人運の星です。",
+    strength: "月の徳に守られ、災いを和らげる穏やかな貴人運の星とされています。",
     caution: "受け身でいると、せっかくの縁が遠のくことも。",
     cautionMinor: "友だちを思いやる優しさとして、信頼を集めます。",
     action: "仲間のサポート役に回ると、あなたの穏やかさが一番輝きます。",
   },
   "문창귀인": {
-    strength: "学問・文章・試験に強い聡明さの星です。",
+    strength: "学問・文章・試験に強い聡明さの星で、学びの場面で力を発揮しやすいです。",
     caution: "完璧を追い求めて、進むのが遅れることも。",
     cautionMinor: "勉強や作文、発表で力を発揮する学才の星です。",
     action: "学習・資格・執筆などの計画を細かく分けて、小さく完了を重ねてください。",
   },
   "금여록": {
-    strength: "快適な環境と財に恵まれる星です。",
+    strength: "快適な環境と財に恵まれやすい星とされています。",
     caution: "快適さに流れて、甘えやすい面も。",
     cautionMinor: "恵まれた環境の中で、伸びやかに育つ星です。",
     action: "生活環境（部屋・持ち物・移動手段）を少しずつ整えると、運が安定していきます。",
   },
   "홍염살": {
-    strength: "華やかな魅力と人気を呼ぶ星です。",
+    strength: "華やかな魅力と人気を呼ぶ星で、表現の場面で輝きやすいです。",
     caution: "魅力が人間関係のもつれにつながることも。",
     cautionMinor: "人気と表現力として、趣味や発表の場で輝きます。",
     action: "魅力を「仕事・趣味・発信」に活かすと、恋愛以外の面でも開きます。",
@@ -306,7 +306,7 @@ export function buildPersonalSummary(opts: {
   // ── 후킹 문장 (3개) ──
   const hooks: string[] = [];
   hooks.push(
-    `${namePart}の日干は${dm.han}（${dmE?.kanji}）。「${dmE?.desc}」を持つ生まれで、${ELEMENT_TRAIT_JA[dm.element] ?? ""}が表れやすい傾向があります。`
+    `${namePart}の日干は${dm.han}（${dmE?.kanji}）。「${dmE?.desc}」を持つ生まれで、その性質が表れやすい傾向があります。`
   );
   if (gyeokJa && gyeok) {
     hooks.push(
@@ -318,53 +318,56 @@ export function buildPersonalSummary(opts: {
     );
   }
   if (daeyunClause) {
+    const adviceFirst = TEN_GOD_ACTION_JA[cur!.tenGod.name]?.split("。")[0] ?? "";
     hooks.push(
-      `${daeyunClause}。${TEN_GOD_ACTION_JA[cur!.tenGod.name]?.split("。")[0] ?? ""}という流れを意識すると、次の一歩が決めやすいでしょう。`
+      `${daeyunClause}。${adviceFirst}ので、この流れを意識すると、次の一歩が決めやすいでしょう。`
     );
   }
 
   // ── 6개 개인화 문단 ──
   const coreNature = `${namePart}（${ageGroup}）の中心にあるのは、${dm.han}（${dmE?.kanji}）の「${dmE?.desc}」です。` +
-    (gyeok ? `月支の本気が「${GYEOKGUK_GUIDE[gyeok.name]?.tendency.split("、")[0] ?? ""}」と結びつくため、${GYEOKGUK_GUIDE[gyeok.name]?.tendency ?? ""}` : "") +
-    `強弱判定は「${strength ? (["극강", "강"].includes(strength.grade) ? "身強（自分の力が強い型）" : ["약", "극약"].includes(strength.grade) ? "身弱（周囲の支えを活かす型）" : "中和（バランス型）") : (yongSin.yongSinPresence.status === "강함" ? "身強（自分の力が強い型）" : "身弱（周囲の支えを活かす型）")}」です。どちらが良い悪いではなく、力の使い方の癖を示しています。`;
+    (gyeok ? `月支の本気から見た型は「${gyeokJa}」と読めます。${GYEOKGUK_GUIDE[gyeok.name]?.tendency ?? ""}` : "") +
+    `強弱判定は「${strength ? (["극강", "강"].includes(strength.grade) ? "身強（自分の力が強い型）" : ["약", "극약"].includes(strength.grade) ? "身弱（周囲の支えを活かす型）" : "中和（バランス型）") : (yongSin.yongSinPresence.status === "강함" ? "身強（自分の力が強い型）" : "身弱（周囲の支えを活かす型）")}」。どちらが良い悪いではなく、力の使い方の癖を示すものと考えるとよいでしょう。`;
 
   const hiddenStrengthParts: string[] = [];
   const luckyStars = saju.sinsal.filter((s) => s.type === "길신");
   if (gyeok) hiddenStrengthParts.push(GYEOKGUK_GUIDE[gyeok.name]?.strength ?? "");
   if (luckyStars.length > 0) {
-    const names = luckyStars.slice(0, 2).map((s) => SINSAL_GUIDE_JA[s.name] ? s.name : s.name);
+    const luckyFirst = luckyStars[0];
     hiddenStrengthParts.push(
-      `また${luckyStars.slice(0, 2).map((s) => `${s.han.replace(/\s/g, "")}という吉星`).join("・")}を持つため、${luckyStars.map((s) => SINSAL_GUIDE_JA[s.name]?.strength.split("です")[0]).filter(Boolean)[0] ?? ""}という面も潜んでいます。`
+      `さらに${luckyStars.slice(0, 2).map((s) => `${s.han.replace(/\s/g, "")}（${s.type === "길신" ? "吉星" : "凶星"}）`).join("・")}を持つことも、あなたの可能性を広げています。${SINSAL_GUIDE_JA[luckyFirst.name]?.strength ?? ""}`
     );
   }
-  if (hiddenStrengthParts.length === 0) hiddenStrengthParts.push(`五行の偏りそのものが個性です。「${strongestEl}」の力を活かす分野で、人とは違う強みになりやすいです。`);
+  if (hiddenStrengthParts.length === 0) hiddenStrengthParts.push(`五行の偏りそのものが個性です。「${strongestEl}」の力を活かす分野で、人とは違う強みになりやすいかもしれません。`);
   const hiddenStrength = hiddenStrengthParts.filter(Boolean).join("");
 
   const hardStars = saju.sinsal.filter((s) => s.type === "흉살");
   const recurringWorry =
     (gyeok ? GYEOKGUK_GUIDE[gyeok.name]?.caution ?? "" : "") +
     (hardStars.length > 0
-      ? `${hardStars.slice(0, 2).map((s) => `${s.han.replace(/\s/g, "")}`).join("・")}が示す「${hardStars.map((s) => SINSAL_GUIDE_JA[s.name]?.caution.split("、")[0]).filter(Boolean)[0] ?? "気まぐれ"}」の癖が、繰り返しやすいパターンです。`
+      ? `また${hardStars.slice(0, 2).map((s) => `${s.han.replace(/\s/g, "")}`).join("・")}の影響で、${SINSAL_GUIDE_JA[hardStars[0].name]?.caution ?? "勢いあまってしまう"}場面が繰り返しやすいかもしれません。`
       : "") +
-    `五行で「${weakestEl}」が弱めなので、疲れや迷いがその分野（${weakestEl === "水" ? "落ち着き・柔軟さ" : weakestEl === "金" ? "決断・整理" : weakestEl === "土" ? "安定・継続" : weakestEl === "火" ? "表現・行動力" : "成長・挑戦"}）に現れやすいかもしれません。`;
+    `五行で「${weakestEl}」が弱めなので、疲れや迷いがその分野（${weakestEl === "水" ? "落ち着き・柔軟さ" : weakestEl === "金" ? "決断・整理" : weakestEl === "土" ? "安定・継続" : weakestEl === "火" ? "表現・行動力" : "成長・挑戦"}）に現れやすいかもしれません。心当たりはありませんか。`;
 
   const careerWealth =
-    (gyeok ? `向いている分野の目安は「${CAREER_LINE_JA[gyeok.career] ?? gyeok.career.replace(/[가-힣]/g, "").replace(/[\s,]+/g, "・")}」。` : "") +
+    (gyeok ? `向いている分野の目安は「${CAREER_LINE_JA[gyeok.career] ?? gyeok.career.replace(/[가-힣]/g, "").replace(/[\s,]+/g, "・")}」と読めます。` : "") +
     (yongSin.guide.careers.length > 0
       ? `用神の流れでは「${yongSin.guide.careers.slice(0, 3).map((c) => YONG_CAREER_JA[c] ?? c.replace(/[가-힣]/g, "")).filter(Boolean).join("・")}」も相性が良いと読めます。`
       : "") +
     `大事なのは職種そのものより、「${ELEMENT_TRAIT_JA[dm.element] ?? ""}を発揮できる環境か」です。お金の運は、${curTg ? `いまの大運「${curTg.short}」の時期は${TEN_GOD_ACTION_JA[cur!.tenGod.name]?.split("。")[0] ?? "計画的な行動"}が功を奏しやすい流れです。` : "計画的な積み立て型の行動が功を奏しやすい流れです。"}`;
 
   const relationshipNote =
-    (gyeok ? GYEOKGUK_GUIDE[gyeok.name]?.tendency.split("。")[0] ?? "" : `${dmE?.desc}の性質が人間関係にも表れやすいです。`) +
-    `と読めます。関わり方のポイントは「${yongJa}」のエネルギーを持つ人・場所とつながること。逆に、` +
+    (gyeok
+      ? `人間関係では、${GYEOKGUK_GUIDE[gyeok.name]?.tendency.split("。", 1)[0] ?? ""}傾向がそのまま表れやすいと読めます。`
+      : `人間関係でも、${dmE?.desc}の性質が自然と表れやすい傾向があります。`) +
+    `関わり方のポイントは、「${yongJa}」のエネルギーを持つ人・場所とつながること。心が整いやすい相手と過ごすと、あなたらしさが活きやすいです。` +
     (hardStars.length > 0
-      ? `${hardStars[0].han.replace(/\s/g, "")}の影響で、${SINSAL_GUIDE_JA[hardStars[0].name]?.caution ?? "勢いあまってぶつかる"}場面にはひと呼吸おくと穏やかに。`
-      : "正論・善意でも相手の事情を先に聞くと、関係がぐっと安定しやすいです。");
+      ? `${hardStars[0].han.replace(/\s/g, "")}の影響で${SINSAL_GUIDE_JA[hardStars[0].name]?.caution ?? "勢いあまってぶつかる"}場面があるかもしれません。そのときはひと呼吸おいてみてください。`
+      : "正論・善意でも、まず相手の事情を聞くと、関係がぐっと安定しやすいです。");
 
   const actionNow = cur && curTg
-    ? `いまの大運「${curTg.short}」で最初にやること：${TEN_GOD_ACTION_JA[cur.tenGod.name] ?? ""}`
-    : `まずは用神「${yongJa}」を日常に一つ取り入れること（色・方角・趣味のどれか一つ）。それだけで流れが整いやすくなります。`;
+    ? `いまの大運「${curTg.short}」で最初に取り入れたいこと：${TEN_GOD_ACTION_JA[cur.tenGod.name] ?? ""}`
+    : `まずは用神「${yongJa}」を日常に一つ取り入れること（色・方角・趣味のどれか一つ）。それだけで流れが整いやすいといわれています。`;
 
   // ── 격국 4단 ──
   const gyeokGukGuide = gyeok
@@ -397,7 +400,7 @@ export function buildPersonalSummary(opts: {
       meaning: `生まれた日の天干で、あなた自身の本質を表す最も大切な文字です。`,
       appear: `${ELEMENT_TRAIT_JA[dm.element] ?? ""}が、性格・判断・好きなものの選び方に自然と表れやすい傾向があります。`,
       use: `得意が発揮できる場面を自分で選ぶこと。${dmE?.desc}を活かす仕事・趣味に近づくほど力みなく動けます。`,
-      caution: `日干だけで性格は決まりません。月支（環境）・大運（時期）と合わせて読みます。`,
+      caution: `日干だけで性格は決まりません。月支（環境）や大運（時期）の影響も受けるため、あくまで「傾向の入り口」として読んでみてください。`,
     },
   ];
   if (gyeokGukGuide) {
@@ -406,31 +409,31 @@ export function buildPersonalSummary(opts: {
       meaning: `月支に隠れた本気の干と日干の関係から決まる「人生の型」です。`,
       appear: gyeokGukGuide.tendency,
       use: gyeokGukGuide.strength,
-      caution: `格局だけで性格や運命を断定するものではありません。大運・用神と併せて読みます。`,
+      caution: `格局だけで性格や運命を断定することはできません。大運や用神と併せて読むと、より立体的にあなたを理解できます。`,
     });
   }
   if (currentDaeyun) {
     termGuides.push({
       title: `大運（だいうん）${currentDaeyun.ageRange} ${currentDaeyun.pillarHan}`,
       meaning: `10年ごとに移り変わる人生の背景テーマです。`,
-      appear: `${currentDaeyun.tenGodJa}の時期は、${currentDaeyun.meaning.split("。")[0]}という流れが背景にあります。`,
+      appear: `${currentDaeyun.tenGodJa}の時期は、${currentDaeyun.meaning.split("。")[0]}という流れが背景にあると読めます。無理なく流れに乗ると、物事が進みやすいかもしれません。`,
       use: currentDaeyun.advice,
-      caution: `大運は絶対的な予定表ではありません。行動の「タイミング目安」として使ってください。`,
+      caution: `大運は絶対的な予定表ではありません。「〜しやすい時期」という傾向の目安として、行動のタイミングを考えるヒントにしてください。`,
     });
   }
   termGuides.push({
     title: `五行（ごぎょう）のバランス`,
     meaning: `木・火・土・金・水の5つのエネルギーの配分です。`,
-    appear: `あなたは「${strongestEl}」が強く「${weakestEl}」が弱い型。強い分野は得意に、弱い分野は課題に表れやすいです。`,
+    appear: `あなたは「${strongestEl}」が強く「${weakestEl}」が弱い型です。強い分野は得意として、弱い分野は「意識すれば伸びしろ」として表れやすい傾向があります。`,
     use: elementNote,
-    caution: `分布（個数）と強弱（月令・通根を反映したスコア）は別物です。不足=補えば良い、とも限りません。`,
+    caution: `分布（個数）と強弱（月令・通根を反映したスコア）は別物です。「不足しているから補えば良い」とは限らず、用神・喜神を軸に判断することが大切です。`,
   });
   termGuides.push({
     title: `用神（ようしん）「${yongJa}」`,
     meaning: `命式のバランスを最も整えてくれるエネルギーです。`,
     appear: `あなたの場合は「${yongJa}」を軸にすると、迷いが減りやすい傾向があります。`,
     use: elementNote,
-    caution: `用神の選定は複数の方法があります。この結果は計算エンジンによる一つの判定です。`,
+    caution: `用神の選定にはいくつかの方法があります。この判定は計算エンジンによる一つの目安であり、あなたの可能性を狭めるものではありません。`,
   });
 
   return {
