@@ -28,8 +28,8 @@ function authHeader(): string {
 export interface KomojuSession {
   id: string;
   session_url: string;
-  status: "pending" | "cancelled" | "complete";
-  payment?: { status: string } | null;
+  status: "pending" | "cancelled" | "complete" | "completed" | string;
+  payment?: { status?: string } | null;
 }
 
 export async function createKomojuSession(opts: {
