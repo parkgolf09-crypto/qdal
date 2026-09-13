@@ -96,8 +96,9 @@ export default function PricingPage() {
         </section>
       ))}
       <p style={{ marginTop: 28, fontSize: 13, color: "#888" }}>
-        お支払い：コンビニ決済・あと払い（Paidy）／クレジットカード（KOMOJU）
+        お支払い：クレジットカード（VISA/MasterCard/JCB）・PayPay・コンビニ決済・あと払い（Paidy）（KOMOJU決済）
       </p>
+      <p style={{ fontSize: 12, color: "#aaa" }}>表示価格はすべて税込です。</p>
       <p style={{ fontSize: 13, color: "#888" }}>
         <Link href="/terms" style={{ color: "#555" }}>利用規約</Link>
         　

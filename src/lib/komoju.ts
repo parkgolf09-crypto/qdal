@@ -49,13 +49,32 @@ export async function createKomojuSession(opts: {
       cancel_url: opts.returnUrls.cancel,
       customer_email: opts.customerEmail || undefined,
       external_order_num: opts.externalOrderNum,
-      payment_types: opts.paymentTypes ?? (process.env.KOMOJU_PAYMENT_TYPES?.split(",").map((s) => s.trim()).filter(Boolean) || ["konbini", "paidy"]),
+      payment_types: opts.paymentTypes ?? (process.env.KOMOJU_PAYMENT_TYPES?.split(",").map((s) => s.trim()).filter(Boolean) || ["paypay", "credit_card"]),
       locale: "ja",
     }),
   });
   const data = (await res.json()) as KomojuSession & { error?: { message?: string } };
   if (!res.ok) return { ok: false, error: data.error?.message ?? `KOMOJU ${res.status}` };
   return { ok: true, session: data };
+}
+
+/**
+ * 가맹점 계정에서 사용 가능(승인 완료)한 결제수단 목록 조회.
+ * GET /api/v1/payment_methods — 계정 심사에서 활성화된 수단만 반환된다.
+ * → PayPay 승인 여부 확인용: { active: ["credit_card","paypay",...] }
+ */
+export async function listKomojuPaymentMethods(): Promise<
+  { ok: true; active: string[] } | { ok: false; error: string }
+> {
+  const res = await fetch(`${API}/payment_methods`, { headers: { Authorization: authHeader() } });
+  if (!res.ok) return { ok: false, error: `KOMOJU ${res.status}` };
+  // 응답 형식: 기본은 배열 [{type_slug,...}], 일부 버전은 {data:[...]} 래퍼 — 둘 다 허용
+  const raw = (await res.json()) as
+    | Array<{ type_slug?: string; type?: string }>
+    | { data?: Array<{ type_slug?: string; type?: string }> };
+  const arr = Array.isArray(raw) ? raw : (raw.data ?? []);
+  const active = arr.map((m) => String(m.type_slug ?? m.type ?? "")).filter(Boolean);
+  return { ok: true, active };
 }
 
 export async function getKomojuSession(sessionId: string): Promise<KomojuSession | null> {

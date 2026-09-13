@@ -59,6 +59,13 @@ PayPay는 일본 국내 결제수단이라 Paddle로는 불가하고, **KOMOJU**
 1. https://komoju.com 에서 회원가입 (일본 법인/개사업자 필요 — 일본 내 결제수단이라 일본 사업자 정보 요구)
 2. 심사 통과 후 대시보드 활성화 (보통 1~2영업일)
 
+> ⚠️ **Live 신청 시 결제수단 선택 (2026-09-13 실제 사례)**
+> 대시보드의 "Enable Payments / 심사 중" 목록은 **내가 신청한 수단만** 보여준다.
+> 신청 폼에서 **クレジットカード（VISA/MasterCard）** 와 **PayPay** 를 반드시 체크할 것.
+> 심사 기간: 카드(VISA/MC)·컨비니·Pay-easy·은행송금 3–4영업일 / JCB·AMEX·Diners·Paidy ~10일 /
+> **PayPay·메르페이·라쿠텐 3–4주** / d払い 1–2개월. 심사는 병렬로 진행되므로 한 번에 다 신청.
+> 심사 중에도 대시보드 「決済を始める」(決済を追加申請) 로 수단 추가 가능.
+
 ## 3) API 키 발급
 
 1. KOMOJU 대시보드 → **設定 → APIキー**
@@ -91,27 +98,86 @@ https://사이트도메인/api/webhook/komoju
 7. 성공 시 주문을 paid로 표시 → `/payment/success` → `/payment/deliver` 에서 PDF 리포트 생성·이메일 발송
 8. 백업으로 KOMOJU 웹훅(`payment.captured`)이 `POST /api/webhook/komoju` 로 들어와 서명 검증 후 markPaid 처리
 
-## 7) 테스트 방법
+## 7) 테스트 방법 (실제 검증 완료된 절차)
 
-- KOMOJU는 **sandbox(テスト環境)** 를 제공합니다. 대시보드에서 テストモード 전환 후 테스트 키를 `.env.local`에 넣으면 실결제 없이 PayPay 플로우 전체를 검증할 수 있습니다.
+1. KOMOJU 대시보드を **テストモード** 로 전환 → `sk_test_...` 시크릿 키를 `.env.local`의 `KOMOJU_SECRET_KEY`에.
+2. 웹훅 시크릿 없이도 테스트 가능 (복귀-검증 플로우만으로 완결). 웹훅은 라이브 전에 등록.
+3. `GET /api/komoju-status` → `"paypay": true` 확인 (테스트 계정은 전 수단 활성화되어 있음).
+4. `POST /api/checkout/komoju` → `checkoutUrl` 획득 → 세션에 `paypay` + `credit_card` 가 붙는지 확인.
+5. checkoutUrl 열면 「外部サイト決済シミュレーション」 화면 → **入金** 버튼 클릭 = PayPay 결제 완료 시뮬레이션 → 자동으로 `/payment/komoju-return?...&session_id=...` 복귀 → 주문이 paid로 전환됨.
+6. (API로 직접) `POST /api/v1/sessions/{id}/pay` 에 `{"payment_details":{"type":"paypay"}}` → `redirect_url`(시뮬레이터) → 入金.
+
+전 플로우 검증 결과 (2026-09-13): session `completed` → payment `captured`(paypay) → `/api/checkout/komoju-verify` `{"paid":true}` ✅
+
 - 테스트 없이 바로 프로덕션 키를 넣으면, 실제 1건 결제로 플로우 검증해야 합니다 (가장 저렴한 月間運勢 ¥2,480 추천).
 
-## 8) 자주 막히는 지점
+## 8) 승인 상태 확인 (PayPay 활성화 여부)
+
+배포 후 브라우저에서 이 URL 하나로 계정 상태를 확인할 수 있습니다:
+
+```
+https://사이트도메인/api/komoju-status
+```
+
+| 응답 | 의미 |
+|---|---|
+| `"configured": false` | `KOMOJU_SECRET_KEY` 미설정 → 환경변수부터 넣기 |
+| `"error": "KOMOJU 401"` | Secret Key 불량 → 대시보드에서 재발급 |
+| `"paypay": false` | **계정에 PayPay 미승인** → KOMOJU 심사 대기 중이거나 미신청 |
+| `"paypay": true` | 승인 완료 — 결제 플로우 즉시 사용 가능 |
+
+`paypay: false`이면 KOMOJU 대시보드에서 신청 상태를 확인하고, 신청 자체가 안 돼 있으면
+KOMOJU 지원팀(대시보드 문의 폼)에 PayPay 활성화를 요청합니다. 일본 사업자 심사 통과 후에도
+결제수단별 활성화는 별도로 승인됩니다.
+
+기본 결제수단은 `paypay` + `credit_card`입니다. 다르게 쓰려면 환경변수로:
+
+```bash
+KOMOJU_PAYMENT_TYPES=paypay,credit_card,konbini,paidy
+```
+
+## 8-1) 카드·PayPay 대체 프로바이더 조사 (2026-09-13)
+
+**결론: 카드는 KOMOJU(credit_card) 하나로 충분. 대체 경로는 dormant로 구현돼 있음.**
+
+| 경로 | 카드 | PayPay | 요건 | 정책 리스크 |
+|---|---|---|---|---|
+| **KOMOJU** (현행) | ✅ VISA/MC 3–4영업일, JCB/AMEX ~10일 | ✅ 3–4주 | 일본 사업자 | 점술 금지 없음 ✅ |
+| **GMO-PG / SBPS** | ✅ | ✅ | 일본 entity + 대면 심사 (개인사업자 일부 거절) | 점술 고위험 취급 다수 |
+| **Stripe** | ✅ (JCB 포함, 일본 계정) | ✅ (2025년부터 일본 계정) | 한국 미지원 — 일본/미국 entity 필요 | ⚠️ 제한 목록에 "Psychic services and fortune tellers" 명시 |
+| **PayPal** | ✅ | ❌ | 한국 계정 가능 | 유사 정책 적용 가능성 |
+
+- Stripe 구현은 이미 코드에 dormant 상태로 포함: `src/lib/stripe.ts`,
+  `/api/checkout/stripe`, `/api/checkout/stripe-verify`, `/api/webhook/stripe`,
+  `/payment/stripe-return`. `STRIPE_SECRET_KEY`+`STRIPE_WEBHOOK_SECRET`를 넣는 순간
+  카드 결제가 자동으로 Stripe로 라우팅된다 (`/api/pay-methods`가 클라이언트에 알림).
+  키가 없으면 전부 KOMOJU로 진행 (현재 동작과 동일).
+- PayPay를 KOMOJU 외에서 받으려면 GMO-PG/SBPS 등 일본 PSP와 **별도 계약** 필요
+  (일본 entity + 심사). KOMOJU 신청 폼에 PayPay 체크하는 것이 현실적.
+
+## 9) 자주 막히는 지점
 
 | 증상 | 원인 | 해결 |
 |---|---|---|
 | 세션 생성 401 | Secret Key 잘못/미설정 | `.env.local`의 `KOMOJU_SECRET_KEY` 재확인 |
 | 결제 후 주문이 paid로 안 바뀜 | Webhook 미등록 또는 서버 재시작으로 인메모리 주문 소실 | Webhook URL 등록 + (장기적으로) 주문 저장소를 DB로 |
-| PayPay 버튼이 안 보임 | KOMOJU 심사에서 PayPay 활성화 전 | KOMOJU 지원팀에 PayPay 활성화 요청 |
+| PayPay 버튼이 안 보임 | KOMOJU 심사에서 PayPay 활성화 전 | `/api/komoju-status`로 확인 → KOMOJU 지원팀에 PayPay 활성화 요청 |
 | 복귀 URL 404 | 도메인/경로 오타 | 정확히 `/payment/komoju-return` 인지 확인 |
 
-## 9) 참고: 주문 저장이 인메모리인 점
+## 10) 참고: 주문 저장이 인메모리인 점
 
 `src/lib/orders.ts`는 서버 메모리(Map)에 주문을 저장합니다. 서버리스(Vercel)에서는 인스턴스가 바뀌면 주문이 사라질 수 있으므로, **프로덕션에서는 Supabase 같은 DB로 주문 저장을 옮기는 것**을 권장합니다. KOMOJU/Paddle 웹훅은 독립적으로 도착하므로, 웹훅 기반 markPaid가 최종 기준이 되도록 설계돼 있습니다.
 
 ---
 
 # Paddle 라이브 키 연결 (온보딩 통과 후)
+
+> ⚠️ **정책 확인됨 (2026-09-13)**: Paddle AUP 금지 카테고리에
+> "Digital services associated with pseudo-science, including but not limited to
+> clairvoyance, horoscopes, **fortune-telling**" 이 명시돼 있다.
+> → **사주/점술 서비스는 Paddle 심사에서 거절될 가능성이 높다.**
+> 반면 KOMOJU 금지사항(ja.komoju.com/acceptable-use-policy)에는 점술이 없다.
+> → 카드 결제도 **KOMOJU (credit_card)** 로 처리하는 것이 정답. Paddle은 보류.
 
 1. Paddle 대시보드 → Developer tools → **API keys** → `pdl_live_...` 또는 sandbox `pdl_sdbx_...` 복사
 2. Product → **Prices** 에서 상품별 가격 ID(`pri_...`) 생성 — 8개 상품 각각

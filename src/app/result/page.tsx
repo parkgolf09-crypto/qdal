@@ -223,12 +223,22 @@ function ResultInner() {
 
   const [payMethod, setPayMethod] = useState<"paddle" | "komoju">("komoju");
 
+  // 카드 전용 프로바이더: 서버에 Stripe 키가 설정돼 있으면 카드 결제를 Stripe로 라우팅
+  // (STRIPE_SECRET_KEY 없으면 항상 false → 전부 KOMOJU로 결제, 기존과 동일)
+  const [stripeCard, setStripeCard] = useState(false);
+  useEffect(() => {
+    fetch("/api/pay-methods")
+      .then((r) => r.json())
+      .then((d) => setStripeCard(Boolean(d?.stripe)))
+      .catch(() => setStripeCard(false));
+  }, []);
+
   // 카드 선택이 들어와도 실제 결제는 전부 KOMOJU 세션(PayPay·카드)으로 라우팅한다.
   const startCheckout = async () => {
     setCheckout((c) => ({ ...c, loading: true, step: "ready" }));
     try {
       const stored = sessionStorage.getItem("sajuInput");
-      const res = await fetch("/api/checkout/komoju", {
+      const res = await fetch(stripeCard ? "/api/checkout/stripe" : "/api/checkout/komoju", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId, sajuInput: stored ? JSON.parse(stored) : undefined }),
@@ -239,7 +249,7 @@ function ResultInner() {
         throw new Error("決済の準備に失敗しました。しばらくしてからもう一度お試しください。");
       }
       if (d.checkoutUrl?.startsWith("http")) {
-        window.location.href = d.checkoutUrl; // Paddle overlay/hosted / KOMOJU hosted (PayPay)
+        window.location.href = d.checkoutUrl; // Stripe Checkout / KOMOJU hosted (PayPay·카드)
       } else {
         // 데모/자체 결제 흐름: 결제 완료 페이지로 연결되기 전, 금액 안내는 이미 표시된 상태로 둔다
         router.push(d.checkoutUrl); // demo flow
@@ -323,21 +333,21 @@ function ResultInner() {
               <div className="pay-choice" role="radiogroup" aria-label="お支払い方法">
                 <button
                   type="button"
-                  className={`pay-opt ${payMethod === "paddle" ? "on" : ""}`}
-                  onClick={() => setPayMethod("paddle")}
-                  aria-pressed={payMethod === "paddle"}
-                >
-                  <span className="pay-opt-t">コンビニ決済</span>
-                  <span className="pay-opt-d">ファミマ・ローソン・ミニストップ</span>
-                </button>
-                <button
-                  type="button"
                   className={`pay-opt ${payMethod === "komoju" ? "on" : ""}`}
                   onClick={() => setPayMethod("komoju")}
                   aria-pressed={payMethod === "komoju"}
                 >
-                  <span className="pay-opt-t">あと払い（Paidy）</span>
-                  <span className="pay-opt-d">翌月まとめてお支払い</span>
+                  <span className="pay-opt-t">PayPay</span>
+                  <span className="pay-opt-d">PayPayアプリでお支払い</span>
+                </button>
+                <button
+                  type="button"
+                  className={`pay-opt ${payMethod === "paddle" ? "on" : ""}`}
+                  onClick={() => setPayMethod("paddle")}
+                  aria-pressed={payMethod === "paddle"}
+                >
+                  <span className="pay-opt-t">クレジットカード</span>
+                  <span className="pay-opt-d">VISA・MasterCard・JCB など</span>
                 </button>
               </div>
             )}
@@ -349,7 +359,7 @@ function ResultInner() {
             )}
             {product && (
               <p className="delivery-note">
-                A4 PDF｜日本語レポート｜メール送付｜決済後に作成
+                A4 PDF｜日本語レポート｜メール送付｜決済後に作成<br />コンビニ決済・あと払い（Paidy）も同じ決済ページで選択できます
               </p>
             )}
             {checkout.step === "ready" && product && (
@@ -618,7 +628,7 @@ function ResultInner() {
             )}
             {product && (
               <p className="delivery-note">
-                A4 PDF｜日本語レポート｜メール送付｜決済後に作成
+                A4 PDF｜日本語レポート｜メール送付｜決済後に作成<br />コンビニ決済・あと払い（Paidy）も同じ決済ページで選択できます
               </p>
             )}
             {checkout.step === "ready" && product && (

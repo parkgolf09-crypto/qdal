@@ -40,7 +40,8 @@ export async function POST(req: NextRequest) {
         },
         customerEmail: email || undefined,
         externalOrderNum: orderId,
-        paymentTypes: ["konbini", "paidy"],
+        // KOMOJU_PAYMENT_TYPES 미설정 시 PayPay + 카드 (lib 기본값 사용)
+        paymentTypes: process.env.KOMOJU_PAYMENT_TYPES?.split(",").map((s) => s.trim()).filter(Boolean),
       });
       if (!res.ok) {
         return NextResponse.json({ error: res.error }, { status: 502 });

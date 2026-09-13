@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   if (typeof orderId !== "string" || typeof sessionId !== "string") {
     return NextResponse.json({ paid: false, error: "orderId/sessionId 필요" }, { status: 400 });
   }
-  const order = getOrder(orderId);
+  const order = await getOrder(orderId);
   if (!order) return NextResponse.json({ paid: false, error: "주문 없음" }, { status: 404 });
 
   if (order.status === "paid") return NextResponse.json({ paid: true });
@@ -29,15 +29,16 @@ export async function POST(req: NextRequest) {
   }
 
   const session = await getKomojuSession(sessionId);
-  if (isSessionComplete(session)) {
-    // 편의점 결제(konbini)는 사용자가 매장에서 납부한 뒤 payment.status가 captured로 전환된다.
-    // 세션 complete + payment.captured 조건이 맞을 때만 주문을 paid로 전환한다.
-    const payStatus = String(session?.payment?.status ?? "").toLowerCase();
-    if (payStatus === "" || payStatus === "captured") {
-      markPaid(orderId, sessionId);
-      return NextResponse.json({ paid: true });
-    }
-    // authorized (편의점 납부 대기) 상태 → 웹훅(payment.captured)에서 최종 전환
+  const payStatus = String(session?.payment?.status ?? "").toLowerCase();
+
+  // payment.captured가 최종 기준. 세션 complete여도 payment가 captured 전이면 대기.
+  // (API pay 경로로 결제 시 session.status가 pending에 머물 수 있음 — 2026-09-13 테스트에서 확인)
+  if (payStatus === "captured" || (isSessionComplete(session) && payStatus === "")) {
+    markPaid(orderId, sessionId);
+    return NextResponse.json({ paid: true });
+  }
+  // 편의점 결제(konbini) 등: 사용자가 매장에서 납부하면 payment.captured 웹훅이 최종 전환
+  if (payStatus === "authorized") {
     return NextResponse.json({ paid: false, status: "authorized" });
   }
   return NextResponse.json({ paid: false, status: session?.status });
