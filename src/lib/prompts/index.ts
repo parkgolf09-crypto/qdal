@@ -5,10 +5,29 @@
  * productId（catalog.ts の PRODUCTS id）→ planId の対応もここで完結する。
  */
 import type { Chapter, PlanId } from "./types";
-import { SYSTEM_ROLE_BASE, SYSTEM_ROLE_PERSONAL, OUTPUT_RULES_BASE, PRODUCT_CONTEXT } from "./shared";
 import { LIGHT_CHAPTERS } from "./light";
 import { STANDARD_CHAPTERS } from "./standard";
 import { PREMIUM_CHAPTERS } from "./premium";
+import { SYSTEM_ROLE_BASE, SYSTEM_ROLE_PERSONAL, OUTPUT_RULES_BASE, PRODUCT_CONTEXT } from "./shared";
+
+/**
+ * フルパッケージ用: プレミアムの24章を継承しつつ、
+ *  - 分量目安を約1.5倍に拡張
+ *  - 「最上位プランの掘り下げ指示」を各章に追加
+ * これにより premium（¥13,800）と full（¥19,800）が同じ出力になる問題を防ぐ。
+ */
+function upscaleForFull(chapters: Chapter[]): Chapter[] {
+  return chapters.map((c) => ({
+    ...c,
+    wordCount: c.wordCount.replace(
+      /(\d{3})〜(\d{3,4})文字/,
+      (_, a: string, b: string) => `${Math.round(Number(a) * 1.5)}〜${Math.round(Number(b) * 1.5)}文字`
+    ),
+    instruction: `${c.instruction}\n【フルパッケージ特有の上加筆要求】本プランは当サイト最上位の鑑定です。上記の分量目安を満たしたうえで、さらに別の観点から一段深い分析を加えてください。生活の具体例は2つ以上入れ、章末の行動提案は「短期（今月中）」「中期（1年以内）」の2段階で書いてください。`,
+  }));
+}
+
+const FULL_CHAPTERS = upscaleForFull(PREMIUM_CHAPTERS);
 import { COMPAT_CHAPTERS } from "./compatibility";
 import { BUSINESS_CHAPTERS } from "./business";
 import { MONTHLY_CHAPTERS } from "./monthly";
@@ -100,8 +119,8 @@ export const PLANS: Record<PlanId, PlanPrompt> = {
     "大運・神殺・格局・干支関係を含む全データを活用した最高精度鑑定", PREMIUM_CHAPTERS,
     { model: "gpt-4o", tokens: 3200 }),
   full: plan("full", "フルパッケージ鑑定", "フルパッケージ鑑定（24章・最大構成）",
-    "当サイトのすべての分析を含む最上位の完全鑑定", PREMIUM_CHAPTERS,
-    { model: "gpt-4o", tokens: 3800 }),
+    "当サイトのすべての分析を含む最上位の完全鑑定", FULL_CHAPTERS,
+    { model: "gpt-4o", tokens: 4200 }),
   compatibility: plan("compatibility", "相性鑑定", "相性鑑定（20章構成）",
     "2人の四柱原局を比較分析する専門鑑定", COMPAT_CHAPTERS,
     { model: "gpt-4o", tokens: 2600, needsCompat: true }),
