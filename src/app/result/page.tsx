@@ -327,8 +327,8 @@ function ResultInner() {
                   onClick={() => setPayMethod("paddle")}
                   aria-pressed={payMethod === "paddle"}
                 >
-                  <span className="pay-opt-t">クレジットカード・PayPay</span>
-                  <span className="pay-opt-d">VISA・Master・JCB</span>
+                  <span className="pay-opt-t">コンビニ決済</span>
+                  <span className="pay-opt-d">ファミマ・ローソン・ミニストップ</span>
                 </button>
                 <button
                   type="button"
@@ -336,8 +336,8 @@ function ResultInner() {
                   onClick={() => setPayMethod("komoju")}
                   aria-pressed={payMethod === "komoju"}
                 >
-                  <span className="pay-opt-t">コンビニ・あと払い</span>
-                  <span className="pay-opt-d">ファミマ・ローソン・Paidy</span>
+                  <span className="pay-opt-t">あと払い（Paidy）</span>
+                  <span className="pay-opt-d">翌月まとめてお支払い</span>
                 </button>
               </div>
             )}
