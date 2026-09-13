@@ -35,7 +35,7 @@ function ReturnInner() {
             <div className="icon">✓</div>
             <h1>お支払いが完了しました</h1>
             <p className="sub">注文番号: {order} · PayPay / カード決済</p>
-            <button className="go" onClick={() => router.push(`/payment/success?order=${order}`)}>
+            <button className="go" onClick={() => router.push(`/payment/success?order=${order}${sessionId ? `&session_id=${sessionId}` : ""}`)}>
               鑑定レポートへ進む
             </button>
           </>

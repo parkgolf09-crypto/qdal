@@ -8,6 +8,7 @@ function SuccessInner() {
   const router = useRouter();
   const order = sp.get("order") ?? "";
   const demo = sp.get("demo");
+  const sessionId = sp.get("session_id");
   const [status, setStatus] = useState<"checking" | "paid" | "pending" | "notfound">("checking");
 
   useEffect(() => {
@@ -18,13 +19,26 @@ function SuccessInner() {
         const res = await fetch(`/api/order/${order}`);
         const d = await res.json();
         if (res.ok && d.status === "paid") { setStatus("paid"); return; }
-        if (res.status === 404) { setStatus("notfound"); return; }
+        if (res.status === 404) {
+          // 인스턴스가 달라 주문이 보이지 않아도, KOMOJU 세션 검증으로 복원 시도 (셀프힐)
+          if (sessionId) {
+            const v = await fetch("/api/checkout/komoju-verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ orderId: order, sessionId }),
+            });
+            const vd = await v.json();
+            if (vd.paid) { setStatus("paid"); return; }
+          }
+          setStatus("notfound");
+          return;
+        }
         setStatus("pending");
       } catch { setStatus("pending"); }
       if (tries++ < 10) setTimeout(tick, 1500);
     };
     tick();
-  }, [order, router]);
+  }, [order, sessionId, router]);
 
   return (
     <div className="wrap">

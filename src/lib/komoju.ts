@@ -29,7 +29,9 @@ export interface KomojuSession {
   id: string;
   session_url: string;
   status: "pending" | "cancelled" | "complete" | "completed" | string;
-  payment?: { status?: string } | null;
+  return_url?: string;
+  amount?: number;
+  payment?: { status?: string; amount?: number; payment_method_type?: string } | null;
 }
 
 export async function createKomojuSession(opts: {

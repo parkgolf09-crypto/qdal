@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getKomojuSession, komojuConfigured, type KomojuSession } from "@/lib/komoju";
-import { getOrder, markPaid } from "@/lib/orders";
+import { getOrder, markPaid, createOrder } from "@/lib/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +17,37 @@ export async function POST(req: NextRequest) {
   if (typeof orderId !== "string" || typeof sessionId !== "string") {
     return NextResponse.json({ paid: false, error: "orderId/sessionId 필요" }, { status: 400 });
   }
-  const order = await getOrder(orderId);
+  let order = await getOrder(orderId);
+
+  // ── 셀프힐: 서버리스 인스턴스가 달라 주문이 메모리에 없는 경우 ──
+  // KOMOJU 세션을 서버 간 조회(키 인증 — 클라이언트 위조 불가)해 payment.captured면
+  // 세션의 return_url에 우리가 심어둔 orderId와 요청 orderId가 일치할 때만
+  // 주문을 복원하고 paid로 확정한다. (Supabase 미구축 상태의 로컬 폴백)
+  if (!order && sessionId) {
+    const healSession = await getKomojuSession(sessionId);
+    const healPay = String(healSession?.payment?.status ?? "").toLowerCase();
+    const healOrderFromUrl = (() => {
+      try {
+        const ru = healSession?.return_url ?? "";
+        return new URL(ru).searchParams.get("order");
+      } catch {
+        return null;
+      }
+    })();
+    if (healPay === "captured" && healOrderFromUrl === orderId) {
+      const amount = healSession?.payment?.amount ?? healSession?.amount ?? 0;
+      await createOrder({
+        id: orderId,
+        productId: "komoju-healed",
+        method: "komoju",
+        price: typeof amount === "number" ? amount : 0,
+      });
+      await markPaid(orderId, sessionId);
+      order = await getOrder(orderId);
+      console.log(`[komoju-verify] healed order ${orderId} from KOMOJU session ${sessionId} (captured)`);
+    }
+  }
+
   if (!order) return NextResponse.json({ paid: false, error: "주문 없음" }, { status: 404 });
 
   if (order.status === "paid") return NextResponse.json({ paid: true });
