@@ -49,7 +49,7 @@ export async function createKomojuSession(opts: {
       cancel_url: opts.returnUrls.cancel,
       customer_email: opts.customerEmail || undefined,
       external_order_num: opts.externalOrderNum,
-      payment_types: opts.paymentTypes ?? ["paypay", "credit_card"],
+      payment_types: opts.paymentTypes ?? (process.env.KOMOJU_PAYMENT_TYPES?.split(",").map((s) => s.trim()).filter(Boolean) || ["konbini", "paidy"]),
       locale: "ja",
     }),
   });

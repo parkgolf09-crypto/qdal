@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
         },
         customerEmail: email || undefined,
         externalOrderNum: orderId,
-        paymentTypes: ["paypay", "credit_card"],
+        paymentTypes: ["konbini", "paidy"],
       });
       if (!res.ok) {
         return NextResponse.json({ error: res.error }, { status: 502 });
