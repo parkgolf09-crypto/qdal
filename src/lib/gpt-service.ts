@@ -34,6 +34,23 @@ function hasDebugArtifacts(text: string): boolean {
   );
 }
 
+/** QC: 同一文（12字以上の文）の重複検出 — 章内・章間共通 */
+function duplicatedSentences(text: string): string[] {
+  const sentences = text.split(/[。！？\n]/).map((s) => s.trim()).filter((s) => s.length >= 12);
+  const seen = new Set<string>();
+  const dupes = new Set<string>();
+  for (const s of sentences) {
+    if (seen.has(s)) dupes.add(s);
+    seen.add(s);
+  }
+  return [...dupes];
+}
+
+/** QC: 「心当たりはありませんか」等の定型フレーズが全レポートで規定回数を超えるか */
+function overusedPhrase(text: string, phrase: string, max = 1): number {
+  return (text.split(phrase).length - 1) > max ? (text.split(phrase).length - 1) : 0;
+}
+
 /** QC: 総合 — 失敗理由のリストを返す（空なら合格） */
 function outputDefects(text: string): string[] {
   const d: string[] = [];
@@ -119,8 +136,11 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
         if (missing.length) reasons.push(`必須データ「${missing.join("・")}」の引用漏れ`);
         for (const defect of outputDefects(content)) reasons.push(defect);
         if (tooShort(content)) reasons.push("分量不足");
+        const dupes = duplicatedSentences(content);
+        if (dupes.length) reasons.push(`同一文の重複（${dupes.slice(0, 2).join("・")}等）`);
         retryNote = `【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
-命式データの該当する干支・十神・数値・名称を本文に必ず引用し、日本語のみで、分量の目安（${chapter.wordCount}）を満たすように本章を書き直してください。`;
+命式データの該当する干支・十神・数値・名称を本文に必ず引用し、日本語のみで、分量の目安（${chapter.wordCount}）を満たすように本章を書き直してください。
+同じ文を2回書かないこと。各段落に計算根拠1つと生活の具体例1つを入れ、章の最後に読者が次に取るべき行動を1つ書いてください。`;
       }
 
       const user = buildUserPrompt({
@@ -150,11 +170,17 @@ ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapt
       totalTokens += completion.usage?.total_tokens ?? 0;
       content = completion.choices[0]?.message?.content?.trim() ?? "";
 
-      // QC合格なら即採用（ハングル・簡体字・空括弧・デバッグ用語・引用漏れ・分量不足を検査）
+      // QC合格なら即採用（ハングル・簡体字・空括弧・デバッグ用語・引用漏れ・分量不足・文重複を検査）
       const defects = outputDefects(content);
       const evidenceOk = missingEvidence(content, chapter.requiredEvidence).length === 0;
       const lengthOk = !tooShort(content);
-      if (defects.length === 0 && evidenceOk && lengthOk) break;
+      // 章間での文の使い回しを防ぐ: これまでの確定章と同じ12字以上の文があれば不合格
+      const acceptedText = results.map((r) => r.content).join("\n");
+      const crossDupes = duplicatedSentences(content + "\n" + acceptedText).filter(
+        (s) => content.includes(s) && acceptedText.includes(s)
+      );
+      const phraseOveruse = overusedPhrase(content, "心当たりはありませんか", 1);
+      if (defects.length === 0 && evidenceOk && lengthOk && crossDupes.length === 0 && phraseOveruse === 0) break;
       // 最終試行でも不合格なら候補を採用して進行（進行停止を避ける）
     }
 

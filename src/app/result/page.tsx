@@ -23,6 +23,8 @@ interface MonthlySummary {
 /** 결과 페이지 개인화 해석 (API personalSummary) */
 interface PersonalSummary {
   hooks: string[];
+  personalHook: string;
+  topPoints: { label: string; basis: string; appear: string; use: string }[];
   coreNature: string; hiddenStrength: string; recurringWorry: string;
   careerWealth: string; relationshipNote: string; actionNow: string;
   gyeokGukGuide: { nameJa: string; tendency: string; strength: string; caution: string; action: string } | null;
@@ -281,15 +283,15 @@ function ResultInner() {
   // 개인화 해석 (모든 상품 공통 — 계산 엔진 기반, GPT 불사용)
   const ps = data.personalSummary;
   // 상품별 CTA — 혜택 중심 문구 (계산값·가격은 그대로 반영)
-  const ctaText = (base: string) => {
+  const ctaText = (method?: "カード" | "PayPay") => {
     const yen = product ? `¥${product.price.toLocaleString()}` : "";
+    const suffix = method ? `（${method}・${yen}）` : `（${yen}）`;
     if (isMonthly) {
-      return base.includes("PayPay")
-        ? `今月の運勢レポートを受け取る（PayPay・${yen}）`
-        : `あなた専用の月間運勢レポートを見る（${yen}）`;
+      return method === "PayPay"
+        ? `今月の運勢レポートを受け取る${suffix}`
+        : `あなた専用の月間運勢レポートを見る${suffix}`;
     }
-    if (base.includes("PayPay")) return `あなたの命式を深く読み解く（PayPay・${yen}）`;
-    return `あなたの命式を深く読み解く（${yen}）`;
+    return `あなたの命式を深く読み解く${suffix}`;
   };
 
   return (
@@ -341,10 +343,9 @@ function ResultInner() {
               </div>
             )}
             {product && (
-              <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>
-                {checkout.loading
-                  ? "決済ページへ..."
-                  : ctaText(`購入する（${payMethod === "komoju" ? "PayPay・コンビニ" : "カード"}・¥${product.price.toLocaleString()}）`)}
+              <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>                  {checkout.loading
+                    ? "決済ページへ..."
+                    : ctaText(payMethod === "komoju" ? "PayPay" : "カード")}
               </button>
             )}
             {product && (
@@ -366,11 +367,20 @@ function ResultInner() {
 
       {/* ── 무료 등급 요약은 위 표지에 통합됨 (중복 방지) ── */}
 
-      {/* ── ① 개인화 후킹 (일간·격국·오행 강약·대운 근거 — 계산값 기반) ── */}
-      {ps && ps.hooks.length > 0 && (
+      {/* ── ① 개인화 후킹 + 상단 요약 (일간·격국·대운·강위 — 계산 근거 표시) ── */}
+      {ps && (ps.hooks.length > 0 || ps.topPoints.length > 0) && (
         <section className="hookbox">
-          <div className="hookbox-label">まず、あなたへ（計算結果から読み取った 3 つのポイント）</div>
-          {ps.hooks.map((h, i) => <p key={i} className="hookline">{h}</p>)}
+          <div className="hookbox-label">まず、あなたへ（計算結果から読み取ったポイント）</div>
+          {userName && <p className="hookname">{userName} 様</p>}
+          {ps.personalHook && <p className="hookstory">{ps.personalHook}</p>}
+          {ps.topPoints.map((pt, i) => (
+            <div key={i} className="toppoint">
+              <div className="tp-label">{pt.label}</div>
+              <div className="tp-row"><span className="tp-tag tp-tag-b">計算根拠</span><p>{pt.basis}</p></div>
+              <div className="tp-row"><span className="tp-tag tp-tag-a">あなたへの現れ方</span><p>{pt.appear}</p></div>
+              <div className="tp-row"><span className="tp-tag tp-tag-u">活かし方</span><p>{pt.use}</p></div>
+            </div>
+          ))}
         </section>
       )}
 
@@ -602,25 +612,24 @@ function ResultInner() {
             A4 PDF保存版で発行します。ご購入後すぐこのページに表示され、お客様のメールアドレスにもお送りします。
           </p>
           {product && (
-            <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>
-              {checkout.loading
-                ? "決済ページへ..."
-                : ctaText(`購入する（${payMethod === "komoju" ? "PayPay・コンビニ" : "カード"}・¥${product.price.toLocaleString()}）`)}
-            </button>
-          )}
-          {product && (
-            <p className="delivery-note">
-              A4 PDF｜日本語レポート｜メール送付｜決済後に作成
-            </p>
-          )}
-          {checkout.step === "ready" && product && (
-            <p className="lockprice">
-              {product.orig > product.price
-                ? `定価 ¥${product.orig.toLocaleString()} → ¥${product.price.toLocaleString()}（${product.discount}% OFF）`
-                : `¥${product.price.toLocaleString()}`}
-            </p>
-          )}
-          {checkout.error && <p className="err">{checkout.error}</p>}
+            <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>                  {checkout.loading
+                    ? "決済ページへ..."
+                    : ctaText(payMethod === "komoju" ? "PayPay" : "カード")}
+              </button>
+            )}
+            {product && (
+              <p className="delivery-note">
+                A4 PDF｜日本語レポート｜メール送付｜決済後に作成
+              </p>
+            )}
+            {checkout.step === "ready" && product && (
+              <p className="lockprice">
+                {product.orig > product.price
+                  ? `定価 ¥${product.orig.toLocaleString()} → ¥${product.price.toLocaleString()}（${product.discount}% OFF）`
+                  : `¥${product.price.toLocaleString()}`}
+              </p>
+            )}
+            {checkout.error && <p className="err">{checkout.error}</p>}
           {orderId && <p className="ordnote">注文番号: {orderId}</p>}
         </div>
       </section>
@@ -774,6 +783,17 @@ function ResultInner() {
         .hookbox { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; border-radius: 14px; padding: 18px 16px; margin-bottom: 16px; }
         .hookbox-label { font-size: 11px; opacity: 0.75; margin-bottom: 10px; }
         .hookline { font-size: 13px; line-height: 1.95; margin: 0 0 8px; padding-left: 12px; border-left: 3px solid #FFD700; }
+        .hookname { font-size: 14px; font-weight: 800; color: #4E342E; margin-bottom: 8px; }
+        .hookstory { font-size: 13.5px; line-height: 2.05; margin: 0 0 14px; padding: 12px 14px; background: #FFFDF5; border: 1px solid #FFE082; border-radius: 10px; }
+        .toppoint { background: #fff; border: 1px solid #F0E6D8; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+        .tp-label { font-size: 13.5px; font-weight: 800; color: #4E342E; margin-bottom: 8px; }
+        .tp-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+        .tp-row:last-child { margin-bottom: 0; }
+        .tp-row p { font-size: 12.5px; line-height: 1.8; color: #5D4037; margin: 0; }
+        .tp-tag { flex-shrink: 0; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+        .tp-tag-b { background: #E3F2FD; color: #1565C0; }
+        .tp-tag-a { background: #E8F5E9; color: #2E7D32; }
+        .tp-tag-u { background: #FFF3E0; color: #E65100; }
         .hookline:last-child { margin-bottom: 0; }
         .me-core { font-size: 12.5px; color: #4E342E; margin-top: 10px; line-height: 1.9; background: rgba(255,255,255,0.7); border-radius: 10px; padding: 10px 12px; }
         .dynow { background: #FFF8F0; border: 2px solid #FFB74D; border-radius: 12px; padding: 14px 16px; }

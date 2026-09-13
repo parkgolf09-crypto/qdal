@@ -29,6 +29,18 @@ for (const c of cases) {
   check("후킹 2~3문장", p.hooks.length >= 2 && p.hooks.length <= 3, `got ${p.hooks.length}`);
   check("후킹에 이름/연령 반영", p.hooks[0].includes(c.name || "あなた"));
   check("가능성 표현 사용", p.hooks.some(h => /しやすい|かもしれません|意識するとよいでしょう|読めます/.test(h)));
+  check("개인화 서술형 후킹 3문장", (p.personalHook.match(/[。]/g) ?? []).length >= 3 && p.personalHook.length <= 260);
+  check("topPoints 4개", p.topPoints.length === 4, `got ${p.topPoints.length}`);
+  check("topPoints 3단 구조 (根拠·現れ方·活かし方)", p.topPoints.every(pt => pt.basis.length > 10 && pt.appear.length > 10 && pt.use.length > 10));
+  check("topPoints 격국 근거 (月支 본기 명시)", !saju.gyeokGuk || p.topPoints.some(pt => pt.basis.includes("月支") && pt.basis.includes("本気")));
+  check("직업 단정 금지 문구", p.careerWealth.includes("職種を断定するものではありません"));
+  check("relationshipNote 문법 오류 없음", !p.relationshipNote.includes("傾向があります傾向"));
+  const allJson = JSON.stringify(p);
+  const sents12 = allJson.split(/[。！？]/).map(s => s.trim()).filter(s => s.length >= 12);
+  const dupes = sents12.filter((s, i) => sents12.indexOf(s) !== i);
+  check("같은 문장 중복 0건 (12자 이상)", dupes.length === 0, dupes.slice(0, 2).join(" / "));
+  check("「心当たりはありませんか」최대 1회", (allJson.split("心当たりはありませんか").length - 1) <= 1);
+  check("「支えられやすい時期です」중복 0회", (allJson.split("支えられやすい時期です").length - 1) <= 1);
   const all = JSON.stringify(p);
   check("한글 0건", !/[가-힣]/.test(all));
   check("빈 괄호 없음", !/（\s*）|\(\s*\)/.test(all));
