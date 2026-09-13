@@ -21,10 +21,11 @@ import { sendReportEmail } from "@/lib/mailer";
 import { saveCustomerEmail, saveOrderRecord } from "@/lib/supabase";
 import { findProduct, TEMPLATE } from "@/lib/catalog";
 import { SAJU_ENGINE_VERSION } from "@/engine/saju-engine";
+import { estimateAiCost, modelForProduct, PRICE_TABLE_VERSION } from "@/lib/ai-costs";
+import { ZIWEI_ENGINE_VERSION } from "@/engine/ziwei-engine";
 import type { SajuResult } from "@/engine/saju-engine";
 import type { CompatibilityResult } from "@/engine/compatibility-calculator";
 import { calculateFullCompatibility } from "@/engine/compatibility-calculator";
-import { join } from "node:path";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -206,7 +207,8 @@ export async function POST(req: NextRequest) {
     });
 
     // ── 5) PDF 생성: 상품별 템플릿 표지를 첫 장에 삽입 ──
-    const templatePath = product ? join(process.cwd(), "public", TEMPLATE(product.template)) : "";
+    // 웹표시용 경로(/templates/xxx.webp) 그대로 전달 — PDF 쪽에서 .jpg/.png를 자동 선택
+    const templatePath = product ? TEMPLATE(product.template) : "";
     const pdf = await generateReportPdf({
       userName,
       productName,
@@ -217,7 +219,17 @@ export async function POST(req: NextRequest) {
       detailText,
     });
 
-    // ── 5.5) 주문 기록 저장 (Supabase orders 테이블 — 테이블이 없으면 건너뜀) ──
+    // ── 6) 이메일 발송 ──
+    const mail = await sendReportEmail({ to: email, userName, productName, pdf });
+
+    // ── 6.5) 주문 기록 저장 (Supabase orders 테이블 — 테이블이 없으면 건너뜀) ──
+    // 실제 PDF 페이지 수를 pdf-lib로 집계하고, 토큰·비용·이메일 상태까지 함께 기록한다.
+    let pdfPages = 0;
+    try {
+      const { PDFDocument } = await import("pdf-lib");
+      pdfPages = (await PDFDocument.load(pdf)).getPageCount();
+    } catch { /* 페이지 수 집계 실패는 발행을 막지 않음 */ }
+    const cost = estimateAiCost(report.inputTokens, report.outputTokens, modelForProduct(productId));
     const orderSave = orderId
       ? await saveOrderRecord({
           orderId,
@@ -230,11 +242,21 @@ export async function POST(req: NextRequest) {
           pillars: `${saju.yearPillar.stem.han}${saju.yearPillar.branch.han} ${saju.monthPillar.stem.han}${saju.monthPillar.branch.han} ${saju.dayPillar.stem.han}${saju.dayPillar.branch.han}${saju.hourPillar ? ` ${saju.hourPillar.stem.han}${saju.hourPillar.branch.han}` : ""}`,
           gyeokGuk: saju.gyeokGuk?.name ?? null,
           engineVersion: SAJU_ENGINE_VERSION,
+          tier: planId,
+          paymentProvider: "paddle",
+          paymentStatus: orderId ? "paid" : "pending",
+          reportStatus: "completed",
+          promptVersion: PRICE_TABLE_VERSION,
+          ziweiEngineVersion: String(ZIWEI_ENGINE_VERSION),
+          inputTokens: cost.inputTokens,
+          outputTokens: cost.outputTokens,
+          estimatedAiCost: cost.aiCostUsd,
+          pdfPages,
+          pdfBytes: pdf.length,
+          emailStatus: mail.sent ? "sent" : "failed",
+          errorMessage: null,
         })
       : { saved: false, reason: "orderId 없음" };
-
-    // ── 6) 이메일 발송 ──
-    const mail = await sendReportEmail({ to: email, userName, productName, pdf });
 
     return NextResponse.json({
       ok: true,
@@ -245,6 +267,7 @@ export async function POST(req: NextRequest) {
       emailSaveReason: emailSave.reason,
       emailSent: mail.sent,
       emailReason: mail.reason,
+      // 토큰·비용 정보는 고객 응답에 노출하지 않고 Supabase orders 기록으로만 관리 (운영 전용)
       engineVersion: SAJU_ENGINE_VERSION,
       orderSaved: orderSave.saved,
       orderSaveReason: orderSave.reason,
@@ -252,7 +275,6 @@ export async function POST(req: NextRequest) {
       // 결제 후 화면에서 즉시 열람할 수 있도록 전체 본문도 반환
       chaptersFull: report.chapters.map((r) => ({ chapterId: r.chapterId, chapterTitle: r.chapterTitle, content: r.content })),
       pdfBase64: Buffer.from(pdf).toString("base64"),
-      pdfBytes: pdf.length,
     });
   } catch (e: unknown) {
     const raw = e instanceof Error ? e.message : "リポート生成エラー";

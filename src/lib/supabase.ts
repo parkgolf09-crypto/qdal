@@ -91,6 +91,20 @@ export async function saveOrderRecord(o: {
   pillars: string;
   gyeokGuk: string | null;
   engineVersion: number;
+  /** 2026-09-13 확장 필드 (supabase-migration-20260913.sql) — 선택적, 테이블 확장 전에도 동작 */
+  tier?: string;
+  paymentProvider?: string;
+  paymentStatus?: string;
+  reportStatus?: string;
+  promptVersion?: string;
+  ziweiEngineVersion?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  estimatedAiCost?: number;
+  pdfPages?: number;
+  pdfBytes?: number;
+  emailStatus?: string | null;
+  errorMessage?: string | null;
 }): Promise<{ saved: boolean; reason?: string }> {
   if (!supabaseConfigured()) return { saved: false, reason: "Supabase 미설정" };
   const key = apiKey()!;

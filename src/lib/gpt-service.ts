@@ -70,6 +70,38 @@ function tooShort(content: string, min = 350): boolean {
   return content.trim().length < min;
 }
 
+/**
+ * レート制限(429)・一時的エラー(5xx)の指数バックオフ再試行。
+ * OpenAI SDKの自動再試行に加え、Retry-Afterヘッダー対応と最大4回の待機を提供する。
+ * TPM制限が小さいアカウント（tier1: gpt-4o 30k TPM等）でもレポート生成が完走する。
+ */
+async function createWithBackoff(
+  openai: OpenAI,
+  params: Parameters<OpenAI["chat"]["completions"]["create"]>[0],
+  maxAttempts = 4
+): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+  let lastErr: unknown;
+  for (let i = 0; i < maxAttempts; i++) {
+    try {
+      const res = await openai.chat.completions.create(params);
+      if (Symbol.asyncIterator in (res as object)) throw new Error("streaming 응답은 지원하지 않습니다");
+      return res as OpenAI.Chat.Completions.ChatCompletion;
+    } catch (e) {
+      lastErr = e;
+      const msg = e instanceof Error ? e.message : String(e);
+      const status = (e as { status?: number }).status ?? (msg.includes("429") ? 429 : 0);
+      const retryable = status === 429 || status === 500 || status === 502 || status === 503;
+      if (!retryable || i === maxAttempts - 1) throw e;
+      // Retry-After 헤더가 있으면 존중, 없으면 3·6·12초 지수 백오프
+      const retryAfter = Number((e as { headers?: Record<string, string> }).headers?.["retry-after"]);
+      const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 3000 * 2 ** i;
+      console.warn(`[gpt-service] ${status} 일시 오류 — ${Math.round(wait / 1000)}초 후 재시도 (${i + 1}/${maxAttempts})`);
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+  throw lastErr;
+}
+
 function summaryOf(content: string, chars = 300): string {
   const clean = content.replace(/\s+/g, " ").trim();
   return clean.length <= chars ? clean : clean.slice(-chars);
@@ -85,9 +117,20 @@ function buildUserPrompt(opts: {
   prevSummary: string;
   retryNote?: string;
 }): string {
+  // 데이터 블록에서 연령 정보를 읽어 말투 조절·미성년 규칙의 근거로 GPT에 전달
+  const info = (opts.dataText.match(/"birthInfo":\s*{[\s\S]*?}/)?.[0] ?? "");
+  const ageMatch = info.match(/"age":\s*(\d+)/);
+  const groupMatch = info.match(/"ageGroup":\s*"([^"]+)"/);
+  const minorMatch = info.match(/"isMinor":\s*(true|false)/);
+  const isMinor = minorMatch?.[1] === "true";
+  const customerLine =
+    `【お客様】${opts.userName || "ゲスト"} 様${groupMatch ? `（${groupMatch[1]}）` : ""}` +
+    (isMinor
+      ? "\n※お客様は18歳未満です。恋愛・異性縁の話題は「友情・信頼・表現力・創作活動」の話題に置き換えてください。"
+      : "");
   const parts: string[] = [
-    `【お客様】${opts.userName || "ゲスト"} 様`,
-    `【進捗】第${opts.chapterIndex + 1}章／全${opts.totalChapters}章`,
+    customerLine,
+    `【進捗】第${opts.chapterIndex + 1}章／全${opts.totalChapters}章${ageMatch ? `（対象年齢：${ageMatch[1]}歳）` : ""}`,
     "",
     "【命式データ（計算エンジンの出力・唯一の事実）】",
     opts.dataText,
@@ -122,6 +165,8 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
 
   const results: ChapterResult[] = [];
   let totalTokens = 0;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
   let prevSummary = "";
 
   for (let i = 0; i < planDef.chapters.length; i++) {
@@ -156,7 +201,7 @@ ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapt
         retryNote,
       });
 
-      const completion = await openai.chat.completions.create({
+      const completion = await createWithBackoff(openai, {
         model: planDef.gptModel,
         messages: [
           { role: "system", content: systemPrompt },
@@ -168,6 +213,8 @@ ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapt
       });
 
       totalTokens += completion.usage?.total_tokens ?? 0;
+      totalInputTokens += completion.usage?.prompt_tokens ?? 0;
+      totalOutputTokens += completion.usage?.completion_tokens ?? 0;
       content = completion.choices[0]?.message?.content?.trim() ?? "";
 
       // QC合格なら即採用（ハングル・簡体字・空括弧・デバッグ用語・引用漏れ・分量不足・文重複を検査）
@@ -199,6 +246,8 @@ ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapt
     planName: planDef.nameJa,
     chapters: results,
     totalTokensUsed: totalTokens,
+    inputTokens: totalInputTokens,
+    outputTokens: totalOutputTokens,
     totalPages: results.length,
     generatedAt: new Date().toISOString(),
   };

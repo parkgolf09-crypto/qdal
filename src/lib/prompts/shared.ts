@@ -47,6 +47,10 @@ const GRADE_JA: Record<string, string> = {
   극강: "極めて身強", 강: "身強", 중화: "中和", 약: "身弱", 극약: "極めて身弱",
 };
 const STATUS_JA: Record<string, string> = { 왕: "旺", 상: "相", 휴: "休", 수: "囚", 사: "死" };
+/** 궁합 엔진 등급 한글 → 일본어 (2026-09: 상성 판정에 한글 유출되던 버그 수정) */
+const COMPAT_GRADE_JA: Record<string, string> = {
+  최상: "非常に良好", 상: "良好", 중상: "やや良好", 중: "標準", 중하: "やや注意", 하: "注意", 최하: "要注意",
+};
 const HIDDEN_JA: Record<string, string> = { 본기: "本気", 중기: "中気", 여기: "余気" };
 const REL_JA: Record<string, string> = { 합: "合", 충: "冲", 형: "刑", 파: "破", 해: "害" };
 const SINSAL_JA: Record<string, string> = { 길신: "吉星", 흉살: "凶星" };
@@ -454,6 +458,13 @@ export function toSajuDataBlock(
       ? "時間不明"
       : `${birth.hour}時（${HOUR_KOKU[Math.floor(((birth.hour + 1) % 24) / 2)]}の刻）`;
 
+  // 만 나이 계산 (GPT가 이름·연령대에 맞춰 말투를 조절하고, 미성년 안전 규칙을 적용하기 위한 값)
+  const nowForAge = new Date();
+  const sol = saju.solarDate ?? saju.lunarDate;
+  let age = nowForAge.getFullYear() - sol.year;
+  if (nowForAge.getMonth() + 1 < sol.month || (nowForAge.getMonth() + 1 === sol.month && nowForAge.getDate() < sol.day)) age--;
+  const ageGroup = age < 10 ? "10歳未満" : age < 20 ? "10代" : age < 30 ? "20代" : age < 40 ? "30代" : age < 50 ? "40代" : age < 60 ? "50代" : age < 70 ? "60代" : "70代以上";
+
   const ec = saju.elementCount;
   const distribution = (["木", "火", "土", "金", "水"] as const).map((el, i) => ({
     element: el,
@@ -483,6 +494,9 @@ export function toSajuDataBlock(
       hour: hourLabel,
       gender: birth.gender === "남" ? "男性" : "女性",
       lunarDate: `${saju.lunarDate.year}年${saju.lunarDate.month}月${saju.lunarDate.day}日（旧暦）`,
+      age,
+      ageGroup,
+      isMinor: age < 18,
     },
     pillars: {
       year: pillarView(saju.yearPillar, saju.tenGods.yearStem, saju.twelveStages.year, saju.nayin.year)!,
@@ -671,10 +685,15 @@ export function formatCompatDataForGPT(data: CompatDataBlock): string {
   if (data.comparison.elementComplement) s += `### 五行補完\n${data.comparison.elementComplement}\n\n`;
   if (data.comparison.tenGodRelation) s += `### 十神関係\n${data.comparison.tenGodRelation}\n\n`;
   if (data.engine) {
-    s += `### エンジン総合判定\n- 総合スコア: ${data.engine.score}点（相性度 ${data.engine.ratio}%／判定: ${data.engine.grade}）\n`;
-    if (data.engine.strengths.length) s += `- この二人の強み: ${data.engine.strengths.join("／")}\n`;
-    if (data.engine.weaknesses.length) s += `- 注意点: ${data.engine.weaknesses.join("／")}\n`;
-    if (data.engine.advice) s += `- アドバイス: ${data.engine.advice}\n`;
+    const gradeJa = COMPAT_GRADE_JA[data.engine.grade] ?? data.engine.grade;
+    s += `### エンジン総合判定\n- 総合スコア: ${data.engine.score}点（相性度 ${data.engine.ratio}%／判定: ${gradeJa}）\n`;
+    // strengths·weaknesses·advice는 엔진 내부 언어(한글)이므로 원문을 그대로 GPT에 넣지 않는다.
+    // 대신 항목 카테고리와 점수만 전달하고, 해석 문장은 GPT가 일본어로 생성하도록 유도한다.
+    // (2026-09: 한글이 그대로 본문에 복사되던 버그 수정)
+    void data.engine.strengths;
+    void data.engine.weaknesses;
+    void data.engine.advice;
+    s += `- ※総合判定の数値は参考値です。解釈文はあなたの言葉で日本語で書いてください。\n`;
   }
   return s;
 }
@@ -743,12 +762,17 @@ export function toCompatComparison(
   sajuA: SajuResult,
   sajuB: SajuResult
 ): CompatDataBlock["comparison"] {
+  // compat.items의 category·description·detail은 엔진 내부 언어(한글)이므로 그대로 넣지 않는다.
+  // GPT에게는 「관계 유형 + 점수」라는 수치 팩트만 전달하고 해석 문장은 일본어로 생성시킨다.
+  // (2026-09: 한글이 데이터 블록→본문으로 복사되던 버그 근원 차단)
+  const factLine = (i: { category: string; description: string; score: number; maxScore: number }) =>
+    `${i.description.replace(/[가-힣]/g, "").replace(/\s+/g, " ").trim() || i.category.replace(/[가-힣]/g, "").trim()}（スコア ${i.score > 0 ? "+" : ""}${i.score}/${i.maxScore}）`;
   return {
     dayStemRelation: `Aの日干 ${sajuA.dayMaster.han}（${elementJa(sajuA.dayMaster.element)}）と Bの日干 ${sajuB.dayMaster.han}（${elementJa(sajuB.dayMaster.element)}）の組み合わせ。`,
     dayBranchRelation: `Aの日支 ${sajuA.dayPillar.branch.han}（配偶者宮）と Bの日支 ${sajuB.dayPillar.branch.han}（配偶者宮）の組み合わせ。`,
-    stemRelations: compat.items.filter((i) => i.category.includes("天干") || i.category.includes("干")).map((i) => `${i.category}: ${i.description}（${i.score > 0 ? "+" : ""}${i.score}）`),
-    branchRelations: compat.items.filter((i) => i.category.includes("地支") || i.category.includes("支") || i.category.includes("合") || i.category.includes("冲")).map((i) => `${i.category}: ${i.description}（${i.score > 0 ? "+" : ""}${i.score}）`),
-    elementComplement: compat.items.filter((i) => i.category.includes("五行") || i.category.includes("補")).map((i) => i.detail).join("／") || "五行の補完関係は総合評価を参照。",
-    tenGodRelation: compat.items.filter((i) => i.category.includes("十神") || i.category.includes("十星")).map((i) => i.detail).join("／") || "十神関係は総合評価を参照。",
+    stemRelations: compat.items.filter((i) => i.category.includes("天干") || i.category.includes("干")).map(factLine),
+    branchRelations: compat.items.filter((i) => i.category.includes("地支") || i.category.includes("支") || i.category.includes("合") || i.category.includes("冲")).map(factLine),
+    elementComplement: compat.items.filter((i) => i.category.includes("五行") || i.category.includes("補")).map(factLine).join("／") || "五行の補完関係は総合評価を参照。",
+    tenGodRelation: compat.items.filter((i) => i.category.includes("十神") || i.category.includes("十星")).map(factLine).join("／") || "十神関係は総合評価を参照。",
   };
 }

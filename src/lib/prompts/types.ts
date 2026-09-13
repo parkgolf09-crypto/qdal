@@ -53,6 +53,9 @@ export interface SajuDataBlock {
     hour: string; // "14時（未の刻）" 또는 "時間不明"
     gender: string; // 男性 / 女性
     lunarDate: string; // "1990年5月15日（旧暦）"
+    age: number; // 만 나이 (GPT가 이름·연령대에 맞는 말투 조절용)
+    ageGroup: string; // "30代" 등
+    isMinor: boolean; // 18세 미만 → 연애·이성 표현 금지 규칙의 판단 근거
   };
   pillars: {
     year: PillarView;
@@ -167,6 +170,9 @@ export interface ReportResult {
   planName: string;
   chapters: ChapterResult[];
   totalTokensUsed: number;
+  /** 비용 계산용 입·출력 토큰 분리 (2026-09) */
+  inputTokens: number;
+  outputTokens: number;
   totalPages: number;
   generatedAt: string;
 }

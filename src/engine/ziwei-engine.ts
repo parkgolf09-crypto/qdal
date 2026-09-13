@@ -15,6 +15,9 @@
  */
 import { solarToLunar, STEMS, BRANCHES } from "./saju-engine";
 
+/** 자미두수 엔진 검증 버전 — 표준 명반 41건 대조테스트(test-ziwei-standard.ts) 기준 */
+export const ZIWEI_ENGINE_VERSION = 1;
+
 export interface ZiweiStar {
   han: string;
   kor: string;

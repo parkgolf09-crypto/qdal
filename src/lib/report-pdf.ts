@@ -15,6 +15,22 @@ const MARGIN = 48;
 const BODY_SIZE = 12.5;
 const LINE_H = 20;
 
+/**
+ * 표지 이미지 로드 — JPEG 우선 (pdf-lib 네이티브 지원), PNG도 지원.
+ * 2026-09: 매니페스트 템플릿이 .webp인데 embedPng만 시도해 표지가 항상 텍스트 폴백이던 버그 수정.
+ * ffmpeg로 변환한 동명 .jpg를 public/templates에 함께 배치한다.
+ */
+async function loadCoverImage(imagePath: string): Promise<Uint8Array | null> {
+  const base = imagePath.replace(/\.(webp|png|jpg|jpeg)$/i, "");
+  for (const p of [`${base}.jpg`, `${base}.jpeg`, `${base}.png`, imagePath]) {
+    try {
+      const data = await readFile(p);
+      return new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+    } catch { /* 다음 후보 */ }
+  }
+  return null;
+}
+
 let cachedFont: Uint8Array | null = null;
 
 /**
@@ -112,24 +128,37 @@ export async function generateReportPdf(opts: {
   const CREAM = rgb(0.985, 0.97, 0.94);
 
   // ── 표지 (고객이 고르지 않음: 상품별 자동 매칭 템플릿) ──
-  try {
-    const png = await readFile(opts.templatePngPath);
-    const img = await pdf.embedPng(new Uint8Array(png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength)));
-    const page = pdf.addPage([A4W, A4H]);
-    const scale = Math.max(A4W / img.width, A4H / img.height);
-    const dw = img.width * scale, dh = img.height * scale;
-    page.drawImage(img, { x: (A4W - dw) / 2, y: (A4H - dh) / 2, width: dw, height: dh });
+  // 웹 표시용 .webp 대신 PDF 임베드용 .jpg/.png를 자동 선택한다.
+  const coverPath = opts.templatePngPath
+    ? join(process.cwd(), "public", opts.templatePngPath.replace(/^[\\/]/, ""))
+    : "";
+  const coverBytes = coverPath ? await loadCoverImage(coverPath) : null;
+  if (coverBytes) {
+    try {
+      const sig = coverBytes[0] === 0x89 ? "png" : "jpg";
+      const img = sig === "png" ? await pdf.embedPng(coverBytes) : await pdf.embedJpg(coverBytes);
+      const page = pdf.addPage([A4W, A4H]);
+      const scale = Math.max(A4W / img.width, A4H / img.height);
+      const dw = img.width * scale, dh = img.height * scale;
+      page.drawImage(img, { x: (A4W - dw) / 2, y: (A4H - dh) / 2, width: dw, height: dh });
 
-    // 하단 반투명 밴드 + 이름
-    page.drawRectangle({ x: 0, y: 0, width: A4W, height: 170, color: rgb(0, 0, 0), opacity: 0.55 });
-    page.drawText(opts.userName ? `${opts.userName} 様` : "お客様", {
-      x: MARGIN, y: 108, size: 26, font: fontB, color: rgb(1, 1, 1),
-    });
-    page.drawText(opts.productName, { x: MARGIN, y: 78, size: 15, font, color: rgb(1, 1, 1) });
-    page.drawText(opts.birthText, { x: MARGIN, y: 56, size: 11, font, color: rgb(0.9, 0.9, 0.9) });
-    page.drawText("四柱推命◆ほしよみ堂の占い", { x: MARGIN, y: 30, size: 10, font, color: rgb(0.8, 0.8, 0.8) });
-  } catch {
-    // 표지 이미지 실패 시 텍스트 표지
+      // 하단 반투명 밴드 + 이름
+      page.drawRectangle({ x: 0, y: 0, width: A4W, height: 170, color: rgb(0, 0, 0), opacity: 0.55 });
+      page.drawText(opts.userName ? `${opts.userName} 様` : "お客様", {
+        x: MARGIN, y: 108, size: 26, font: fontB, color: rgb(1, 1, 1),
+      });
+      page.drawText(opts.productName, { x: MARGIN, y: 78, size: 15, font, color: rgb(1, 1, 1) });
+      page.drawText(opts.birthText, { x: MARGIN, y: 56, size: 11, font, color: rgb(0.9, 0.9, 0.9) });
+      page.drawText("四柱推命◆ほしよみ堂の占い", { x: MARGIN, y: 30, size: 10, font, color: rgb(0.8, 0.8, 0.8) });
+    } catch {
+      // 임베드 실패 시 텍스트 표지
+      const page = pdf.addPage([A4W, A4H]);
+      page.drawRectangle({ x: 0, y: 0, width: A4W, height: A4H, color: rgb(0.1, 0.1, 0.16) });
+      page.drawText(opts.userName ? `${opts.userName} 様` : "お客様", { x: MARGIN, y: A4H / 2 + 40, size: 26, font: fontB, color: rgb(1, 1, 1) });
+      page.drawText(opts.productName, { x: MARGIN, y: A4H / 2, size: 15, font, color: rgb(1, 1, 1) });
+    }
+  } else {
+    // 표지 이미지 부재 시 텍스트 표지
     const page = pdf.addPage([A4W, A4H]);
     page.drawRectangle({ x: 0, y: 0, width: A4W, height: A4H, color: rgb(0.1, 0.1, 0.16) });
     page.drawText(opts.userName ? `${opts.userName} 様` : "お客様", { x: MARGIN, y: A4H / 2 + 40, size: 26, font: fontB, color: rgb(1, 1, 1) });
