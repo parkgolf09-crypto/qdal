@@ -222,15 +222,20 @@ function ResultInner() {
   };
   void requestGpt; void gpt; void gptError;
 
-  const [payMethod, setPayMethod] = useState<"paddle" | "komoju">("komoju");
+  const [payMethod, setPayMethod] = useState<"paddle" | "komoju" | "paypal">("komoju");
 
   // 카드 전용 프로바이더: 서버에 Stripe 키가 설정돼 있으면 카드 결제를 Stripe로 라우팅
   // (STRIPE_SECRET_KEY 없으면 항상 false → 전부 KOMOJU로 결제, 기존과 동일)
   const [stripeCard, setStripeCard] = useState(false);
+  // PayPal: 서버에 PayPal 키가 설정돼 있으면 PayPal 버튼 표시 (없으면 숨김)
+  const [paypalOn, setPaypalOn] = useState(false);
   useEffect(() => {
     fetch("/api/pay-methods")
       .then((r) => r.json())
-      .then((d) => setStripeCard(Boolean(d?.stripe)))
+      .then((d) => {
+        setStripeCard(Boolean(d?.stripe));
+        setPaypalOn(Boolean(d?.paypal));
+      })
       .catch(() => setStripeCard(false));
   }, []);
 
@@ -239,7 +244,9 @@ function ResultInner() {
     setCheckout((c) => ({ ...c, loading: true, step: "ready" }));
     try {
       const stored = sessionStorage.getItem("sajuInput");
-      const res = await fetch(stripeCard ? "/api/checkout/stripe" : "/api/checkout/komoju", {
+      const endpoint =
+        payMethod === "paypal" && paypalOn ? "/api/checkout/paypal" : stripeCard ? "/api/checkout/stripe" : "/api/checkout/komoju";
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ productId, sajuInput: stored ? JSON.parse(stored) : undefined }),
@@ -340,6 +347,16 @@ function ResultInner() {
                 >
                   <span className="pay-opt-t">PayPay</span>
                   <span className="pay-opt-d">PayPayアプリでお支払い</span>
+                </button>
+                <button
+                  type="button"
+                  className={`pay-opt ${payMethod === "paypal" ? "on" : ""}`}
+                  onClick={() => setPayMethod("paypal")}
+                  aria-pressed={payMethod === "paypal"}
+                  style={{ display: paypalOn ? undefined : "none" }}
+                >
+                  <span className="pay-opt-t">PayPal</span>
+                  <span className="pay-opt-d">PayPal残高・カードでお支払い</span>
                 </button>
                 <button
                   type="button"
