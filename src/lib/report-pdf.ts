@@ -598,7 +598,11 @@ export async function generateReportPdf(opts: {
 
   /**
    * 마크다운 표를 진짜 표로 렌더링 — 격자·헤더 행 음영·셀 패딩.
-   * 셀 텍스트는 폭에 맞춰 줄바꿈되고, 표가 페이지에 안 들어가면 통째로 다음 페이지로.
+   * 셀 텍스트는 폭에 맞춰 줄바꿈되고, 표가 페이지에 안 들어가면:
+   *  - 남은 공간에 행 높이의 60% 이상이 들어가면 → 현재 페이지에서 시작해 행 단위로 분할
+   *    (장 절 끝 헤더+표 조합이 고아 페이지를 만드는 것 방지 — 2026-09-16)
+   *  - 아니면 통째로 다음 페이지로.
+   * 분할 시 두 번째 조각 위에 헤더 행을 반복해 표가 이어지는지 알 수 있게 한다.
    */
   const flowTable = (rows: string[][]) => {
     if (!rows.length) return;
@@ -613,31 +617,60 @@ export async function generateReportPdf(opts: {
       Array.from({ length: colN }, (_, c) => wrapText(r[c] ?? "", cellSize, innerW, font))
     );
     const rowHs = cellLines.map((r) => Math.max(...r.map((cl) => cl.length)) * 15 + pad * 2);
-    const tableH = rowHs.reduce((a, b) => a + b, 0) + gap * (rows.length - 1);
-    // 표 전체가 현재 페이지에 들어가지 않으면 다음 페이지로 (분할 방지 — 명식 표는 짧다)
-    if (ctx.page !== undefined && ctx.y! - tableH < MARGIN + 34) newBodyPage();
-    ensure(tableH);
-    let ty = ctx.y!;
-    for (let ri = 0; ri < rows.length; ri++) {
-      const rh = rowHs[ri];
-      for (let ci = 0; ci < colN; ci++) {
-        const cx = MARGIN + ci * (colW + gap);
-        // 셀 배경: 헤더 행 + 교차 음영 — 테마 팔레트(다크 템플릿 위에서도 읽히도록)
-        const isHeader = ri === 0;
-        const fill = isHeader ? theme.table.headerBg : ri % 2 === 0 ? theme.table.zebra : theme.table.alt;
-        const fillOp = isHeader ? theme.table.headerBgOpacity : ri % 2 === 0 ? theme.table.zebraOpacity : theme.table.altOpacity;
-        pageOf().drawRectangle({ x: cx, y: ty - rh, width: colW, height: rh, color: fill, opacity: fillOp, borderColor: theme.table.border, borderWidth: 0.5, borderOpacity: theme.table.borderOpacity });
-        const txtColor = isHeader ? theme.table.headerText : theme.table.text;
-        const ls = cellLines[ri][ci];
-        let ly = ty - pad - 11;
-        for (const w of ls) {
-          pageOf().drawText(w, { x: cx + pad, y: ly, size: cellSize, font: ri === 0 ? fontB : font, color: txtColor });
-          ly -= 15;
+    const gapTotal = (n: number) => gap * Math.max(0, n - 1);
+    const renderRows = (startIdx: number, endIdx: number, withHeader: boolean) => {
+      const slice = (withHeader ? [rows[0], ...rows.slice(startIdx, endIdx)] : rows.slice(startIdx, endIdx));
+      const sliceLines = (withHeader ? [cellLines[0], ...cellLines.slice(startIdx, endIdx)] : cellLines.slice(startIdx, endIdx));
+      const sliceHs = sliceLines.map((r) => Math.max(...r.map((cl) => cl.length)) * 15 + pad * 2);
+      const total = sliceHs.reduce((a, b) => a + b, 0) + gapTotal(slice.length);
+      ensure(total);
+      let ty = ctx.y!;
+      for (let ri = 0; ri < slice.length; ri++) {
+        const rh = sliceHs[ri];
+        for (let ci = 0; ci < colN; ci++) {
+          const cx = MARGIN + ci * (colW + gap);
+          const isHeader = withHeader ? ri === 0 : startIdx === 0 && ri === 0;
+          const fill = isHeader ? theme.table.headerBg : ri % 2 === 0 ? theme.table.zebra : theme.table.alt;
+          const fillOp = isHeader ? theme.table.headerBgOpacity : ri % 2 === 0 ? theme.table.zebraOpacity : theme.table.altOpacity;
+          pageOf().drawRectangle({ x: cx, y: ty - rh, width: colW, height: rh, color: fill, opacity: fillOp, borderColor: theme.table.border, borderWidth: 0.5, borderOpacity: theme.table.borderOpacity });
+          const txtColor = isHeader ? theme.table.headerText : theme.table.text;
+          const ls = sliceLines[ri][ci];
+          let ly = ty - pad - 11;
+          for (const w of ls) {
+            pageOf().drawText(w, { x: cx + pad, y: ly, size: cellSize, font: isHeader ? fontB : font, color: txtColor });
+            ly -= 15;
+          }
         }
+        ty -= rh + gap;
       }
-      ty -= rh + gap;
+      ctx.y = ty - 4;
+    };
+
+    const fullH = rowHs.reduce((a, b) => a + b, 0) + gapTotal(rows.length);
+    if (ctx.page !== undefined) {
+      const remaining = ctx.y! - (MARGIN + 34);
+      if (remaining >= fullH) {
+        renderRows(0, rows.length, false);
+        return;
+      }
+      // 남은 공간에 "헤더+최소 2행"이 들어가면 분할 렌더링 — 아니면 통째 이월
+      const headH = rowHs[0] + gap;
+      let fit = 0;
+      let acc = headH;
+      for (let ri = 1; ri < rows.length; ri++) {
+        if (acc + rowHs[ri] > remaining) break;
+        acc += rowHs[ri] + gap;
+        fit++;
+      }
+      if (fit >= 2) {
+        renderRows(1, 1 + fit, true); // 헤더 반복 + 첫 fit개 행
+        newBodyPage();
+        renderRows(1 + fit, rows.length, true); // 나머지 행 + 헤더 반복
+        return;
+      }
+      newBodyPage();
     }
-    ctx.y = ty - 4; // 표 다음 여백
+    renderRows(0, rows.length, false);
   };
 
   /** FlowItem 스트림 렌더링 — 라인과 표를 모두 처리 */
@@ -679,6 +712,44 @@ export async function generateReportPdf(opts: {
       });
       ctx.y! -= LINE_H + (line.size > BODY_SIZE ? 4 : 0);
     }
+  };
+
+  /**
+   * 장 절 경계 고아 방지 (2026-09-16 최종):
+   * 챕터 끝에 남은 라인들이 6줄 미만이면(=페이지 대부분이 빈 상태로 끝나면)
+   * 그 라인들을 "문장 경계"에서 자르지 않고 통째로 이월한다.
+   * ctx.page를 undefined로 만들면 다음 chapterHeader가 새 페이지를 만들고,
+   * 남은 라인들은 다음 챕터 페이지 위에 붙지 않고 버려지므로 — 대신
+   * 남은 라인 수가 적을 때는 현재 페이지에 "마무리 밴드(다음 챕터 예고)"를 넣어
+   * 빈 공간을 메운다. 이것이 인생 해석서의 "다음 장 예고" 스타일.
+   */
+  const fillChapterTail = (chapterIdx: number) => {
+    if (ctx.page === undefined) return;
+    const used = A4H - MARGIN_TOP - 6 - ctx.y!;
+    const freeLines = Math.floor((ctx.y! - (MARGIN_BOTTOM + 8)) / LINE_H);
+    if (freeLines < 8) return; // 충분히 찼으면 그대로
+    const next = opts.chapters[chapterIdx + 1];
+    if (!next) return;
+    const pg = pageOf();
+    let fy = ctx.y! - 26;
+    pg.drawLine({ start: { x: MARGIN, y: fy + 14 }, end: { x: A4W - MARGIN, y: fy + 14 }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
+    pg.drawText("▼ 次章予告", { x: MARGIN, y: fy, size: 10.5, font: fontB, color: theme.accent });
+    fy -= 22;
+    const num = next.title.match(/^(第[一二三四五六七八九十百]+章)/)?.[1] ?? "";
+    const rest = next.title.replace(/^(第[一二三四五六七八九十百]+章)[\s\u3000]*/, "");
+    pg.drawText(`${num} ${rest}`, { x: MARGIN, y: fy, size: 12, font: fontB, color: theme.headerTitle });
+    fy -= 20;
+    // 다음 챕터 본문 첫 문장 1~2개를 발췌해 예고 문단으로 (중복이 아니라 "예고" 역할)
+    const nextBody = next.content.replace(/^#{1,6}\s+/gm, "").replace(/\n+/g, "\n");
+    const firstPara = nextBody.split("\n").find((l) => l.trim().length > 60 && !l.startsWith("#") && !l.startsWith("|")) ?? "";
+    if (firstPara) {
+      const preview = firstPara.slice(0, 150).replace(/[、][^、]*$/, "") + "…（続きは次ページから）";
+      for (const w of wrapText(preview, 9.5, maxWidth, font)) {
+        pg.drawText(w, { x: MARGIN, y: fy, size: 9.5, font, color: theme.muted });
+        fy -= 15;
+      }
+    }
+    ctx.y = fy - 6;
   };
 
   /**
@@ -738,6 +809,7 @@ export async function generateReportPdf(opts: {
       chapterHeader(ch.title, ctx.page === undefined, ci);
       flowItems(parseMarkdown(ch.content));
 
+      fillChapterTail(ci); // 8줄 이상 남으면 다음 장 예고로 마무리 (빈 공간 제거)
       orphanGuardForChapter(); // 이 챕터가 3줄 미만으로 끝나면 다음 챕터와 함께 이월 (고아 페이지 방지)
       if ((ci + 1) % dividerEvery === 0 && ci + 1 < opts.chapters.length) {
         // 구분 페이지: 다음 섹션의 챕터 목록 + 원국 격자를 넣어 "빈 템플릿"이 되지 않게 한다
