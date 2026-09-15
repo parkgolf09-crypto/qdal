@@ -7,7 +7,7 @@
 import type { Chapter, PlanId } from "./types";
 import { LIGHT_CHAPTERS } from "./light";
 import { STANDARD_CHAPTERS } from "./standard";
-import { PREMIUM_CHAPTERS } from "./premium";
+import { PREMIUM_CHAPTERS_FINAL } from "./premium";
 import { SYSTEM_ROLE_BASE, SYSTEM_ROLE_PERSONAL, OUTPUT_RULES_BASE, PRODUCT_CONTEXT } from "./shared";
 
 /**
@@ -19,15 +19,17 @@ import { SYSTEM_ROLE_BASE, SYSTEM_ROLE_PERSONAL, OUTPUT_RULES_BASE, PRODUCT_CONT
 function upscaleForFull(chapters: Chapter[]): Chapter[] {
   return chapters.map((c) => ({
     ...c,
+    // 2026-09-15: 3桁区切り（2,400等）にも対応した分量スケール（1.5倍）
     wordCount: c.wordCount.replace(
-      /(\d{3})〜(\d{3,4})文字/,
-      (_, a: string, b: string) => `${Math.round(Number(a) * 1.5)}〜${Math.round(Number(b) * 1.5)}文字`
+      /(\d{1,2},)?(\d{3})〜(\d{1,2},)?(\d{3,4})文字/,
+      (_, ga: string | undefined, a: string, gb: string | undefined, b: string) =>
+        `${ga ?? ""}${Math.round(Number((ga ?? "").replace(",", "") + a) * 1.5).toLocaleString("ja-JP")}〜${gb ?? ""}${Math.round(Number((gb ?? "").replace(",", "") + b) * 1.5).toLocaleString("ja-JP")}文字`
     ),
     instruction: `${c.instruction}\n【フルパッケージ特有の上加筆要求】本プランは当サイト最上位の鑑定です。上記の分量目安を満たしたうえで、さらに別の観点から一段深い分析を加えてください。生活の具体例は2つ以上入れ、章末の行動提案は「短期（今月中）」「中期（1年以内）」の2段階で書いてください。`,
   }));
 }
 
-const FULL_CHAPTERS = upscaleForFull(PREMIUM_CHAPTERS);
+const FULL_CHAPTERS = upscaleForFull(PREMIUM_CHAPTERS_FINAL);
 import { COMPAT_CHAPTERS } from "./compatibility";
 import { BUSINESS_CHAPTERS } from "./business";
 import { MONTHLY_CHAPTERS } from "./monthly";
@@ -44,6 +46,12 @@ export interface PlanPrompt {
   chapters: Chapter[];
   /** チャプター1回あたりの最大トークン */
   maxTokensPerChapter: number;
+  /**
+   * 200ページ体制（2026-09-15）: プレミアムのみ true。
+   * 各章を「分析パート」「実践パート」の2回のAPI呼び出しに分割して生成し、
+   * 単一呼び出しの分量飽和（約1,700字/回）を回避して章あたり約4,000字を安定供給する。
+   */
+  twoPartChapters?: boolean;
   temperature: number;
   gptModel: string;
   /** plan が2人分のデータ（compat）を必要とするか */
@@ -89,7 +97,7 @@ function plan(
   nameJa: string,
   description: string,
   chapters: Chapter[],
-  opts: { model?: string; tokens?: number; needsCompat?: boolean; needsMonthCalendar?: boolean; needsYearCalendar?: boolean } = {}
+  opts: { model?: string; tokens?: number; needsCompat?: boolean; needsMonthCalendar?: boolean; needsYearCalendar?: boolean; twoPartChapters?: boolean } = {}
 ): PlanPrompt {
   return {
     id,
@@ -102,6 +110,7 @@ function plan(
     context: PRODUCT_CONTEXT[id],
     chapters,
     maxTokensPerChapter: opts.tokens ?? 2400,
+    twoPartChapters: opts.twoPartChapters ?? false,
     temperature: 0.7,
     gptModel: opts.model ?? "gpt-4o-mini",
     needsCompat: opts.needsCompat ?? false,
@@ -115,12 +124,13 @@ export const PLANS: Record<PlanId, PlanPrompt> = {
     "四柱推命の基本から性格・恋愛・仕事・金運・健康まで、20章で分かりやすく解説", LIGHT_CHAPTERS),
   standard: plan("standard", "スタンダード四柱鑑定", "スタンダード四柱鑑定（20章構成）",
     "人生の主要テーマをバランスよく深く分析する総合鑑定", STANDARD_CHAPTERS, { tokens: 2600 }),
-  premium: plan("premium", "プレミアム四柱鑑定", "プレミアム四柱鑑定（28章構成・紫微斗数付き）",
-    "大運・神殺・格局・干支関係＋紫微斗数4章を含む最高精度鑑定", PREMIUM_CHAPTERS,
-    { model: "gpt-4o", tokens: 3200 }),
-  full: plan("full", "フルパッケージ鑑定", "フルパッケージ鑑定（24章・最大構成）",
+  premium: plan("premium", "プレミアム四柱鑑定", "プレミアム四柱鑑定（30章構成・紫微斗数＋実践編付き・約200ページ）",
+    "大運・神殺・格局・干支関係＋紫微斗数4章＋実践編2章を含む最高精度鑑定", PREMIUM_CHAPTERS_FINAL,
+    // 2026-09-15: 200ページ体制 — 2分割生成（分析/実践）+ パートあたり上限
+    { model: "gpt-4o", tokens: 3600, twoPartChapters: true }),
+  full: plan("full", "フルパッケージ鑑定", "フルパッケージ鑑定（30章・最大構成・約300ページ）",
     "当サイトのすべての分析を含む最上位の完全鑑定", FULL_CHAPTERS,
-    { model: "gpt-4o", tokens: 4200 }),
+    { model: "gpt-4o", tokens: 6400 }),
   compatibility: plan("compatibility", "相性鑑定", "相性鑑定（20章構成）",
     "2人の四柱原局を比較分析する専門鑑定", COMPAT_CHAPTERS,
     { model: "gpt-4o", tokens: 2600, needsCompat: true }),

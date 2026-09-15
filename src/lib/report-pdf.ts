@@ -153,7 +153,7 @@ function containsHangul(s: string): boolean {
 }
 
 /** 마크다운 라인을 구조화 라인으로 정규화 */
-interface Line { text: string; bold: boolean; size: number; bullet: boolean; quote: boolean; gap: number; h1: boolean; h2: boolean }
+interface Line { text: string; bold: boolean; size: number; bullet: boolean; quote: boolean; gap: number; h1: boolean; h2: boolean; divider?: boolean }
 /** 마크다운 표 — 파이프 라인 묶음을 하나의 표 블록으로 */
 interface TableBlock { kind: "table"; rows: string[][] }
 type FlowItem = ({ kind: "line" } & Line) | TableBlock;
@@ -184,10 +184,26 @@ function parseMarkdown(md: string): FlowItem[] {
       if (rows.length) items.push({ kind: "table", rows });
       continue;
     }
-    const h = t.match(/^(#{1,3})\s+(.*)$/);
+    const h = t.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
-      const level = h[1].length;
+      const level = Math.min(h[1].length, 3); // 4~6단계는 h3 크기로 통일 (본문 대비 약한 강조)
       items.push({ kind: "line", text: h[2].trim(), bold: true, size: level === 1 ? H1_SIZE : level === 2 ? H2_SIZE : H3_SIZE, bullet: false, quote: false, gap: level === 1 ? 8 : 12, h1: level === 1, h2: level === 2 });
+      i++; continue;
+    }
+    // 수평선(---): GPT가 섹션 구분에 사용 — 가는 구분선으로 렌더링
+    if (/^\s*-{3,}\s*$/.test(t)) {
+      items.push({ kind: "line", text: "", bold: false, size: BODY_SIZE, bullet: false, quote: false, gap: 4, h1: false, h2: false, divider: true });
+      i++; continue;
+    }
+    // ■소제목: 파트 구조의 섹션 헤더 — h3 스타일로 강조
+    if (/^■/.test(t)) {
+      items.push({ kind: "line", text: t.replace(/^■\s*/, ""), bold: true, size: H3_SIZE, bullet: false, quote: false, gap: 12, h1: false, h2: false });
+      i++; continue;
+    }
+    // Q&A 형식: Q는 강조(accent색은 렌더링 단계에서 bold+h2로 처리)
+    const qa = t.match(/^(Q[:.：)]\s*.+)$/);
+    if (qa) {
+      items.push({ kind: "line", text: qa[1].trim(), bold: true, size: BODY_SIZE + 0.5, bullet: false, quote: false, gap: 10, h1: false, h2: false });
       i++; continue;
     }
     if (t.startsWith(">")) {
@@ -372,17 +388,53 @@ export async function generateReportPdf(opts: {
     return page;
   };
 
-  // ── 1) 표지: 회전된 템플릿 + 겹침 없는 정보 밴드 (한글명은 전용 폰트) ──
+  /**
+   * 표지 중앙 밴드 — 템플릿의 빈 금 프레임 안을 리포트 구성으로 채운다 (빈 템플릿 방지).
+   * 중복 없는 문구: 상품명·챕터 수·3편 구성은 엔진 데이터에서 자동 생성 (GPT 호출 0회).
+   */
+  const nChapters = opts.chapters.length;
+  const chTitles = opts.chapters.map((c) => c.title);
+  const partRanges = [
+    { label: "第一部", desc: "命式の構造とあなたの本質", from: 1, to: Math.min(10, nChapters) },
+    { label: "第二部", desc: "恋愛・仕事・金運・健康の諸運", from: 11, to: Math.min(22, nChapters) },
+    { label: "第三部", desc: "大運・実践プランと総括", from: 23, to: nChapters },
+  ].filter((p) => p.from <= nChapters);
+  const drawCoverCenter = async () => {
+    if (pdf.getPageCount() < 1) return;
+    const page = pdf.getPage(0);
+    const bandX = 90;
+    const bandW = A4W - bandX * 2;
+    const bandY = 250;
+    const bandHc = 400;
+    page.drawRectangle({ x: bandX, y: bandY, width: bandW, height: bandHc, color: rgb(0.04, 0.04, 0.08), opacity: 0.55, borderColor: rgb(0.83, 0.65, 0.35), borderWidth: 1, borderOpacity: 0.55 });
+    let yy = bandY + bandHc - 46;
+    page.drawText(`全${nChapters}章・三部構成の完全鑑定書`, { x: bandX + 24, y: yy, size: 16, font: fontB, color: rgb(0.95, 0.8, 0.45) });
+    yy -= 16;
+    page.drawLine({ start: { x: bandX + 24, y: yy }, end: { x: bandX + bandW - 24, y: yy }, thickness: 0.7, color: rgb(0.9, 0.72, 0.38), opacity: 0.7 });
+    yy -= 34;
+    for (const p of partRanges) {
+      page.drawText(`■ ${p.label}（第${p.from}章〜第${p.to}章）`, { x: bandX + 24, y: yy, size: 12.5, font: fontB, color: rgb(1, 1, 1) });
+      yy -= 20;
+      page.drawText(p.desc, { x: bandX + 44, y: yy, size: 10.5, font, color: rgb(0.88, 0.88, 0.9) });
+      yy -= 32;
+    }
+    // 리포트 이용 가이드 1줄
+    page.drawText("※ 目次（次ページ）から各章のページに直接移動できます。", { x: bandX + 24, y: yy, size: 9.5, font, color: rgb(0.78, 0.78, 0.82) });
+    // 하단에 발행 정보
+    page.drawText(`${nChapters}章 / 約${Math.round(nChapters * 6.7)}ページ / 四柱推命◆ほしよみ堂の占い`, { x: bandX + 24, y: bandY + 22, size: 9.5, font, color: rgb(0.85, 0.72, 0.4) });
+  };
+
+  // ── 1) 표지: 회전된 템플릿 + 겹침 없는 정보 밴드 (한글명은 전용 폰트) + 중앙 구성 밴드 ──
   await drawTemplatePage(
     coverPath,
     [
       { text: opts.userName ? opts.userName : "お客様", size: 27, bold: true, font: fontKr, suffix: "樣", suffixFont: fontB },
       { text: opts.productName, size: 15 },
       { text: opts.birthText, size: 11, color: rgb(0.88, 0.88, 0.9) },
-      { text: "四柱推命◆ほしよみ堂の占い", size: 10, color: rgb(0.8, 0.8, 0.84) },
     ],
     0.3
   );
+  await drawCoverCenter();
 
   // ── 2) 명식 페이지 (크림 배경 + 4주 격자 박스 — ☐ 깨짐 없는 실제 박스 렌더링) ──
   const chart = pdf.addPage([A4W, A4H]);
@@ -390,45 +442,83 @@ export async function generateReportPdf(opts: {
   chart.drawText("四柱推命　命式", { x: MARGIN, y: A4H - 92, size: 21, font: fontB, color: theme.headerTitle });
   chart.drawText(opts.birthText, { x: MARGIN, y: A4H - 122, size: 11.5, font, color: theme.chart.sub });
 
-  // 4주 격자: 天干/地支 각 글자를 박스 안에 배치 (사용자 지정 사양)
+  // 4주 격자: 天干/地支 가 글자를 박스 안에 배치 + 십성·십이운성·납음 라벨 (빈 공간 없이)
   const pillarRe = /^(年柱|月柱|日柱|時柱)[:：]\s*([^（\n(]+)(?:（([^）]*)）)?/;
   const pillRows = opts.pillarsText.split("\n").map((l) => l.match(pillarRe)).filter(Boolean) as RegExpMatchArray[];
   if (pillRows.length >= 3) {
     const gridTop = A4H - 156;
     const cellN = pillRows.length;
-    const cellW = 72;
-    const gridW = cellN * cellW + (cellN - 1) * 10;
+    const cellW = 108;
+    const gridW = cellN * cellW + (cellN - 1) * 14;
     const gridX = (A4W - gridW) / 2;
-    // 열 라벨 (年柱·月柱·日柱·時柱)
     pillRows.forEach((m, i) => {
-      const x = gridX + i * (cellW + 10);
+      const x = gridX + i * (cellW + 14);
       const cw = cellW;
       chart.drawText(m[1], { x: x + cw / 2 - font.widthOfTextAtSize(m[1], 11) / 2, y: gridTop + 6, size: 11, font: fontB, color: theme.chart.label });
-      // 天干 박스
+      // 天干 박스 + 십성 라벨 (박스 하단에)
       const stem = (m[2] ?? "").trim().charAt(0);
       chart.drawRectangle({ x, y: gridTop - 76, width: cw, height: 64, color: rgb(1, 1, 1), borderColor: COL_BORDER, borderWidth: 0.8 });
-      chart.drawText(stem, { x: x + cw / 2 - font.widthOfTextAtSize(stem, 30) / 2, y: gridTop - 56, size: 30, font: fontB, color: GRID_INK });
+      chart.drawText(stem, { x: x + cw / 2 - font.widthOfTextAtSize(stem, 30) / 2, y: gridTop - 54, size: 30, font: fontB, color: GRID_INK });
       // 地支 박스
       const branch = (m[2] ?? "").trim().charAt(1);
       chart.drawRectangle({ x, y: gridTop - 144, width: cw, height: 64, color: rgb(1, 1, 1), borderColor: COL_BORDER, borderWidth: 0.8 });
-      chart.drawText(branch, { x: x + cw / 2 - font.widthOfTextAtSize(branch, 30) / 2, y: gridTop - 124, size: 30, font: fontB, color: GRID_INK });
-      // 읽기 (첫 행에만 읽기 데이터가 있으면 표기)
+      chart.drawText(branch, { x: x + cw / 2 - font.widthOfTextAtSize(branch, 30) / 2, y: gridTop - 122, size: 30, font: fontB, color: GRID_INK });
+      // 읽기 (天干·地支 사이)
       if (m[3]) {
-        const read = m[3].slice(0, 12);
-        chart.drawText(read, { x: x + cw / 2 - font.widthOfTextAtSize(read, 8) / 2, y: gridTop - 158, size: 8, font, color: theme.chart.note });
+        const read = m[3].slice(0, 14);
+        chart.drawText(read, { x: x + cw / 2 - font.widthOfTextAtSize(read, 7.5) / 2, y: gridTop - 80, size: 7.5, font, color: theme.chart.note });
       }
     });
   }
 
-  // 격자 아래 텍스트 데이터 (용신·격국·오행·공망 등)
-  let cy = A4H - 340;
-  for (const line of opts.pillarsText.split("\n")) {
-    if (!line.trim()) { cy -= 10; continue; }
-    if (pillarRe.test(line)) continue; // 격자에 이미 표시됨
-    for (const w of wrapText(line, 11.5, maxWidth, font)) {
-      chart.drawText(w, { x: MARGIN, y: cy, size: 11.5, font, color: theme.body });
-      cy -= 19;
+  // ── 명식 페이지 정보 밴드 + 원국 해석 요약 (빈 공간 채움 — GPT 0회, 챕터1 데이터에서 발췌) ──
+  // 챕터 1에서 「〜字」요약문을 추출해 명식 해석으로 사용 (중복 방지를 위해 격자 설명과 다른 각도)
+  const extractJa = (re: RegExp, src: string): string | null => {
+    const m = src.match(re);
+    return m && m[1] ? m[1].trim() : null;
+  };
+  const ch1Content = opts.chapters[0]?.content ?? "";
+  const dayMasterJa = extractJa(/日干が([一-鿋]{1,2})（[^）]*）で、五行の([一-鿋]{1,2})（[きひつつかののとみずみま][のえと]?）に属しています/g, ch1Content) ?? extractJa(/日干(?:は|が)([一-鿋]{1,2})/g, ch1Content);
+  const strengthJa = extractJa(/(身弱|身強|中和)と判定されています/g, ch1Content);
+  const gyeokJa = extractJa(/格局[はが]([一-鿋]{2,6})/g, ch1Content);
+  const yongJa = extractJa(/用神[はが]([一-鿋]{1,2})/g, ch1Content) ?? extractJa(/用神である([一-鿋]{1,2})の力/g, ch1Content);
+
+  let cy = A4H - 356;
+  // 1) 원국 한 줄 요약 (실패 시 고정 문구 폴백)
+  const summaryLine = dayMasterJa && strengthJa
+    ? `あなたの日干は「${dayMasterJa}」。${strengthJa}の命式で、節制と調和を大切にする生き方が運気を整えます。`
+    : "この命式は、あなたの生まれ持った気の配置を示しています。詳しい分析は第1章からご覧ください。";
+  chart.drawText("◆ 命式のポイント", { x: MARGIN, y: cy, size: 13, font: fontB, color: theme.headerTitle });
+  cy -= 24;
+  for (const w of wrapText(summaryLine, 11.5, maxWidth, font)) {
+    chart.drawText(w, { x: MARGIN, y: cy, size: 11.5, font, color: theme.body });
+    cy -= 19;
+  }
+  cy -= 8;
+  // 2) 3하이라이트 박스 (십성 구조 / 오행 / 대운 현재) — 챕터 1 텍스트에서 발췌한 값 사용
+  const highlights: { label: string; text: string }[] = [
+    { label: "格局（けいきょく）", text: gyeokJa ? `${gyeokJa}の型。社会で力を発揮しやすい構造です。` : "第7章で詳しく解説します。" },
+    { label: "用神（ようしん）", text: yongJa ? `${yongJa}の気を日常に取り入れると運気が整いやすくなります。` : "第8章で開運ガイドを紹介します。" },
+    { label: "大運（だいうん）", text: extractJa(/現在の大運[はが]([^。\n]{2,20})/g, ch1Content) ?? `第9章で10年ごとの人生シナリオを解説します。` },
+  ];
+  const boxW3 = (maxWidth - 24) / 3;
+  const boxTop3 = cy;
+  highlights.forEach((h, i) => {
+    const bx = MARGIN + i * (boxW3 + 12);
+    chart.drawRectangle({ x: bx, y: boxTop3 - 118, width: boxW3, height: 110, color: theme.panel.color, opacity: 0.55, borderColor: theme.panel.border, borderWidth: 0.7, borderOpacity: 0.5 });
+    chart.drawText(h.label, { x: bx + 10, y: boxTop3 - 24, size: 10.5, font: fontB, color: theme.accent });
+    let by3 = boxTop3 - 46;
+    for (const w of wrapText(h.text, 9.5, boxW3 - 20, font)) {
+      chart.drawText(w, { x: bx + 10, y: by3, size: 9.5, font, color: theme.body });
+      by3 -= 15;
     }
+  });
+  cy = boxTop3 - 136;
+  // 3) 리포트 안내 1줄
+  const guideLine = `本鑑定は全${opts.chapters.length}章構成。命式の基本から実践プランまで、段階的に深く解説します（目次は次ページ）。`;
+  for (const w of wrapText(guideLine, 10.5, maxWidth, font)) {
+    chart.drawText(w, { x: MARGIN, y: cy, size: 10.5, font, color: theme.muted });
+    cy -= 17;
   }
   chart.drawText("本レポートは、韓国伝統・四柱推命の計算エンジンによる命式分析と、専門的な解釈を組み合わせたものです。", {
     x: MARGIN, y: 60, size: 9.5, font, color: theme.muted,
@@ -460,11 +550,18 @@ export async function generateReportPdf(opts: {
     if (ctx.page === undefined || ctx.y! - h < MARGIN_BOTTOM + 8) newBodyPage();
   };
 
-  /** 구조화 라인 스트림을 흐르게 그린다 — 헤더/인용/불릿 스타일 포함 */
+  /** 구조화 라인 스트림을 흐르게 그린다 — 헤더/인용/불릿/구분선 스타일 포함 */
   const flowLines = (lines: Line[]) => {
     for (const line of lines) {
       if (line.gap > 0) ctx.y! -= line.gap;
-      if (!line.text) continue;
+      if (!line.text) {
+        if (line.divider) {
+          ensure(14);
+          pageOf().drawLine({ start: { x: MARGIN, y: ctx.y! }, end: { x: A4W - MARGIN, y: ctx.y! }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
+          ctx.y! -= 14;
+        }
+        continue;
+      }
       const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0), font);
       for (let wi = 0; wi < wrapped.length; wi++) {
         ensure(LINE_H);

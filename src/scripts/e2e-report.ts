@@ -176,10 +176,11 @@ async function runProduct(productId: string, opts: { personB?: boolean; sendEmai
     genMs: Date.now() - t0,
   };
 
-  // 저장 (premium/full 비교용)
+  // 저장 (premium/full 비교용) — PDF도 함께 저장해 레이아웃 검증 가능하게
   const { mkdirSync, writeFileSync } = await import("node:fs");
   mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(join(OUT_DIR, `${productId}.json`), JSON.stringify({ ...r, chapters: report.chapters }, null, 2));
+  writeFileSync(join(OUT_DIR, `${productId}.pdf`), pdf);
   return r;
 }
 

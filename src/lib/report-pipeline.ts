@@ -414,11 +414,13 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
         .replace(/\n{3,}/g, "\n\n")
         .replace(/[ \t]{2,}/g, " ")
         .trim();
-    const CHAR_LIMIT: Record<string, number> = { light: 900, standard: 1200, premium: 1500, full: 2000 };
+    // 2026-09-15: 200ページ体制 — 上限切断は廃止（GPTの分量目安を信頼）。
+    // GPTが極端に暴走した場合の安全弁として、plan別の「最大」上限のみ残す（2倍超は想定外）。
+    const SAFETY_CAP: Record<string, number> = { light: 2000, standard: 2600, premium: 6000, full: 9000 };
     const enforceCharLimit = (text: string, plan: string): string => {
-      const limit = CHAR_LIMIT[plan] ?? 1200;
+      const limit = SAFETY_CAP[plan] ?? 2600;
       if (text.length <= limit) return text;
-      // 마지막 문장 경계에서 자른다 (문장 중간 절단 방지)
+      // 最終文の境界で切る（文の途中切断の回避）
       const trimmed = text.substring(0, limit);
       const lastPeriod = Math.max(trimmed.lastIndexOf("。"), trimmed.lastIndexOf("！"), trimmed.lastIndexOf("？"));
       return lastPeriod > limit * 0.5 ? trimmed.substring(0, lastPeriod + 1) : trimmed;

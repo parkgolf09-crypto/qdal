@@ -151,10 +151,31 @@ export function dynamicEvidence(chapterTitle: string, data: unknown): string[] {
   return req;
 }
 
-/** QC: 章としての最小分量 */
+/**
+ * QC: 章としての最小分量 — 200ページ体制に合わせて引き上げ。
+ * 第2試行の再書き直し要求（retryNote）は分量不足の主原因として機能するため、
+ * 下限を plan の目安下限の約85%に置く（軽い不足は許容し、極端な不足だけやり直させる）。
+ */
 function tooShort(content: string, min = 350): boolean {
   return content.trim().length < min;
 }
+
+/** plan별의 최소 분량（目安下限の約80%）— 極端な不足のみ再生成対象 */
+const MIN_CHARS_BY_PLAN: Record<string, number> = {
+  light: 900, standard: 2400,
+  premium: 3200, // 30章・目安4,400字の約73%（实测最小3,537字）
+  full: 4200, compatibility: 500, business: 500, monthly: 500, yearly: 500,
+};
+
+/**
+ * 2026-09-15: ページ数ティア（ライト約50頁/スタンダード約120頁/プレミアム約200頁）の
+ * 章あたり目標文字数。複数パート生成の発動判定（target×0.72 / ×0.95）に使用する。
+ * 实測: 単一呼出は約1,700字で飽和 → 目標がそれを超えるプランのみパート2/3が補う。
+ */
+const TARGET_CHARS_BY_PLAN: Record<string, number> = {
+  light: 1400, standard: 3300, premium: 4400,
+  full: 6400, compatibility: 700, business: 700, monthly: 700, yearly: 700,
+};
 
 /**
  * レート制限(429)・一時的エラー(5xx)の指数バックオフ再試行。
@@ -276,7 +297,7 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
         const reasons: string[] = [];
         if (missing.length) reasons.push(`必須データ「${missing.join("・")}」の引用漏れ（データと異なる値を書いていれば修正）`);
         for (const defect of outputDefects(content)) reasons.push(defect);
-        if (tooShort(content)) reasons.push("分量不足");
+        if (tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500)) reasons.push("分量不足");
         const dupes = duplicatedSentences(content);
         if (dupes.length) reasons.push(`同一文の重複（${dupes.slice(0, 2).join("・")}等）`);
         retryNote = normalizeSajuNotation(`【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
@@ -324,11 +345,96 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
       totalOutputTokens += completion.usage?.completion_tokens ?? 0;
       content = completion.choices[0]?.message?.content?.trim() ?? "";
 
+      // ── 2026-09-15: ページ数ティア — 「実践パート」を第2呼び出しで追加 ──
+      // 単一呼び出しは約1,700字で飽和するため、分析パートとは独立の指示（場面描写＋行動）で
+      // 追加生成し連結する。planの目標文字数の72%に届かない場合のみ発動（コスト抑制）。
+      const targetChars = TARGET_CHARS_BY_PLAN[planDef.id] ?? 1400;
+      if (planDef.twoPartChapters && content.length < Math.round(targetChars * 0.72)) {
+        const part2Note = `${content.slice(-600)}
+【上記は本章の分析パートです。続けて「実践パート」を書いてください】
+- 小見出し「■この分析を日常で使う」から始める
+- 分析パートで触れた干支・十神の気を、朝の準備・仕事の進め方・休日の過ごし方・人付き合いの4つの場面に落とし込む（各場面120字以上、データ引用を含める）
+- 「今週から始める3つの小さな一歩」を番号付きで（各行動に章の分析との根拠を1文ずつ）
+- 最後に分析パートと重複しない新しい視点のまとめを4行
+- 合計1,200〜1,600字。箇条書きは半分まで`;
+        const user2 = buildUserPrompt({
+          userName,
+          chapterIndex: i,
+          totalChapters: planDef.chapters.length,
+          chapterBlock: `## ${chapter.title}（実践パート）\n（分量の目安: 1,200〜1,600文字）`,
+          dataText,
+          prevSummary: "",
+          retryNote: part2Note,
+        });
+        try {
+          const completion2 = await createWithBackoff(openai, {
+            model: planDef.gptModel,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: user2 },
+            ],
+            temperature: planDef.temperature,
+            top_p: 0.9,
+            max_tokens: planDef.maxTokensPerChapter,
+          });
+          totalTokens += completion2.usage?.total_tokens ?? 0;
+          totalInputTokens += completion2.usage?.prompt_tokens ?? 0;
+          totalOutputTokens += completion2.usage?.completion_tokens ?? 0;
+          const part2 = completion2.choices[0]?.message?.content?.trim() ?? "";
+          if (part2.length >= 400) content = `${content}\n\n${part2}`;
+        } catch {
+          // 実践パートが失敗しても分析パートで章を成立させる
+        }
+      }
+
+      // ── 2026-09-15: ページ数ティア — 第3パート「深掘りQ&A」 ──
+      // 目標の95%に届かない章のみ追加生成（コスト最適化）。
+      if (planDef.twoPartChapters && content.length < Math.round(targetChars * 0.95)) {
+        const part3Note = `${content.slice(-500)}
+【上記は本章の「分析パート」「実践パート」です。続けて「深掘りQ&Aパート」を書いてください】
+- 小見出し「■よくある疑問と回答」から始める
+- この章のテーマについて読者が抱きやすい疑問を4つ取り上げ、Q（疑問）/A（回答）形式で書く
+- 各回答は200〜300字。必ず命式データの干支・十神を1つ以上引用し、前のパートと重複しない切り口で答える
+- 「Q: 〜について / A: 〜」の形式を厳守（QとAを別段落に）
+- 合計1,000〜1,400字`;
+        const user3 = buildUserPrompt({
+          userName,
+          chapterIndex: i,
+          totalChapters: planDef.chapters.length,
+          chapterBlock: `## ${chapter.title}（深掘りQ&Aパート）\n（分量の目安: 1,000〜1,400文字）`,
+          dataText,
+          prevSummary: "",
+          retryNote: part3Note,
+        });
+        try {
+          const completion3 = await createWithBackoff(openai, {
+            model: planDef.gptModel,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: user3 },
+            ],
+            temperature: planDef.temperature,
+            top_p: 0.9,
+            max_tokens: planDef.maxTokensPerChapter,
+          });
+          totalTokens += completion3.usage?.total_tokens ?? 0;
+          totalInputTokens += completion3.usage?.prompt_tokens ?? 0;
+          totalOutputTokens += completion3.usage?.completion_tokens ?? 0;
+          const part3 = completion3.choices[0]?.message?.content?.trim() ?? "";
+          if (part3.length >= 350) content = `${content}\n\n${part3}`;
+        } catch {
+          // 深掘りパートが失敗しても既存パートで章を成立させる
+        }
+      }
+
+      // 200ページ体制: 結合後にマークダウン見出し記号を除去（■小見出しは残す）
+      content = content.replace(/^#{1,6}\s+/gm, "").replace(/^#{1,6}/gm, "").trim();
+
       // QC合格なら即採用（ハングル・簡体字・空括弧・デバッグ用語・引用漏れ・分量不足・文重複を検査）
       // 2026-09-15: 引用検査が requiredAll (実エンジン判定値 포함)로 확장 — 격국·대운·신살 위조 차단
       const defects = outputDefects(content);
       const evidenceOk = missingEvidence(content, requiredAll).length === 0;
-      const lengthOk = !tooShort(content);
+      const lengthOk = !tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500);
       // 章間での文の使い回しを防ぐ: これまでの確定章と同じ12字以上の文があれば不合格
       const acceptedText = results.map((r) => r.content).join("\n");
       const crossDupes = duplicatedSentences(content + "\n" + acceptedText).filter(
