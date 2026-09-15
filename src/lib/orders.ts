@@ -93,6 +93,7 @@ interface PaymentOrderRow {
   created_at: string;
   paid_at: string | null;
   transaction_id: string | null;
+  issued_at?: string | null;
 }
 
 function rowToOrder(r: PaymentOrderRow): Order {
@@ -106,6 +107,7 @@ function rowToOrder(r: PaymentOrderRow): Order {
     createdAt: r.created_at,
     paidAt: r.paid_at ?? undefined,
     transactionId: r.transaction_id ?? undefined,
+    issuedAt: r.issued_at ?? undefined,
   };
 }
 
@@ -137,7 +139,9 @@ export async function createOrder(o: Omit<Order, "createdAt" | "status">): Promi
         method: order.method,
         price_jpy: order.price,
         status: "pending",
-        saju_input: order.sajuInput ?? null,
+        // 프라이버시(2026-09-15): 생년월일·이름 등 주문서 내용은 DB에 저장하지 않는다.
+        // 사주 데이터는 발행 시점에 클라이언트 세션→서버 메모리로만 흐른다.
+        saju_input: null,
       }),
     });
     if (!res.ok && res.status !== 409) {

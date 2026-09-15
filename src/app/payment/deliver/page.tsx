@@ -3,6 +3,18 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+/**
+ * 결제 후 리포트 수령 페이지 (2026-09-15 리팩터링)
+ *
+ * 이전: /api/report-pdf 동기 호출 — 1~3분간 로딩 유지, 탭을 닫으면 발행도 유실.
+ * 이후: POST /api/report-issuance 즉시 시작 → 백그라운드에서 GPT 생성·PDF·이메일 진행
+ *      → GET /api/report-issuance?order=... 폴링으로 완료(issuedAt) 확인
+ *      → 완료 후 /api/report-pdf를 1회 호출해 화면 열람용 PDF/본문 수신
+ *        (발행 claim은 이미 백그라운드가 가져갔으므로 이 호출은 PDF 없이 본문만 돌려준다)
+ *
+ * 고객이 탭을 닫아도: 백그라운드 생성은 계속되고 PDF는 이메일로 발송된다.
+ */
+
 interface ChapterView {
   chapterId: string;
   chapterTitle: string;
@@ -39,61 +51,94 @@ function DeliverInner() {
     setError("");
 
     try {
-      // 1) 세션에서 사주 데이터 복원
+      // 1) 세션에서 사주 데이터 복원 (전송 전용 — 서버 저장 없음)
       const stored = sessionStorage.getItem("sajuResult");
       if (!stored) throw new Error("鑑定データがありません。最初から入力してください。");
       const payload = JSON.parse(stored);
-      // productId를 그대로 보내면 서버가 상품별 플랜(챕터/프롬프트)을 자동 매칭
       const productId = sessionStorage.getItem("sajuProduct") ?? "saju-light";
       const sajuInput = JSON.parse(sessionStorage.getItem("sajuInput") ?? "{}");
       const name = (sessionStorage.getItem("sajuUserName") ?? userName).trim();
       if (name && !userName) setName(name);
 
+      // 2) 백그라운드 발행 시작 — 응답은 즉시 온다 (생성은 서버 백그라운드)
+      setStatus("鑑定レポートの作成を開始しました...");
+      const startRes = await fetch("/api/report-issuance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId,
+          email,
+          orderId,
+          userName: name || userName,
+          saju: payload.saju,
+          gender: sajuInput.gender ?? "남",
+        }),
+      });
+      const startData = await startRes.json().catch(() => ({}));
+      if (!startRes.ok) throw new Error(sanitizeJaError(String(startData.error ?? "レポート生成の開始に失敗しました")));
+
+      // 3) 폴링 — issuedAt이 설정될 때까지 (백그라운드 생성 완료 신호)
       setStatus("章ごとの鑑定文を作成しています（全体で1〜3分ほどかかります）...");
-      // 진행 상황 표시 (챕터 수는 상품별 20~24)
-      const planSizes: Record<string, number> = {
-        "saju-light": 20, "saju-standard": 20, "saju-wealth": 20, "saju-monthly": 20,
-        "saju-yearly": 20, "saju-compat": 20, "saju-premium": 24, "saju-full": 24,
-      };
-      const total = planSizes[productId] ?? 20;
+      const total = 20;
       let done = 0;
       const timer = setInterval(() => {
         done = Math.min(done + 1, total - 1);
         setProgress(`${done} / ${total} 章が完成...`);
       }, 6000);
-
+      const pollStart = Date.now();
+      let issued = false;
       try {
-        const res = await fetch("/api/report-pdf", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            productId,
-            saju: payload.saju,
-            yongSin: payload.yongSin,
-            yearlyLuck: payload.yearlyLuck,
-            gender: sajuInput.gender ?? "남",
-            userName: name || userName,
-            email,
-            orderId,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(sanitizeJaError(String(data.error ?? "レポート生成エラー")));
-
-        // 챕터 해석 본문을 화면에 표시 (결제 후 즉시 열람)
-        setChapters((data.chaptersFull ?? []) as ChapterView[]);
-
-        // PDF 다운로드 링크 생성
-        const bytes = Uint8Array.from(atob(data.pdfBase64), (c) => c.charCodeAt(0));
-        const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
-        setPdfUrl(URL.createObjectURL(blob));
-        setStatus(
-          `鑑定レポートが完成しました。${data.emailSent ? `${email} 宛にPDFを送信しました。` : `（メール送信: ${data.emailReason ?? "未送信"}）`}`
-        );
-        setState("done");
+        while (Date.now() - pollStart < 6 * 60 * 1000) {
+          await new Promise((r) => setTimeout(r, 6000));
+          const pr = await fetch(`/api/report-issuance?order=${encodeURIComponent(orderId)}`, { cache: "no-store" });
+          if (pr.ok) {
+            const pj = await pr.json();
+            if (pj.issuedAt) {
+              issued = true;
+              break;
+            }
+          }
+        }
       } finally {
         clearInterval(timer);
       }
+
+      // 4) 완료 — 화면 열람용 본문·PDF 수신 (claim은 백그라운드가 이미 가져감 → 재발행 아님)
+      if (!issued) {
+        // 6분 초과: 백그라운드는 계속 진행 중일 수 있다 — 이메일 안내로 전환
+        setStatus(
+          `レポート作成に時間がかかっています。完成次第、${email} 宛にPDFをお送りします。このページは閉じていただいて構いません。`
+        );
+        setState("done");
+        return;
+      }
+      const res = await fetch("/api/report-pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId,
+          saju: payload.saju,
+          gender: sajuInput.gender ?? "남",
+          userName: name || userName,
+          email,
+          orderId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(sanitizeJaError(String(data.error ?? "レポートの取得に失敗しました")));
+
+      setChapters((data.chaptersFull ?? []) as ChapterView[]);
+
+      // 백그라운드가 PDF를 이미 이메일로 보냈으므로 화면용 재생성 PDF가 오면 표시
+      if (data.pdfBase64) {
+        const bytes = Uint8Array.from(atob(data.pdfBase64), (c) => c.charCodeAt(0));
+        const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+        setPdfUrl(URL.createObjectURL(blob));
+      }
+      setStatus(
+        `鑑定レポートが完成しました。${data.emailSent !== false ? `${email} 宛にPDFを送信しました。` : `（メール送信: ${data.emailReason ?? "未送信"}）`}`
+      );
+      setState("done");
     } catch (e) {
       setError(sanitizeJaError(e instanceof Error ? e.message : "エラー"));
       setState("error");
@@ -101,8 +146,11 @@ function DeliverInner() {
   };
 
   return (
-    <div className="wrap">        <h1>鑑定レポートの受け取り</h1>
-      <p className="sub">表紙にお名前が入る鑑定レポート（PDF保存版）を発行し、このページ上で表示、ならびにご入力のメールアドレスへお送りします。</p>
+    <div className="wrap">
+      <h1>鑑定レポートの受け取り</h1>
+      <p className="sub">
+        表紙にお名前が入る鑑定レポート（PDF保存版）を発行し、このページ上で表示、ならびにご入力のメールアドレスへお送りします。作成はサーバー側で行われるため、このページを閉じても送信は続行されます。
+      </p>
 
       {state === "form" && (
         <div className="card">
@@ -120,8 +168,10 @@ function DeliverInner() {
         <div className="card">
           <div className="spin" />
           <p>{status}</p>
-          <p className="prog">{progress}</p>
-          <p className="note">章ごとに鑑定文を作成するため、少し時間がかかります。このページを閉じないでください。</p>
+        <p className="prog">{progress}</p>
+          <p className="note">
+            作成はサーバー側で進行しています。仮にこのページを閉じても、完成次第メールでお送りします。
+          </p>
         </div>
       )}
 

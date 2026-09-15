@@ -80,8 +80,30 @@ create index if not exists idx_payment_orders_issued
   on public.payment_orders (issued_at);
 
 -- ────────────────────────────────────────────────────────────
--- 확인 쿼리 (Run 후 아래를 드래그 실행해 3줄 모두 OK면 완료):
+-- [4] 프라이버시 정화 (2026-09-15) — "주문서 내용은 저장하지 않는다"
+--     기존에 저장된 생년월일·출생시간·사주 기둥·격국을 전부 삭제하고 컬럼 자체를 제거.
+--     남는 것: 이메일·상품명·티어·결제/발행 상태·토큰·비용·PDF 통계 (운영 통계만)
+--     payment_orders.saju_input(생년월일 jsonb)도 전부 null로 정화 (컬럼은 유지 — 코드가 null만 기록)
+-- ────────────────────────────────────────────────────────────
+update public.orders set
+  birth_date = null,
+  birth_hour = null,
+  pillars    = null,
+  gyeok_guk  = null;
+
+alter table public.orders drop column if exists birth_date;
+alter table public.orders drop column if exists birth_hour;
+alter table public.orders drop column if exists pillars;
+alter table public.orders drop column if exists gyeok_guk;
+
+update public.payment_orders set saju_input = null where saju_input is not null;
+
+-- ============================================================
+-- 확인 쿼리 (Run 후 아래를 드래그 실행해 모두 OK면 완료):
 --   select count(*) from public.orders;
 --   insert into public.customer_emails (email, source) values ('sql-check@example.com','check') returning email;
 --   select issued_at is null as ok from public.payment_orders limit 1;
+--   select column_name from information_schema.columns
+--     where table_schema='public' and table_name='orders'
+--       and column_name in ('birth_date','birth_hour','pillars','gyeok_guk');  -- 0행이면 정화 완료
 -- ============================================================
