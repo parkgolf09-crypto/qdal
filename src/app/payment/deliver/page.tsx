@@ -4,15 +4,14 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 /**
- * 결제 후 리포트 수령 페이지 (2026-09-15 리팩터링)
+ * 결제 후 리포트 수령 페이지 (2026-09-15 v3)
  *
- * 이전: /api/report-pdf 동기 호출 — 1~3분간 로딩 유지, 탭을 닫으면 발행도 유실.
- * 이후: POST /api/report-issuance 즉시 시작 → 백그라운드에서 GPT 생성·PDF·이메일 진행
- *      → GET /api/report-issuance?order=... 폴링으로 완료(issuedAt) 확인
- *      → 완료 후 /api/report-pdf를 1회 호출해 화면 열람용 PDF/본문 수신
- *        (발행 claim은 이미 백그라운드가 가져갔으므로 이 호출은 PDF 없이 본문만 돌려준다)
- *
- * 고객이 탭을 닫아도: 백그라운드 생성은 계속되고 PDF는 이메일로 발송된다.
+ * 경로 A(기본): /api/report-pdf 동기 생성 — 서버 maxDuration=300과 같은 데드라인.
+ *   성공 시 화면 열람 + PDF 다운로드 + 이메일 발송이 한 번에 끝난다.
+ * 경로 B(폴백): 동기 요청이 끊기면(타임아웃/네트워크/탭 닫힘 직전)
+ *   sendBeacon/keepalive로 /api/report-issuance에 백그라운드 재시작을 지시 —
+ *   페이지가 닫혀도 서버가 생성을 계속해 이메일로 PDF를 발송한다.
+ * 409(이미 발행됨)는 실패가 아니라 "이미 메일 발송됨" 안내로 성공 처리한다.
  */
 
 interface ChapterView {
@@ -60,24 +59,18 @@ function DeliverInner() {
       const name = (sessionStorage.getItem("sajuUserName") ?? userName).trim();
       if (name && !userName) setName(name);
 
-      // 2) 백그라운드 발행 시작 — 응답은 즉시 온다 (생성은 서버 백그라운드)
-      setStatus("鑑定レポートの作成を開始しました...");
-      const startRes = await fetch("/api/report-issuance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productId,
-          email,
-          orderId,
-          userName: name || userName,
-          saju: payload.saju,
-          gender: sajuInput.gender ?? "남",
-        }),
-      });
-      const startData = await startRes.json().catch(() => ({}));
-      if (!startRes.ok) throw new Error(sanitizeJaError(String(startData.error ?? "レポート生成の開始に失敗しました")));
+      // 발행 요청 본문 — 동기/백그라운드 폴백 양쪽에서 동일하게 사용
+      const requestPayload = {
+        productId,
+        email,
+        orderId,
+        userName: name || userName,
+        saju: payload.saju,
+        gender: sajuInput.gender ?? "남",
+      };
+      const bodyText = JSON.stringify(requestPayload);
 
-      // 3) 폴링 — issuedAt이 설정될 때까지 (백그라운드 생성 완료 신호)
+      // 진행 표시 (챕터 수는 상품별 20~24 — 표시는 20 기준)
       setStatus("章ごとの鑑定文を作成しています（全体で1〜3分ほどかかります）...");
       const total = 20;
       let done = 0;
@@ -85,60 +78,59 @@ function DeliverInner() {
         done = Math.min(done + 1, total - 1);
         setProgress(`${done} / ${total} 章が完成...`);
       }, 6000);
-      const pollStart = Date.now();
-      let issued = false;
-      try {
-        while (Date.now() - pollStart < 6 * 60 * 1000) {
-          await new Promise((r) => setTimeout(r, 6000));
-          const pr = await fetch(`/api/report-issuance?order=${encodeURIComponent(orderId)}`, { cache: "no-store" });
-          if (pr.ok) {
-            const pj = await pr.json();
-            if (pj.issuedAt) {
-              issued = true;
-              break;
-            }
-          }
-        }
-      } finally {
-        clearInterval(timer);
-      }
 
-      // 4) 완료 — 화면 열람용 본문·PDF 수신 (claim은 백그라운드가 이미 가져감 → 재발행 아님)
-      if (!issued) {
-        // 6분 초과: 백그라운드는 계속 진행 중일 수 있다 — 이메일 안내로 전환
+      try {
+        // ── 경로 A(기본): 동기 생성 — 서버 maxDuration=300과 동일 데드라인 ──
+        const res = await fetch("/api/report-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: bodyText,
+          signal: AbortSignal.timeout(300_000),
+        });
+        if (res.status === 409) {
+          // 이미 발행됨 = 이미 메일 발송됨 — 실패가 아니라 성공으로 안내
+          setStatus(`${email} 宛に鑑定レポートをお送り済みです。メールボックスをご確認ください。`);
+          setState("done");
+          return;
+        }
+        if (!res.ok) {
+          const ed = await res.json().catch(() => ({}));
+          throw new Error(sanitizeJaError(String(ed.error ?? "レポート生成エラー")));
+        }
+        const data = await res.json();
+
+        setChapters((data.chaptersFull ?? []) as ChapterView[]);
+        if (data.pdfBase64) {
+          const bytes = Uint8Array.from(atob(data.pdfBase64), (c) => c.charCodeAt(0));
+          const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
+          setPdfUrl(URL.createObjectURL(blob));
+        }
         setStatus(
-          `レポート作成に時間がかかっています。完成次第、${email} 宛にPDFをお送りします。このページは閉じていただいて構いません。`
+          `鑑定レポートが完成しました。${data.emailSent ? `${email} 宛にPDFを送信しました。` : `（メール送信: ${data.emailReason ?? "未送信"}）`}`
         );
         setState("done");
-        return;
-      }
-      const res = await fetch("/api/report-pdf", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productId,
-          saju: payload.saju,
-          gender: sajuInput.gender ?? "남",
-          userName: name || userName,
-          email,
-          orderId,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(sanitizeJaError(String(data.error ?? "レポートの取得に失敗しました")));
+      } catch (syncErr) {
+        // ── 경로 B(폴백): 동기 실패(타임아웃/네트워크 끊김/탭 전환) → 백그라운드 재시작 ──
+        // sendBeacon/keepalive는 페이지가 닫혀도 전송이 보장되므로 탭을 닫아도 이메일은 발송된다.
+        const bgPayload = { ...requestPayload };
+        try {
+          if (!navigator.sendBeacon("/api/report-issuance", new Blob([JSON.stringify(bgPayload)], { type: "application/json" }))) {
+            void fetch("/api/report-issuance", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(bgPayload),
+              keepalive: true,
+            });
+          }
+        } catch { /* beacon 실패 시에도 사용자가 다시 시도할 수 있다 */ }
 
-      setChapters((data.chaptersFull ?? []) as ChapterView[]);
-
-      // 백그라운드가 PDF를 이미 이메일로 보냈으므로 화면용 재생성 PDF가 오면 표시
-      if (data.pdfBase64) {
-        const bytes = Uint8Array.from(atob(data.pdfBase64), (c) => c.charCodeAt(0));
-        const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" });
-        setPdfUrl(URL.createObjectURL(blob));
+        setStatus(
+          "作成に時間がかかっているか、通信が途切れました。バックグラウンドで作成を続けます。完成次第、メールでPDFをお送りします。このページを閉じても構いません。"
+        );
+        setState("done");
+        void syncErr; // 기술 상세는 서버 로그와 폴링으로 추적 — 화면에는 안내만
       }
-      setStatus(
-        `鑑定レポートが完成しました。${data.emailSent !== false ? `${email} 宛にPDFを送信しました。` : `（メール送信: ${data.emailReason ?? "未送信"}）`}`
-      );
-      setState("done");
+
     } catch (e) {
       setError(sanitizeJaError(e instanceof Error ? e.message : "エラー"));
       setState("error");

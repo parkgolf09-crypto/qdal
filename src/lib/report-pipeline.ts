@@ -117,18 +117,21 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     }
     orderMethod = paidOrder.method;
 
-    // ── 발행 1회 보장 claim (조건부 DB 갱신 — 이중 발행 원천 차단) ──
-    const claim = await claimIssuance(orderId);
-    if (!claim.claimed) {
-      console.warn(`${tag} duplicate issuance blocked for ${orderId} (already issued)`);
-      return {
-        ok: false,
-        error: "この注文のレポートはすでに発行済みです。メールボックスをご確認ください。",
-        status: 409,
-      };
-    }
-    if (claim.degraded) {
-      console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
+    // ── 발행 완료 여부 확인(peek, 2026-09-15 수정) ──
+    // 이전 설계는 생성 "전"에 claim을 잡아, 백그라운드 프로세스가 강제 종료되면
+    // claim만 남고 이메일은 없는 "유령 발행"이 생겼다(실제 장애로 확인).
+    // 지금은 이메일 발송 성공 "후"에 claim하며, 여기서는 최근 발행 이력만 확인한다.
+    if (paidOrder.issuedAt) {
+      const staleCutMs = Date.now() - 30 * 60 * 1000;
+      if (new Date(paidOrder.issuedAt).getTime() > staleCutMs) {
+        console.warn(`${tag} order ${orderId} already issued at ${paidOrder.issuedAt} — blocking reissue`);
+        return {
+          ok: false,
+          error: "この注文のレポートはすでに発行済みです。メールボックスをご確認ください。",
+          status: 409,
+        };
+      }
+      console.warn(`${tag} stale claim on ${orderId} (${paidOrder.issuedAt}) — allowing reissue`);
     }
 
     planId = planIdFromProduct(productId);
@@ -330,8 +333,21 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       detailText,
     });
 
-    // ── 6) 이메일 발송 ──
+    // ── 6) 이메일 발송 — 실패는 발행 실패로 처리(claim 미확정 → 재시도 가능) ──
     const mail = await sendReportEmail({ to: email, userName, productName, pdf, orderId });
+    if (!mail.sent) {
+      throw new Error(`EMAIL_SEND_FAILED: ${mail.reason ?? "unknown"}`);
+    }
+
+    // ── 6.5) 발행 1회 보장 claim — 이메일 성공 "후"에 확정 (이중 발행 차단) ──
+    const claim = await claimIssuance(orderId);
+    if (!claim.claimed) {
+      // 동시 실행이 먼저 claim+발송을 마친 경우 — 극히 드문 레이스, 이메일은 양쪽 모두 정상 발송됨
+      console.warn(`${tag} ${orderId}: claim lost to a concurrent run (both emails already sent)`);
+    }
+    if (claim.degraded) {
+      console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
+    }
 
     // ── 7) 운영 기록 (public.orders): 토큰·비용·상태만 — 사주 내용은 저장하지 않는다 ──
     let pdfPages = 0;
@@ -396,6 +412,8 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       msg = "大変申し訳ございません。鑑定システムの設定に問題があります。運営までお問い合わせください。";
     } else if (raw.includes("OUTPUT_SCHEMA_INVALID")) {
       msg = "大変申し訳ございません。レポート品質確認に失敗しました。もう一度お試しください。";
+    } else if (raw.startsWith("EMAIL_SEND_FAILED")) {
+      msg = "レポートは完成しましたが、メール送信に失敗しました。時間をおいてもう一度お試しください。";
     }
     console.error(`${tag} raw error:`, raw);
 

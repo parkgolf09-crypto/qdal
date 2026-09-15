@@ -5,6 +5,7 @@ import { runReportIssuance, type ReportIssuanceOutcome } from "@/lib/report-pipe
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 /**
  * POST /api/report-issuance — 리포트 발행 시작 (백그라운드 생성)

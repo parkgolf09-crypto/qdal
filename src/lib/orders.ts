@@ -234,9 +234,12 @@ export async function claimIssuance(id: string): Promise<{ claimed: boolean; deg
     return { claimed: true };
   }
   try {
+    // stale self-heal: 30분 전 claim은 프로세스 kill로 끝난 실패한 실행으로 간주하고 재인정
+    // (백그라운드 작업이 강제 종료돼 claim만 남은 주문이 영구 잠기지 않게 한다)
+    const staleIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
     const url =
       `${SB_URL}/rest/v1/payment_orders?order_id=eq.${encodeURIComponent(id)}` +
-      `&status=eq.paid&issued_at=is.null`;
+      `&status=eq.paid&or=(issued_at.is.null,issued_at.lt.${staleIso})`;
     const res = await fetch(url, {
       method: "PATCH",
       headers: { ...sbHeaders(), Prefer: "return=representation" },
@@ -253,6 +256,29 @@ export async function claimIssuance(id: string): Promise<{ claimed: boolean; deg
   } catch (e) {
     console.error("[orders] claimIssuance error:", e instanceof Error ? e.message : e);
     return { claimed: true, degraded: "claim network error — paid-gate only" };
+  }
+}
+
+/**
+ * 발행 claim 해제 — 이메일 발송 실패 등으로 발행을 완료하지 못했을 때
+ * claim을 되돌려 고객(또는 백그라운드 재실행)이 다시 시도할 수 있게 한다.
+ * (claim을 생성 끝나고 바로 이메일 전에만 잡기 때문에 실패 창이 매우 좁다)
+ */
+export async function releaseIssuance(id: string): Promise<void> {
+  if (!sbReady()) {
+    const o = memOrders.get(id);
+    if (o) o.issuedAt = undefined;
+    return;
+  }
+  try {
+    const url = `${SB_URL}/rest/v1/payment_orders?order_id=eq.${encodeURIComponent(id)}`;
+    await fetch(url, {
+      method: "PATCH",
+      headers: sbHeaders(),
+      body: JSON.stringify({ issued_at: null }),
+    });
+  } catch {
+    /* 베스트 에포트 — 해제 실패는 재시도 가능성만 낮춘다 */
   }
 }
 
