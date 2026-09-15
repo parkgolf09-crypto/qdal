@@ -334,20 +334,24 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       detailText,
     });
 
-    // ── 6) 이메일 발송 — 실패는 발행 실패로 처리(claim 미확정 → 재시도 가능) ──
+    // ── 6) 이메일 발송 (2026-09-15 수정: 실패해도 리포트는 화면에서 즉시 열람 가능하게) ──
+    // 리포트 자체는 완성됐으므로 이메일 실패 = 발행 실패가 아니다. 화면 열람·PDF 다운로드는
+    // 그대로 제공하고, claim은 잠그지 않아 메일 설정 복구 후 고객이 재시도해 메일을 받을 수 있다.
     const mail = await sendReportEmail({ to: email, userName, productName, pdf, orderId });
     if (!mail.sent) {
-      throw new Error(`EMAIL_SEND_FAILED: ${mail.reason ?? "unknown"}`);
+      console.warn(`${tag} email send failed for ${orderId}: ${mail.reason ?? "unknown"}`);
     }
 
-    // ── 6.5) 발행 1회 보장 claim — 이메일 성공 "후"에 확정 (이중 발행 차단) ──
-    const claim = await claimIssuance(orderId);
-    if (!claim.claimed) {
-      // 동시 실행이 먼저 claim+발송을 마친 경우 — 극히 드문 레이스, 이메일은 양쪽 모두 정상 발송됨
-      console.warn(`${tag} ${orderId}: claim lost to a concurrent run (both emails already sent)`);
-    }
-    if (claim.degraded) {
-      console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
+    // ── 6.5) 발행 1회 보장 claim — 이메일 성공 "후"에만 확정 (이중 발행 차단) ──
+    if (mail.sent) {
+      const claim = await claimIssuance(orderId);
+      if (!claim.claimed) {
+        // 동시 실행이 먼저 claim+발송을 마친 경우 — 극히 드문 레이스, 이메일은 양쪽 모두 정상 발송됨
+        console.warn(`${tag} ${orderId}: claim lost to a concurrent run (both emails already sent)`);
+      }
+      if (claim.degraded) {
+        console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
+      }
     }
 
     // ── 7) 운영 기록 (public.orders): 토큰·비용·상태만 — 사주 내용은 저장하지 않는다 ──
