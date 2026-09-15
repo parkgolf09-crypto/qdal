@@ -71,7 +71,10 @@ export async function POST(req: NextRequest) {
   });
 
   if (!outcome.ok) {
-    return NextResponse.json({ error: outcome.error }, { status: outcome.status });
+    return NextResponse.json(
+      { error: outcome.error, ...(outcome.emailFailReason ? { emailFailReason: outcome.emailFailReason } : {}) },
+      { status: outcome.status }
+    );
   }
 
   return NextResponse.json({

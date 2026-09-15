@@ -79,7 +79,7 @@ export interface ReportIssuanceResult {
 
 export type ReportIssuanceOutcome =
   | ReportIssuanceResult
-  | { ok: false; error: string; status: number };
+  | { ok: false; error: string; status: number; emailFailReason?: string };
 
 /**
  * 결제 게이트(paid) → 1회 발행 claim → 사주 계산 → 챕터 생성 → PDF → 이메일 → 기록.
@@ -97,6 +97,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
   let productName = "四柱推命鑑定";
   let planId: PlanId = "light";
   let orderMethod = "komoju";
+  let emailFailReason: string | undefined;
   // 주문서 내용 미저장 원칙: 아래 4개는 항상 NULL/빈값으로만 기록된다 (할당하지 않음).
   const birthDateOut = "";
   const birthHourOut: number | null = null;
@@ -414,6 +415,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       msg = "大変申し訳ございません。レポート品質確認に失敗しました。もう一度お試しください。";
     } else if (raw.startsWith("EMAIL_SEND_FAILED")) {
       msg = "レポートは完成しましたが、メール送信に失敗しました。時間をおいてもう一度お試しください。";
+      emailFailReason = raw.slice(0, 300); // 진단용 — 키 값은 포함되지 않는다(전송 결과만)
     }
     console.error(`${tag} raw error:`, raw);
 
@@ -442,6 +444,6 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       }
     } catch { /* 실패 기록 자체의 오류는 무시 (원래 오류를 우선 반환) */ }
 
-    return { ok: false, error: msg, status: 502 };
+    return { ok: false, error: msg, status: 502, emailFailReason };
   }
 }
