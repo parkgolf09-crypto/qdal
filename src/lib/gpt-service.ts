@@ -11,7 +11,7 @@
  */
 import OpenAI from "openai";
 import type { ChapterResult, GenerateReportInput, PlanId, ReportResult, SajuDataBlock, CompatDataBlock } from "./prompts";
-import { getPlan, formatSajuDataForGPT, formatCompatDataForGPT } from "./prompts";
+import { getPlan, formatSajuDataForGPT, formatCompatDataForGPT, actionVariantFor, normalizeSajuNotation } from "./prompts";
 
 /** QC: 韓国語混入チェック */
 function hasKorean(text: string): boolean {
@@ -49,6 +49,11 @@ function duplicatedSentences(text: string): string[] {
 /** QC: 「心当たりはありませんか」等の定型フレーズが全レポートで規定回数を超えるか */
 function overusedPhrase(text: string, phrase: string, max = 1): number {
   return (text.split(phrase).length - 1) > max ? (text.split(phrase).length - 1) : 0;
+}
+
+/** QC: 章末の行動提案が「明日から」で始まる回数 — 全レポートで3回まで (2026-09-15) */
+function countAshitaKara(text: string): number {
+  return (text.match(/明日から/g) ?? []).length;
 }
 
 /** QC: 総合 — 失敗理由のリストを返す（空なら合格） */
@@ -240,15 +245,21 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
   const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}`;
 
   const isCompat = planDef.needsCompat;
-  const dataText = isCompat
-    ? formatCompatDataForGPT(data as CompatDataBlock)
-    : formatSajuDataForGPT(data as SajuDataBlock);
+  // 2026-09-15: 데이터 블록 표기 정규화 — 간체자·납음 이표기가 데이터에 있으면
+  // GPT가 그대로 인용하기 전에 일본어 표기로 통일 (1차 방어선, sanitizeForPDF가 2차)
+  const dataText = normalizeSajuNotation(
+    isCompat
+      ? formatCompatDataForGPT(data as CompatDataBlock)
+      : formatSajuDataForGPT(data as SajuDataBlock)
+  );
 
   const results: ChapterResult[] = [];
   let totalTokens = 0;
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
   let prevSummary = "";
+  // 全レポートでの「明日から」使用回数カウンタ — 3回を超えたら以後の章で禁止する (2026-09-15)
+  let ashitaKaraUsed = 0;
 
   for (let i = 0; i < planDef.chapters.length; i++) {
     const chapter = planDef.chapters[i];
@@ -268,11 +279,21 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
         if (tooShort(content)) reasons.push("分量不足");
         const dupes = duplicatedSentences(content);
         if (dupes.length) reasons.push(`同一文の重複（${dupes.slice(0, 2).join("・")}等）`);
-        retryNote = `【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
+        retryNote = normalizeSajuNotation(`【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
 命式データの該当する干支・十神・数値・名称を本文に必ず引用し、日本語のみで、分量の目安（${chapter.wordCount}）を満たすように本章を書き直してください。
-同じ文を2回書かないこと。各段落に計算根拠1つと生活の具体例1つを入れ、章の最後に読者が次に取るべき行動を1つ書いてください。`;
+同じ文を2回書かないこと。各段落に計算根拠1つと生活の具体例1つを入れ、章の最後に読者が次に取るべき行動を1つ書いてください。`);
       }
 
+      // 章末行動提案の文型を章ごとに強制変換 — 「明日から」の濫用を構造的に防ぐ (2026-09-15)
+      let variant = actionVariantFor(i);
+      if (variant.includes("明日から")) {
+        // 規定回数に達していたら「明日から」系の指定は別表現に差し替え
+        variant = ashitaKaraUsed >= 3 ? actionVariantFor(i + 1) : variant;
+      }
+      const ashitaNote =
+        ashitaKaraUsed >= 3
+          ? "\n- ※「明日から」は全レポートで規定回数に達したため、この章では使用禁止。別の導入で行動提案を書くこと"
+          : "";
       const user = buildUserPrompt({
         userName,
         chapterIndex: i,
@@ -280,7 +301,8 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
         chapterBlock: `## ${chapter.title}\n（分量の目安: ${chapter.wordCount}）\n\n${chapter.instruction}
 ${requiredAll.length ? `\n【この章で必ず本文に引用すべきデータ】\n${chapter.requiredEvidence.map((e) => `- ${e}`).join("\n")}\n${dynamicAdded.length ? dynamicAdded.map((e) => `- ★エンジン判定値（この値と一致させてください・改変禁止）: ${e}`).join("\n") : ""}` : ""}
 ${chapter.outputFormat.length ? `\n【出力形式】\n${chapter.outputFormat.map((f) => `- ${f}`).join("\n")}` : ""}
-${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapter.forbidden.map((f) => `- ${f}`).join("\n")}` : ""}`,
+${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapter.forbidden.map((f) => `- ${f}`).join("\n")}${ashitaNote}` : ashitaNote ? `\n【この章で避けるべきこと】${ashitaNote}` : ""}
+${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
         dataText,
         prevSummary,
         retryNote,
@@ -313,9 +335,13 @@ ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapt
         (s) => content.includes(s) && acceptedText.includes(s)
       );
       const phraseOveruse = overusedPhrase(content, "心当たりはありませんか", 1);
-      if (defects.length === 0 && evidenceOk && lengthOk && crossDupes.length === 0 && phraseOveruse === 0) break;
+      // 全レポートでの「明日から」予算管理: この章で使うと予算超過なら再生成を促す
+      const ashitaBudgetOk = ashitaKaraUsed + countAshitaKara(content) <= 3;
+      if (defects.length === 0 && evidenceOk && lengthOk && crossDupes.length === 0 && phraseOveruse === 0 && ashitaBudgetOk) break;
       // 最終試行でも不合格なら候補を採用して進行（進行停止を避ける）
     }
+    // 採用した章の「明日から」を使用回数に加算
+    ashitaKaraUsed += countAshitaKara(content);
 
     results.push({
       chapterId: chapter.id,

@@ -288,7 +288,39 @@ export const OUTPUT_RULES_BASE = `## 出力ルール（厳守・例外なし）
   （中国語の直訳調・翻訳くさい語順は書き直す）
 - 「心当たりはありませんか」は全レポートを通じて最大1回まで
 - 「支えられやすい時期です」等のキーフレーズを複数章でそのまま再利用しない。言い換えるか、
-  要約と具体的行動の2種類に分けて書き分ける`;
+  要約と具体的行動の2種類に分けて書き分ける
+
+### 反復の禁止（全レポートを通じての上限・厳守）
+- 「明日からは〜してみてください」型の行動提案は全レポートで最大3回まで。
+  各章の行動提案は毎回違う導入・違う文型にすること（「今週は」「今月は」「次に出会ったときは」
+  「具体的には」「まず一つだけ」「手帳に書いておく」など）
+- 「〜とよいでしょう」「〜かもしれません」は1章あたり最大2回まで
+- 章末の行動提案の文は、どの2章も同じ形で終わらないこと
+  （「活かせるでしょう」「意識してみてください」等の同じ締め文の使い回し禁止）
+- 同じ専門用語の説明文を2章以上でそのまま繰り返さない。2回目以降は言い換えるか、
+  「前章で触れた〜」と参照する形にする
+- 百科事典的な定義文（「〜とは、…である」で始まる解説）で章を始めない。
+  最初の一文から読み手の生活の場面に入ること`;
+
+/**
+ * 사주 표기 정규화 — 엔진 데이터/재시도 노트에 남아 있는 간체자·오기를
+ * 일본어 표기로 통일해 GPT에 전달한다. GPT가 데이터를 그대로 인용해도
+ * 간체자가 리포트에 유입되지 않도록 하는 1차 방어선 (sanitizeForPDF가 2차).
+ */
+const NOTATION_FIX: Record<string, string> = {
+  这是: "これは", 这里: "ここ", 感觉: "感覚", 活动: "活動", 观光: "観光",
+  转入: "移行", 転入: "移行", 人间: "人間", 恋爱: "恋愛", 运势: "運勢",
+  职业: "職業", 财运: "財運", 财運: "財運", 事业: "事業", 命运: "運命",
+  关系: "関係", 関系: "関係", 占卜: "占い", 华盖: "華蓋", 华蓋: "華蓋",
+  时运: "時運", 时間: "時間", 入間関係: "人間関係",
+};
+export function normalizeSajuNotation(text: string): string {
+  let out = text
+    .replace(/釵釧金|敘釧金|鍊釦金|釧釵金|釧鈨金/g, "釵釧金")
+    .replace(/人间|恋爱|运势|职业|财运|财運|事业|命运|关系|関系|占卜|这是|这里|感觉|活动|观光|华盖|华蓋|时运|时間|入間関係|转入|転入/g, (m) => NOTATION_FIX[m] ?? m);
+  out = out.replace(/<[^>]*>/g, "").replace(/\*\*/g, "").replace(/^#{1,6}\s+/gm, "");
+  return out;
+}
 
 // ── 플랜별 맥락 (PRODUCT_CONTEXT) ──
 export const PRODUCT_CONTEXT: Record<PlanId, string> = {
@@ -388,6 +420,27 @@ const TIER_BOOSTS: Record<PlanId, string> = {
 /** 챕터 instruction에 플랜 톤 보강을 붙인다 */
 export function refineChapterInstruction(chapter: Chapter, planId: PlanId): string {
   return chapter.instruction + (TIER_BOOSTS[planId] ?? TIER_BOOSTS.standard);
+}
+
+/**
+ * 챕터별 상용구(?) 문구 변형 지시 (2026-09-15)
+ *
+ * 기존에는 모든 챕터가 동일한 「書き方の要請】本文の途中に必ず日常の生活の場面例…明日から取り入れられる行動」
+ * 보일러플레이트를 공유해서, GPT가 전 챕터에서 같은 도입·같은 마무리 문장을 낳았다
+ * (실제 생성본에서 「明日からは〜」가 15회 이상 반복된 원인).
+ * 챕터 인덱스에 따라 행동 제안의 도입 표현을 강제로 다르게 지시한다.
+ */
+export const ACTION_VARIANTS: string[] = [
+  "章の最後の行動提案は「まず一つだけ」から始める形にする",
+  "章の最後の行動提案は「今週は」で始める形にし、週単位の行動にする",
+  "章の最後の行動提案は「次に〜したときは」という状況起点の形にする",
+  "章の最後の行動提案は「手帳やメモに書いておくと効果的です」の形にする",
+  "章の最後の行動提案は「今月は」で始める形にし、月単位の行動にする",
+  "章の最後の行動提案は「例えば〜なら」という具体例の形にする",
+];
+
+export function actionVariantFor(chapterIndex: number): string {
+  return ACTION_VARIANTS[chapterIndex % ACTION_VARIANTS.length];
 }
 
 /** GPT user 프롬프트 1장 분량 완성 (챕터 지시 + 필수 데이터 + 형식 + 금지) */
@@ -660,6 +713,25 @@ export function formatSajuDataForGPT(data: SajuDataBlock, label?: string): strin
     s += `\n## 歳運（年別）\n${data.yearlyLuck.map((y) => `- ${y.year}年: ${y.pillar} ${y.tenGod} [${y.twelveStage}]`).join("\n")}\n`;
   }
   if (data.voidBranches.length) s += `\n## 空亡\n- ${data.voidBranches.join("・")}\n`;
+  if (data.ziwei) {
+    if (data.ziwei.available) {
+      const z = data.ziwei;
+      s += `\n## 紫微斗数（四柱推命と並ぶ別体系の分析データ・第二十五章〜第二十八章で使用）\n`;
+      s += `- 陰暦生年月日: ${z.lunarDate}\n`;
+      s += `- ${z.directionLabel}\n`;
+      s += `- 命宮（あなた自身を表す宮）: ${z.lifePalace.branch}　干支: ${z.lifePalace.ganzhi}\n`;
+      s += `- 身宮（後年のあなた）: ${z.bodyPalace.branch}\n`;
+      s += `- 五行局: ${z.fiveElementJu}\n`;
+      s += `- 紫微星の安放: ${z.ziweiStar}\n`;
+      s += `- 生年四化: 化禄=${z.siHua.riku}／化権=${z.siHua.ken}／化科=${z.siHua.ka}／化忌=${z.siHua.ki}\n`;
+      s += `- 主星の配置（主星が座る宮のみ）:\n`;
+      s += z.palaces.map((p) => `  - ${p.palace}${p.isLife ? "★命宮" : ""}（${p.branch}）: ${p.stars.join("・")}`).join("\n") + "\n";
+      s += `- 大限（10年ごと・上位）:\n${z.majorLuck.map((m) => `  - ${m.ageRange}: ${m.palace} — ${m.stars.join("・") || "主星なし"}`).join("\n")}\n`;
+      s += `- ※紫微斗数は四柱推命の補助体系です。両方のデータを統合して解釈してください。\n`;
+    } else if (data.ziwei.unavailableReason) {
+      s += `\n## 紫微斗数\n- ${data.ziwei.unavailableReason}\n- ※紫微斗数の章は「出生時間が不明のため、紫微斗数による分析は今回は省略します」と1文触れたうえで、四柱推命のみで深掘りしてください。\n`;
+    }
+  }
   if (data.monthCalendar) {
     s += `\n## 日運カレンダー（${data.monthCalendar.targetYear}年${data.monthCalendar.targetMonth}月／月柱 ${data.monthCalendar.monthPillar}）\n`;
     s += data.monthCalendar.days.map((d) => `- ${d.date}: ${d.pillar} ${d.tenGod} [${d.star}]`).join("\n") + "\n";

@@ -255,12 +255,74 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
         yearlyLuck: YearlyLuckItem[];
         monthCalendar?: ReturnType<typeof buildMonthCalendar>;
         yearCalendar?: ReturnType<typeof buildYearCalendar>;
+        ziwei?: SajuDataBlock["ziwei"];
       } = { yearlyLuck: yearlyLuckItems };
       if (planDef.needsMonthCalendar) {
         extras.monthCalendar = buildMonthCalendar(targetYear, targetMonth, saju.dayMaster.index, saju.dayMaster.han);
       }
       if (planDef.needsYearCalendar) {
         extras.yearCalendar = buildYearCalendar(targetYear, saju.dayMaster.index);
+      }
+      // 2026-09-15: 프리미엄/풀 플랜은 자미두수 데이터를 데이터 블록에 포함 (GPT가 紫微4장을 쓸 수 있게)
+      if (planId === "premium" || planId === "full") {
+        const zw = calculateZiwei(
+          saju.solarDate?.year ?? saju.lunarDate.year,
+          saju.solarDate?.month ?? saju.lunarDate.month,
+          saju.solarDate?.day ?? saju.lunarDate.day,
+          saju.hourPillar ? (input.hour === null || input.hour === undefined ? 12 : Number(input.hour)) : null,
+          gender,
+        );
+        const SIHUA_JA: Record<string, string> = {
+          廉貞: "廉貞（れんてい）", 破軍: "破軍（はぐん）", 武曲: "武曲（ぶきょく）", 太陽: "太陽（たいよう）",
+          天機: "天機（てんき）", 天梁: "天梁（てんりょう）", 紫微: "紫微（しび）", 太陰: "太陰（たいいん）",
+          天同: "天同（てんどう）", 文昌: "文昌（ぶんしょう）", 巨門: "巨門（きょもん）", 貪狼: "貪狼（たんろう）",
+          右弼: "右弼（うひつ）", 文曲: "文曲（ぶんきょく）", 左輔: "左輔（さほ）",
+        };
+        const BRANCH_JA: Record<string, string> = {
+          子: "子（ね）", 丑: "丑（うし）", 寅: "寅（とら）", 卯: "卯（う）", 辰: "辰（たつ）", 巳: "巳（み）",
+          午: "午（うま）", 未: "未（ひつじ）", 申: "申（さる）", 酉: "酉（とり）", 戌: "戌（いぬ）", 亥: "亥（い）",
+        };
+        const starJa = (s: string) => SIHUA_JA[s] ?? s;
+        extras.ziwei = {
+          available: zw.available,
+          unavailableReason: zw.unavailableReason,
+          lunarDate: `${zw.lunar.year}年${zw.lunar.month}月${zw.lunar.day}日（旧暦${zw.lunar.isLeapMonth ? "・閏月" : ""}）`,
+          directionLabel: zw.directionLabel,
+          lifePalace: { branch: BRANCH_JA[zw.palaces[zw.lifePalaceIdx]?.branchHan ?? ""] ?? String(zw.lifePalaceIdx), ganzhi: zw.lifePalaceGanzhi },
+          bodyPalace: { branch: BRANCH_JA[zw.palaces[zw.bodyPalaceIdx]?.branchHan ?? ""] ?? String(zw.bodyPalaceIdx) },
+          fiveElementJu: zw.fiveElementJu.name ? `${zw.fiveElementJu.name}（${zw.fiveElementJu.kana}）` : "-",
+          ziweiStar: BRANCH_JA[zw.palaces[zw.zhiWeiIdx]?.branchHan ?? ""] ?? "-",
+          palaces: zw.palaces
+            .filter((p) => p.stars.length > 0 || p.isLifePalace)
+            .map((p) => ({
+              palace: p.nameJa,
+              branch: BRANCH_JA[p.branchHan] ?? p.branchHan,
+              isLife: p.isLifePalace,
+              stars: p.stars.map((s) => starJa(s.han)),
+            })),
+          siHua: (() => {
+            const table: Record<string, { riku: string; ken: string; ka: string; ki: string }> = {
+              甲: { riku: "廉貞", ken: "破軍", ka: "武曲", ki: "太陽" },
+              乙: { riku: "天機", ken: "天梁", ka: "紫微", ki: "太陰" },
+              丙: { riku: "天同", ken: "天機", ka: "文昌", ki: "廉貞" },
+              丁: { riku: "太陰", ken: "天同", ka: "天機", ki: "巨門" },
+              戊: { riku: "貪狼", ken: "太陰", ka: "右弼", ki: "天機" },
+              己: { riku: "武曲", ken: "貪狼", ka: "天梁", ki: "文曲" },
+              庚: { riku: "太陽", ken: "武曲", ka: "太陰", ki: "天同" },
+              辛: { riku: "巨門", ken: "太陽", ka: "文曲", ki: "文昌" },
+              壬: { riku: "天梁", ken: "紫微", ka: "左輔", ki: "武曲" },
+              癸: { riku: "破軍", ken: "巨門", ka: "太陰", ki: "貪狼" },
+            };
+            const yStem = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"][zw.yearStemIdx];
+            const raw = table[yStem] ?? { riku: "-", ken: "-", ka: "-", ki: "-" };
+            return { riku: starJa(raw.riku), ken: starJa(raw.ken), ka: starJa(raw.ka), ki: starJa(raw.ki) };
+          })(),
+          majorLuck: zw.majorLuck.slice(0, 6).map((m) => ({
+            ageRange: `${m.startAge}〜${m.endAge}歳`,
+            palace: m.palaceName,
+            stars: m.stars.map(starJa),
+          })),
+        };
       }
       data = toSajuDataBlock(
         saju, yongSin, strength,
@@ -316,10 +378,72 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
         schemaErrors.push(`빈/미달 챕터: ${c.chapterId ?? "(id없음)"}`);
       } else if (/[가-힣]/.test(c.content)) {
         schemaErrors.push(`한글 포함 챕터: ${c.chapterId}`);
+      } else if (/<\/?[a-z]+[\s>]/i.test(c.content)) {
+        schemaErrors.push(`HTML 태그 포함 챕터: ${c.chapterId}`);
       }
     }
     if (schemaErrors.length > 0) {
       throw new Error(`OUTPUT_SCHEMA_INVALID: ${schemaErrors.slice(0, 3).join(", ")}`);
+    }
+
+    // ── 4.7) GPT 출력 정제 + 글자 수 제한 (2026-09-15) ──
+    // GPT가 간혹 간체자(중국어)·납음 표기 불일치·마크다운 잔재를 출력하므로
+    // PDF에 넣기 전에 기계적으로 정리한다. 결혼(행두·행미 금칙)은 PDF 엔진의 wrapText가 담당.
+    const SIMPLIFIED_TO_JP: Record<string, string> = {
+      转入: "移行", 転入: "移行", 人间: "人間", 恋爱: "恋愛", 运势: "運勢",
+      职业: "職業", 财运: "財運", 财運: "財運", 事业: "事業",
+      命运: "運命", 关系: "関係", 関系: "関係", 占卜: "占い",
+      这是: "これは", 这里: "ここ", 感觉: "感覚", 活动: "活動", 观光: "観光",
+      华盖: "華蓋", 华蓋: "華蓋", 时运: "時運", 时間: "時間",
+    };
+    const sanitizeForPDF = (text: string): string =>
+      text
+        // HTML 태그 제거 — GPT가 <table><tbody><tr><td> 등을 출력하면 태그 텍스트로 그려지던 원인
+        .replace(/<[^>]*>/g, "")
+        // 마크다운 잔재 제거 (헤더 #, 볼드, 이탤릭, 인라인 코드)
+        .replace(/^#{1,6}\s+/gm, "")
+        .replace(/\*\*(.*?)\*\*/g, "$1")
+        .replace(/\*(.*?)\*/g, "$1")
+        .replace(/`([^`]*)`/g, "$1")
+        // 간체자·오기 치환 (납음 표기 통일 포함 + 치환 맵 일괄 적용)
+        .replace(/釵釧金|敘釧金|鍊釦金|釧釵金|釧鈨金/g, "釵釧金")
+        .replace(/转入/g, "移行")
+        .replace(/入間関係/g, "人間関係")
+        .replace(/人间|恋爱|运势|职业|财运|财運|事业|命运|关系|関系|占卜|这是|这里|感觉|活动|观光|华盖|华蓋|时运|时間/g, (m) => SIMPLIFIED_TO_JP[m] ?? m)
+        // 연속 공백·과도한 개행 정리
+        .replace(/\n{3,}/g, "\n\n")
+        .replace(/[ \t]{2,}/g, " ")
+        .trim();
+    const CHAR_LIMIT: Record<string, number> = { light: 900, standard: 1200, premium: 1500, full: 2000 };
+    const enforceCharLimit = (text: string, plan: string): string => {
+      const limit = CHAR_LIMIT[plan] ?? 1200;
+      if (text.length <= limit) return text;
+      // 마지막 문장 경계에서 자른다 (문장 중간 절단 방지)
+      const trimmed = text.substring(0, limit);
+      const lastPeriod = Math.max(trimmed.lastIndexOf("。"), trimmed.lastIndexOf("！"), trimmed.lastIndexOf("？"));
+      return lastPeriod > limit * 0.5 ? trimmed.substring(0, lastPeriod + 1) : trimmed;
+    };
+    const planKey = planId as string;
+    const cleanedChapters = report.chapters.map((c) => ({
+      ...c,
+      content: enforceCharLimit(sanitizeForPDF(c.content), planKey),
+    }));
+
+    // ── 4.9) 원국 일치 게이트 (2026-09-15) — 명령어 4-1 구현 ──
+    // 표지(pillarsText)의 4주와 본문 1장 명식표(chapter-1 테이블)가 동일해야 한다.
+    // 불일치 = "다른 사람의 명식"이 리포트에 들어간 것이므로 즉시 발행 중단.
+    if (planId !== "compatibility") {
+      const extractPillars = (s: string): string[] =>
+        Array.from(s.matchAll(/(年柱|月柱|日柱|時柱)[::]\s*([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])/g)).map((m) => `${m[1]}:${m[2]}`);
+      const coverPillars = extractPillars(pillarsText);
+      const ch1Text = cleanedChapters.find((c) => c.chapterId === "1")?.content ?? cleanedChapters[0]?.content ?? "";
+      const bodyPillars = extractPillars(ch1Text).map((p) => p.replace(/[::]/, ":"));
+      const coverNorm = coverPillars.map((p) => p.replace(/[::]/, ":"));
+      const mismatched = coverNorm.filter((p) => !bodyPillars.includes(p));
+      if (coverPillars.length >= 3 && bodyPillars.length >= 3 && mismatched.length > 0) {
+        console.error(`${tag} ORIGIN_MISMATCH for ${orderId}: cover=${coverNorm.join(",")} body=${bodyPillars.join(",")}`);
+        throw new Error(`ORIGIN_MISMATCH: 표지 명식(${coverNorm.join("/")})과 본문 명식표(${bodyPillars.join("/")})가 다릅니다 — 발행 중단`);
+      }
     }
 
     // ── 5) PDF 생성: 템플릿 풀(8종)에서 주문번호 해시로 회전 선택 — "항상 같은 템플릿" 방지 ──
@@ -328,7 +452,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       userName,
       productName,
       templatePngPath: templatePath,
-      chapters: report.chapters.map((c) => ({ id: c.chapterId, title: c.chapterTitle, content: c.content })),
+      chapters: cleanedChapters.map((c) => ({ id: c.chapterId, title: c.chapterTitle, content: c.content })),
       pillarsText,
       birthText,
       detailText,
