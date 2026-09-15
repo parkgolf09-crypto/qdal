@@ -11,15 +11,16 @@ export interface ReportChapter {
 
 const A4W = 595.28;
 const A4H = 841.89;
-/** 사용자 지정 레이아웃 수치 (2026-09-15 2차): 상60/하50/좌우40pt, 본문 10.5pt·행간 1.8배 */
-const MARGIN = 56;
-const MARGIN_TOP = 60;
-const MARGIN_BOTTOM = 50;
-const BODY_SIZE = 10.5;
-const LINE_H = BODY_SIZE * 1.8; // 18.9 — 일본어 표준 행간 1.8배
-const H1_SIZE = 17;
-const H2_SIZE = 15;
-const H3_SIZE = 14;
+/** 가독성 우선 레이아웃 (2026-09-15 3차): 본문 12pt·행간 2.1배·여백 확대, 챕터마다 새 페이지.
+ *  글을 꽉꽉 채우는 대신 페이지 수를 늘려 읽기 편하게 — 사용자 지정 사양. */
+const MARGIN = 60;
+const MARGIN_TOP = 72;
+const MARGIN_BOTTOM = 64;
+const BODY_SIZE = 12;
+const LINE_H = BODY_SIZE * 2.05; // 24.6pt — 넉넉한 행간 (가독성 우선)
+const H1_SIZE = 19;
+const H2_SIZE = 16;
+const H3_SIZE = 14.5;
 /** 명식 격자 박스 공용 (어두운 패널 위에도 흰 종이 카드로 읽히게) */
 const COL_BORDER = rgb(0.8, 0.8, 0.8);    // 격자 박스 테두리
 const GRID_INK = rgb(0.09, 0.09, 0.14);   // 격자 박스 안 한자 잉크
@@ -433,20 +434,30 @@ export async function generateReportPdf(opts: {
     x: MARGIN, y: 60, size: 9.5, font, color: theme.muted,
   });
 
-  // ── 3) 흐르는 본문 엔진 (수정: 새 페이지 참조 전환 버그 제거 — 모든 섹션이 동일 로직 사용) ──
+  // ── 3) 목차 (TOC) 페이지 — 실제 페이지 번호를 넣기 위해 2-pass 빌드를 사용한다.
+  // pass 1: 목차 자리 표시자 1페이지를 두고 전체를 렌더링해 챕터 시작 페이지를 기록
+  // pass 2: 같은 PDFDocument를 새로 만들어, 기록된 페이지 번호로 목차를 채우고 본문을 다시 렌더링.
+  // (렌더링이 결정적이므로 두 pass의 페이지 배치는 동일하게 유지된다)
   interface Ctx { page: ReturnType<PDFDocument["addPage"]>; y: number }
+  const chapterPages: number[] = []; // 각 챕터의 시작 페이지 (1-based 표시 번호)
+
   const ctx: Partial<Ctx> = {};
   const pageOf = () => ctx.page as Ctx["page"];
 
   const newBodyPage = () => {
     ctx.page = pdf.addPage([A4W, A4H]);
     drawContentBackground(ctx.page);
-    ctx.y = A4H - MARGIN - 14;
-    // 페이지 번호는 생성 즉시 하단에 (누락·겹침 없음)
-    ctx.page.drawText(`- ${pdf.getPageCount() - 1} -`, { x: A4W / 2 - 14, y: 34, size: 9, font, color: theme.pageNum });
+    ctx.y = A4H - MARGIN_TOP - 6;
+    // 페이지 번호는 생성 즉시 하단에 (누락·겹침 없음) — 본문 번호는 표지(1)·명식(2)·목차(3) 다음부터
+    ctx.page.drawText(`- ${pdf.getPageCount() - 1} -`, { x: A4W / 2 - 14, y: 30, size: 9, font, color: theme.pageNum });
+    // 러닝 헤더 — 상단에 상품명 (풀백: 없으면 브랜드명)
+    const runHead = opts.productName || "四柱推命◆ほしよみ堂の占い";
+    const rhSize = font.widthOfTextAtSize(runHead, 8.5) > maxWidth ? 7.5 : 8.5;
+    ctx.page.drawText(runHead, { x: MARGIN, y: A4H - 40, size: rhSize, font, color: theme.muted, opacity: 0.85 });
+    ctx.page.drawLine({ start: { x: MARGIN, y: A4H - 47 }, end: { x: A4W - MARGIN, y: A4H - 47 }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
   };
   const ensure = (h: number) => {
-    if (ctx.page === undefined || ctx.y! - h < MARGIN_BOTTOM) newBodyPage();
+    if (ctx.page === undefined || ctx.y! - h < MARGIN_BOTTOM + 8) newBodyPage();
   };
 
   /** 구조화 라인 스트림을 흐르게 그린다 — 헤더/인용/불릿 스타일 포함 */
@@ -527,24 +538,22 @@ export async function generateReportPdf(opts: {
   };
 
   /**
-   * 챕터 헤더 — 배경 박스(#F8F9FA) 안에 챕터 번호(11pt 회색) + 제목(16pt #2C3E50 볼드),
-   * 하단 0.5pt 구분선. keep-with-content: 박스 + 본문 3줄이 현재 페이지에 안 들어가면
-   * 제목만 덩그러니 남는 것을 막기 위해 통째로 다음 페이지로 넘긴다 (사용자 지정 사양).
+   * 챕터 헤더 — 배경 박스 안에 챕터 번호(11pt) + 제목(볼드), 하단 0.5pt 구분선.
+   * 가독성 사양 (2026-09-15 3차): 모든 챕터는 항상 새 페이지에서 시작하고,
+   * 시작 페이지를 chapterPages에 기록해 목차의 실제 페이지 번호로 쓴다.
    */
-  const chapterHeader = (title: string, isFirst: boolean) => {
+  const chapterHeader = (title: string, isFirst: boolean, chapterIdx = -1) => {
     const boxMax = A4W - MARGIN * 2 - 20;
-    const titleSize = font.widthOfTextAtSize(title, 16) > boxMax
-      ? Math.max(11, 16 * (boxMax / font.widthOfTextAtSize(title, 16)))
-      : 16;
+    const titleSize = font.widthOfTextAtSize(title, 18) > boxMax
+      ? Math.max(12, 18 * (boxMax / font.widthOfTextAtSize(title, 18)))
+      : 18;
     const hasNum = /^第[一二三四五六七八九十百]+章/.test(title);
     // 박스 높이: 2단(번호+제목)은 상하 패딩 포함 산출, 1단은 기존 식
-    const boxH = hasNum ? Math.ceil(12 + 11 + titleSize * 0.78 + 6 + 8) : Math.ceil(titleSize * 1.7 + 14);
-    const keep = boxH + 26 + LINE_H * 3; // 박스 + 여백 + 본문 3줄
-    if (isFirst || ctx.page === undefined) newBodyPage();
-    else {
-      if (ctx.y! - keep < MARGIN_BOTTOM) newBodyPage(); // 제목+3줄 keep-together
-      else ctx.y! -= 20; // 챕터 사이 20pt 공백
-    }
+    const boxH = hasNum ? Math.ceil(14 + 12 + titleSize * 0.78 + 8 + 10) : Math.ceil(titleSize * 1.8 + 16);
+    // 챕터는 "항상 새 페이지"에서 시작 (사용자 가독성 지시) — 예외 없이 강제.
+    // 첫 챕터(idx 0)는 렌더링 시작 직후이므로 이미 새 페이지 상태여도 무방하나 통일성을 위해 항상 만든다.
+    if (ctx.page === undefined || isFirst || chapterIdx > 0) newBodyPage();
+    if (chapterIdx >= 0) chapterPages[chapterIdx] = pdf.getPageCount() - 1; // 표시 번호(페이지 인덱스+1)는 하단에서 통일
     const pg = pageOf();
     const boxTop = ctx.y!;
     pg.drawRectangle({ x: MARGIN, y: boxTop - boxH, width: A4W - MARGIN * 2, height: boxH, color: theme.headerBox.color, opacity: theme.headerBox.opacity });
@@ -566,39 +575,144 @@ export async function generateReportPdf(opts: {
       pg.drawText(title, { x: MARGIN + 10, y: boxTop - titleSize - 7, size: titleSize, font: fontB, color: theme.headerTitle });
     }
     // 챕터 간 구분선 0.5pt #E0E0E0
-    pg.drawLine({ start: { x: MARGIN, y: boxTop - boxH - 4 }, end: { x: A4W - MARGIN, y: boxTop - boxH - 4 }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
-    ctx.y = boxTop - boxH - 18;
+    pg.drawLine({ start: { x: MARGIN, y: boxTop - boxH - 5 }, end: { x: A4W - MARGIN, y: boxTop - boxH - 5 }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
+    ctx.y = boxTop - boxH - 22;
   };
 
-  // ── 4) 命式詳細 (버그 수정: 이전 코드는 새 페이지를 만들고도 이전 page에 그려 겹침 발생) ──
-  if (opts.detailText) {
-    chapterHeader("命式詳細と読み方", true);
-    flowItems(parseMarkdown(opts.detailText));
-  }
-
-  // ── 5) 챕터 본문 + 5챕터마다 템플릿 구분 페이지 (회전) ──
-  const dividerEvery = 5;
-  let dividerCount = 0;
-  for (let ci = 0; ci < opts.chapters.length; ci++) {
-    const ch = opts.chapters[ci];
-    chapterHeader(ch.title, ctx.page === undefined);
-    flowItems(parseMarkdown(ch.content));
-
-    if ((ci + 1) % dividerEvery === 0 && ci + 1 < opts.chapters.length) {
-      // 구분 페이지: 풀에서 표지와 겹치지 않게 회전 선택
-      const idx = pool.length ? (seed + ++dividerCount) % pool.length : -1;
-      const nextStart = ci + 2;
-      const nextEnd = Math.min(ci + dividerEvery, opts.chapters.length);
-      await drawTemplatePage(
-        idx >= 0 ? pool[idx] : null,
-        [
-          { text: `第${nextStart}章 〜 第${nextEnd}章`, size: 20, bold: true },
-          { text: "四柱推命◆ほしよみ堂の占い", size: 10, color: rgb(0.85, 0.85, 0.88) },
-        ],
-        0.35
-      );
+  // ── 4+5) 본문 렌더링 ──
+  const renderAll = async () => {
+    if (opts.detailText) {
+      chapterHeader("命式詳細と読み方", true);
+      flowItems(parseMarkdown(opts.detailText));
     }
-  }
+
+    // 챕터마다 새 페이지 + 5챕터마다 목차·원국이 들어간 구분 페이지
+    const dividerEvery = 5;
+    let dividerCount = 0;
+    for (let ci = 0; ci < opts.chapters.length; ci++) {
+      const ch = opts.chapters[ci];
+      chapterHeader(ch.title, ctx.page === undefined, ci);
+      flowItems(parseMarkdown(ch.content));
+
+      if ((ci + 1) % dividerEvery === 0 && ci + 1 < opts.chapters.length) {
+        // 구분 페이지: 다음 섹션의 챕터 목록 + 원국 격자를 넣어 "빈 템플릿"이 되지 않게 한다
+        const idx = pool.length ? (seed + ++dividerCount) % pool.length : -1;
+        const nextStart = ci + 2;
+        const nextEnd = Math.min(ci + dividerEvery, opts.chapters.length);
+        const sectionChapters = opts.chapters.slice(ci + 1, Math.min(ci + dividerEvery, opts.chapters.length));
+        await drawSectionPage(idx >= 0 ? pool[idx] : null, `第${nextStart}章 〜 第${nextEnd}章`, sectionChapters);
+        ctx.page = undefined; // 구분 페이지 뒤 다음 챕터는 새 본문 페이지에서 시작
+      }
+    }
+  };
+
+  // ── 본문 렌더링: 챕터 시작 페이지를 기록하며 전체를 그린다 (목차는 이후 insertPage로 삽입) ──
+  await renderAll();
+
+  // 챕터 시작 페이지 기록 완료. 목차 페이지를 만들고 본문 앞에 삽입한다.
+  // pdf-lib의 insertPage로 본문 페이지들 앞에 끼워 넣는다.
+  // 표시 번호 = 하단에 찍힌 번호 = "페이지 추가 시점의 getPageCount()-1".
+  // chapterPages에는 렌더링 당시의 그 값을 기록해 두었으므로 그대로 사용하면
+  // 목차 번호 == 실제 하단 번호가 된다 (렌더링은 결정적이므로 위치 변동 없음).
+  const tocEntries = opts.chapters.map((ch, i) => ({
+    num: (ch.title.match(/^(第[一二三四五六七八九十百]+章)/)?.[1] ?? `第${i + 1}章`),
+    title: ch.title.replace(/^(第[一二三四五六七八九十百]+章)[\s\u3000]*/, ""),
+    page: chapterPages[i] ?? 0,
+  }));
+  await buildTocPage(tocEntries);
+  // addPage는 항상 맨 뒤에 추가하므로, 방금 만든 목차 페이지를 본문 시작 위치로 이동시킨다.
+  // pdf-lib은 insertPage가 실제 순서를 바꾸지 않을 수 있어 removePage+insert 조합 대신
+  // 페이지 객체를 직접 재배치한다 (표지0 · 명식1 · 목차2 · 본문3...).
+  const pages = pdf.getPages();
+  const toc = pages[pages.length - 1];
+  pdf.removePage(pages.length - 1);
+  const moved = await pdf.insertPage(2, toc);
+  void moved;
 
   return await pdf.save();
+
+  /** 목차 페이지 — 챕터 번호·제목·실제 페이지 번호 + 리더 안내 (장식 템플릿 배경 사용) */
+  async function buildTocPage(entries: { num: string; title: string; page: number }[]): Promise<ReturnType<PDFDocument["addPage"]>> {
+    const pg = pdf.addPage([A4W, A4H]);
+    // 목차는 마지막에 insertPage로 위치가 조정되므로 배경도 여기서 그린다.
+    // 목차 페이지 번호는 따로 표기하지 않는다 (본문 번호 체계와 충돌 방지)
+    drawContentBackground(pg);
+    pg.drawText("目次", { x: MARGIN, y: A4H - 96, size: 24, font: fontB, color: theme.headerTitle });
+    pg.drawText("この鑑定書の構成", { x: MARGIN, y: A4H - 124, size: 11, font, color: theme.muted });
+    pg.drawLine({ start: { x: MARGIN, y: A4H - 138 }, end: { x: A4W - MARGIN, y: A4H - 138 }, thickness: 1, color: theme.accent });
+    let ty = A4H - 168;
+    const rowH = LINE_H * 0.92;
+    for (const e of entries) {
+      if (ty < MARGIN_BOTTOM + 30) break; // 20~24챕터는 1페이지에 들어감
+      pg.drawText(e.num, { x: MARGIN, y: ty, size: 10.5, font, color: theme.accent });
+      const numW = font.widthOfTextAtSize(e.num, 10.5);
+      const maxTitleW = maxWidth - numW - 46;
+      const tSize = font.widthOfTextAtSize(e.title, 11.5) > maxTitleW
+        ? Math.max(9.5, 11.5 * (maxTitleW / font.widthOfTextAtSize(e.title, 11.5)))
+        : 11.5;
+      pg.drawText(e.title, { x: MARGIN + numW + 10, y: ty, size: tSize, font, color: theme.body });
+      // 점선 리더 + 페이지 번호
+      const tW = font.widthOfTextAtSize(e.title, tSize);
+      const dotStart = MARGIN + numW + 10 + tW + 8;
+      const pageW = font.widthOfTextAtSize(String(e.page), 10.5);
+      const dotEnd = A4W - MARGIN - pageW - 8;
+      if (dotEnd > dotStart) {
+        pg.drawLine({ start: { x: dotStart, y: ty + 3 }, end: { x: dotEnd, y: ty + 3 }, thickness: 0.7, color: theme.muted, opacity: 0.5, dashArray: [1.5, 3] });
+      }
+      pg.drawText(String(e.page), { x: A4W - MARGIN - pageW, y: ty, size: 10.5, font: fontB, color: theme.body });
+      ty -= rowH;
+    }
+    pg.drawText("※ 命式詳細と読み方 は最初の章に先立って掲載されています。", { x: MARGIN, y: MARGIN_BOTTOM + 6, size: 9, font, color: theme.muted });
+    return pg;
+  }
+
+  /** 구분 페이지 — 템플릿 아트 + 섹션 챕터 목록 + 원국 격자 (빈 템플릿 방지) */
+  async function drawSectionPage(imgPath: string | null, sectionLabel: string, sectionChapters: ReportChapter[]): Promise<void> {
+    const page = pdf.addPage([A4W, A4H]);
+    const img = await embedImageCached(imgPath);
+    if (img) {
+      const scale = Math.max(A4W / img.width, A4H / img.height);
+      const dw = img.width * scale, dh = img.height * scale;
+      page.drawImage(img, { x: (A4W - dw) / 2, y: (A4H - dh) / 2, width: dw, height: dh });
+    } else {
+      page.drawRectangle({ x: 0, y: 0, width: A4W, height: A4H, color: INK });
+    }
+    // 중앙 반투명 패널 — 섹션 정보를 담는다
+    page.drawRectangle({ x: 48, y: 120, width: A4W - 96, height: A4H - 300, color: theme.panel.color, opacity: 0.86, borderColor: theme.panel.border, borderWidth: 1, borderOpacity: 0.45 });
+    let sy = A4H - 190;
+    page.drawText(sectionLabel, { x: MARGIN + 8, y: sy, size: 21, font: fontB, color: theme.headerTitle });
+    sy -= 14;
+    page.drawLine({ start: { x: MARGIN + 8, y: sy }, end: { x: A4W - MARGIN - 8, y: sy }, thickness: 1, color: theme.accent });
+    sy -= 30;
+    page.drawText("この章では", { x: MARGIN + 8, y: sy, size: 11, font, color: theme.muted });
+    sy -= 24;
+    for (const ch of sectionChapters) {
+      const num = ch.title.match(/^(第[一二三四五六七八九十百]+章)/)?.[1] ?? "";
+      const rest = ch.title.replace(/^(第[一二三四五六七八九十百]+章)[\s\u3000]*/, "");
+      page.drawText(num, { x: MARGIN + 8, y: sy, size: 11.5, font, color: theme.accent });
+      const numW = font.widthOfTextAtSize(num, 11.5);
+      const maxW = A4W - MARGIN * 2 - numW - 40;
+      const rSize = font.widthOfTextAtSize(rest, 13) > maxW ? Math.max(10, 13 * (maxW / font.widthOfTextAtSize(rest, 13))) : 13;
+      page.drawText(rest, { x: MARGIN + 8 + numW + 10, y: sy, size: rSize, font: fontB, color: theme.body });
+      sy -= 27;
+    }
+    // 원국 (표지 데이터 재활용 — 무료 결과 페이지에서 보던 값)
+    sy -= 12;
+    page.drawText("あなたの四柱原局", { x: MARGIN + 8, y: sy, size: 11, font, color: theme.muted });
+    sy -= 26;
+    const pillarRe2 = /^(年柱|月柱|日柱|時柱)[:：]\s*([^（\n(]+)/;
+    const rows = opts.pillarsText.split("\n").map((l) => l.match(pillarRe2)).filter(Boolean) as RegExpMatchArray[];
+    if (rows.length >= 3) {
+      const cw = 62, gap2 = 8;
+      const gx = (A4W - (rows.length * cw + (rows.length - 1) * gap2)) / 2;
+      rows.forEach((m, i) => {
+        const x = gx + i * (cw + gap2);
+        page.drawText(m[1], { x: x + cw / 2 - font.widthOfTextAtSize(m[1], 9.5) / 2, y: sy, size: 9.5, font: fontB, color: theme.chart.label });
+        const pair = (m[2] ?? "").trim();
+        page.drawRectangle({ x, y: sy - 52, width: cw, height: 48, color: rgb(1, 1, 1), opacity: 0.92, borderColor: COL_BORDER, borderWidth: 0.8 });
+        page.drawText(pair, { x: x + cw / 2 - font.widthOfTextAtSize(pair, 20) / 2, y: sy - 40, size: 20, font: fontB, color: GRID_INK });
+      });
+    }
+    page.drawText("四柱推命◆ほしよみ堂の占い", { x: MARGIN + 8, y: 88, size: 9.5, font, color: theme.muted });
+  }
 }
