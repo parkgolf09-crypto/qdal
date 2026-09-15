@@ -103,6 +103,49 @@ function missingEvidence(content: string, required: string[]): string[] {
   return required.filter((kw) => !evidenceFound(content, kw));
 }
 
+/**
+ * 동적 증거 요구 (2026-09-15) — "실제 판정값 강제 인용"
+ *
+ * 기존 requiredEvidence는 "格局" "大運" "吉星" 같은 일반어만 요구해서,
+ * GPT가 데이터와 다른 판정(偏財格→偏官格, 실제 대운 乙亥→가짜 乙酉 등)을 써도 QC를 통과했다.
+ * 이 함수는 챕터 주제에 맞는 "엔진의 실제 값"을 뽑아 증거 목록에 합친다:
+ *   格局 챕터 → 실제 격국명(예: 偏財格) · 大運 챕터 → 실제 대운 기둥(예: 乙亥·丙子·丁丑)
+ *   神殺 챕터 → 실제 신살명(예: 天乙貴人·桃花殺) · 用神 챕터 → 실제 용신 오행(예: 土)
+ * 이 값이 본문에 없으면 재생성(리트라이)이 발동된다.
+ */
+export function dynamicEvidence(chapterTitle: string, data: unknown): string[] {
+  const d = data as SajuDataBlock | null;
+  if (!d || typeof d !== "object" || !("pillars" in d)) return []; // 궁합 블록 등은 기존 규칙 유지
+  const req: string[] = [];
+  const push = (v: string | null | undefined) => {
+    if (v && v.trim() && !req.includes(v.trim())) req.push(v.trim());
+  };
+
+  if (chapterTitle.includes("格局")) {
+    push(d.gyeokGuk?.name ?? null);
+    push(d.pillars.month ? `${d.pillars.month.stem}${d.pillars.month.branch}` : null); // 판정 근거 월주
+  }
+  if (chapterTitle.includes("大運") || chapterTitle.includes("人生マップ")) {
+    for (const m of d.majorLuck.slice(0, 3)) push(m.pillar); // 제1~3대운 실제 기둥
+  }
+  if (chapterTitle.includes("歳運") || chapterTitle.includes("年運")) {
+    for (const y of (d.yearlyLuck ?? []).slice(0, 2)) push(y.pillar);
+  }
+  if (chapterTitle.includes("神殺")) {
+    for (const s of d.sinsal.slice(0, 5)) push(s.name); // 실제 신살명 (최대 5개)
+  }
+  if (chapterTitle.includes("用神")) {
+    push(d.yongSin?.element ?? null);
+  }
+  if (chapterTitle.includes("空亡")) {
+    for (const v of d.voidBranches ?? []) push(v);
+  }
+  if (chapterTitle.includes("十二運星")) {
+    push(d.twelveStages?.day ?? null);
+  }
+  return req;
+}
+
 /** QC: 章としての最小分量 */
 function tooShort(content: string, min = 350): boolean {
   return content.trim().length < min;
@@ -209,14 +252,18 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
 
   for (let i = 0; i < planDef.chapters.length; i++) {
     const chapter = planDef.chapters[i];
+    // 2026-09-15: 일반어 요구 + "실제 판정값" 요구를 합친 최종 증거 목록
+    // (격국명·대운 기둥·신살명 등 엔진의 실제 값 — 미인용 시 재생성)
+    const requiredAll = [...chapter.requiredEvidence, ...dynamicEvidence(chapter.title, data)];
+    const dynamicAdded = requiredAll.filter((k) => !chapter.requiredEvidence.includes(k));
     let content = "";
 
     for (let attempt = 0; attempt < 2; attempt++) {
       let retryNote: string | undefined;
       if (attempt > 0) {
-        const missing = missingEvidence(content, chapter.requiredEvidence);
+        const missing = missingEvidence(content, requiredAll);
         const reasons: string[] = [];
-        if (missing.length) reasons.push(`必須データ「${missing.join("・")}」の引用漏れ`);
+        if (missing.length) reasons.push(`必須データ「${missing.join("・")}」の引用漏れ（データと異なる値を書いていれば修正）`);
         for (const defect of outputDefects(content)) reasons.push(defect);
         if (tooShort(content)) reasons.push("分量不足");
         const dupes = duplicatedSentences(content);
@@ -231,7 +278,7 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
         chapterIndex: i,
         totalChapters: planDef.chapters.length,
         chapterBlock: `## ${chapter.title}\n（分量の目安: ${chapter.wordCount}）\n\n${chapter.instruction}
-${chapter.requiredEvidence.length ? `\n【この章で必ず本文に引用すべきデータ】\n${chapter.requiredEvidence.map((e) => `- ${e}`).join("\n")}` : ""}
+${requiredAll.length ? `\n【この章で必ず本文に引用すべきデータ】\n${chapter.requiredEvidence.map((e) => `- ${e}`).join("\n")}\n${dynamicAdded.length ? dynamicAdded.map((e) => `- ★エンジン判定値（この値と一致させてください・改変禁止）: ${e}`).join("\n") : ""}` : ""}
 ${chapter.outputFormat.length ? `\n【出力形式】\n${chapter.outputFormat.map((f) => `- ${f}`).join("\n")}` : ""}
 ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapter.forbidden.map((f) => `- ${f}`).join("\n")}` : ""}`,
         dataText,
@@ -256,8 +303,9 @@ ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapt
       content = completion.choices[0]?.message?.content?.trim() ?? "";
 
       // QC合格なら即採用（ハングル・簡体字・空括弧・デバッグ用語・引用漏れ・分量不足・文重複を検査）
+      // 2026-09-15: 引用検査が requiredAll (実エンジン判定値 포함)로 확장 — 격국·대운·신살 위조 차단
       const defects = outputDefects(content);
-      const evidenceOk = missingEvidence(content, chapter.requiredEvidence).length === 0;
+      const evidenceOk = missingEvidence(content, requiredAll).length === 0;
       const lengthOk = !tooShort(content);
       // 章間での文の使い回しを防ぐ: これまでの確定章と同じ12字以上の文があれば不合格
       const acceptedText = results.map((r) => r.content).join("\n");
