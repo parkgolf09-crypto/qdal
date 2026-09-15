@@ -322,7 +322,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       throw new Error(`OUTPUT_SCHEMA_INVALID: ${schemaErrors.slice(0, 3).join(", ")}`);
     }
 
-    // ── 5) PDF 생성: 상품별 템플릿 표지를 첫 장에 삽입 ──
+    // ── 5) PDF 생성: 템플릿 풀(8종)에서 주문번호 해시로 회전 선택 — "항상 같은 템플릿" 방지 ──
     const templatePath = product ? TEMPLATE(product.template) : "";
     const pdf = await generateReportPdf({
       userName,
@@ -332,6 +332,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       pillarsText,
       birthText,
       detailText,
+      orderId,
     });
 
     // ── 6) 이메일 발송 (2026-09-15 수정: 실패해도 리포트는 화면에서 즉시 열람 가능하게) ──
