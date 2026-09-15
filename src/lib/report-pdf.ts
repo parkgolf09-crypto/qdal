@@ -69,16 +69,31 @@ async function loadCoverImage(imagePath: string): Promise<Uint8Array | null> {
 }
 
 /**
- * 템플릿 풀 — public/templates의 .jpg 전부 (8종).
+ * 템플릿 풀 — public/templates의 디자인 템플릿 이미지 전부.
  * "항상 같은 템플릿"을 쓰지 않고 주문마다 돌아가면서 사용하기 위한 풀.
  */
+/**
+ * 리포트에 절대 사용 금지 이미지 — 웹페이지 전체 스크린샷·프로모션 카드 등
+ * A4 디자인 템플릿이 아닌 파일. 파일명 일부라도 매치되면 풀에서 제외되고
+ * 개별 지정(templatePngPath)으로도 차단된다 (2026-09-15: 19페이지 다음
+ * 청월당 웹페이지 캡처가 구분 페이지로 인쇄된 사고의 재발 방지).
+ */
+const FORBIDDEN_TEMPLATE_PATTERNS = [
+  /screencapture/i,
+  /cheongwoldang/i,
+  /screenshot/i,
+  /capture-?\d{4}/i,
+];
+function isForbiddenTemplate(path: string): boolean {
+  return FORBIDDEN_TEMPLATE_PATTERNS.some((re) => re.test(path));
+}
+
 async function loadTemplatePool(): Promise<string[]> {
   try {
     const dir = join(process.cwd(), "public", "templates");
     const files = await readdir(dir);
     return files
-      // 스크린샷류(웹페이지 전체 캡처)는 A4 디자인 템플릿이 아니므로 풀에서 제외
-      .filter((f) => /\.(jpg|jpeg|png)$/i.test(f) && !/^screencapture/i.test(f))
+      .filter((f) => /\.(jpg|jpeg|png)$/i.test(f) && !isForbiddenTemplate(f))
       .sort()
       .map((f) => join(dir, f));
   } catch {
@@ -242,7 +257,11 @@ export async function generateReportPdf(opts: {
   const seed = stableHash(opts.orderId ?? opts.userName ?? "default");
   // 표지: 풀에서 시드 선택 (상품 고정 매핑 대신 주문마다 회전 — "같은 템플릿만 사용" 방지)
   const coverIdx = pool.length ? seed % pool.length : -1;
-  const coverPath = coverIdx >= 0 ? pool[coverIdx] : opts.templatePngPath ? join(process.cwd(), "public", opts.templatePngPath.replace(/^[\\/]/, "")) : "";
+  // 금지 패턴이 걸린 개별 지정은 무시하고 풀에서 대체 선택 (이중 방어)
+  const requestedPath = opts.templatePngPath && !isForbiddenTemplate(opts.templatePngPath)
+    ? join(process.cwd(), "public", opts.templatePngPath.replace(/^[\\/]/, ""))
+    : "";
+  const coverPath = coverIdx >= 0 && !isForbiddenTemplate(pool[coverIdx]) ? pool[coverIdx] : requestedPath;
 
   // ── 콘텐츠 페이지 테마: 표지로 선택된 템플릿의 톤에 따라 다크/라이트 ──
   const lightBg = isLightTemplate(coverPath);
