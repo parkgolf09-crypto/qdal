@@ -22,6 +22,8 @@ export interface SajuInput {
   day: number;
   hour: number | null;
   gender: "남" | "여";
+  /** 체크아웃 시 저장된 표시명 — 세션 없이 재방문한 고객의 표지 기본값 (2026-09-15) */
+  userName?: string;
 }
 
 export interface Order {

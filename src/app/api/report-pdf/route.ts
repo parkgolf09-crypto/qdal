@@ -17,7 +17,7 @@ import {
 } from "@/lib/prompts";
 import { generateFullReport } from "@/lib/gpt-service";
 import { generateReportPdf } from "@/lib/report-pdf";
-import { sendReportEmail } from "@/lib/mailer";
+import { sendReportEmail, mailerConfigured } from "@/lib/mailer";
 import { saveCustomerEmail, saveOrderRecord } from "@/lib/supabase";
 import { findProduct, TEMPLATE } from "@/lib/catalog";
 import { getOrder, claimIssuance } from "@/lib/orders";
@@ -56,11 +56,12 @@ export async function POST(req: NextRequest) {
   let orderId = "";
   let productName = "四柱推命鑑定";
   let planId: PlanId = "light";
+  let orderMethod = "komoju"; // catch 블록 실패 기록용 (try 안의 paidOrder는 스코프 밖)
 
   try {
     const body = await req.json();
     productId = typeof body.productId === "string" ? body.productId : "saju-light";
-    const userName = typeof body.userName === "string" ? body.userName.trim().slice(0, 40) : "";
+    let userName = typeof body.userName === "string" ? body.userName.trim().slice(0, 40) : "";
     email = typeof body.email === "string" ? body.email.trim() : "";
     orderId = typeof body.orderId === "string" ? body.orderId : "";
     if (!email) return err("メールアドレスが必要です（解説レポートをメールで送信します）");
@@ -85,6 +86,7 @@ export async function POST(req: NextRequest) {
         402
       );
     }
+    orderMethod = paidOrder.method;
     // ── 발행 1회 보장: 같은 주문으로 PDF·이메일 중복 발행 방지 (조건부 DB 갱신) ──
     const claim = await claimIssuance(orderId);
     if (!claim.claimed) {
@@ -103,6 +105,11 @@ export async function POST(req: NextRequest) {
 
     // ── 0) 이메일 먼저 저장 (리포트 성공 여부와 무관) ──
     const emailSave = await saveCustomerEmail(email, `report:${productId}:${orderId}`);
+
+    // 재방문 고객 복구: 체크아웃에 저장된 표시명(세션 만료 시에도 표지 유지). 요청값이 항상 우선.
+    if (!userName && paidOrder.sajuInput?.userName) {
+      userName = paidOrder.sajuInput.userName.trim().slice(0, 40);
+    }
 
     // ── 1) 사주 데이터 확보: 직접 입력(year/month/day) 또는 레거시 saju 페이로드 ──
     let saju: SajuResult;
@@ -277,7 +284,7 @@ export async function POST(req: NextRequest) {
     });
 
     // ── 6) 이메일 발송 ──
-    const mail = await sendReportEmail({ to: email, userName, productName, pdf });
+    const mail = await sendReportEmail({ to: email, userName, productName, pdf, orderId });
 
     // ── 6.5) 주문 기록 저장 (Supabase orders 테이블 — 테이블이 없으면 건너뜀) ──
     // 실제 PDF 페이지 수를 pdf-lib로 집계하고, 토큰·비용·이메일 상태까지 함께 기록한다.
@@ -300,8 +307,8 @@ export async function POST(req: NextRequest) {
           gyeokGuk: saju.gyeokGuk?.name ?? null,
           engineVersion: SAJU_ENGINE_VERSION,
           tier: planId,
-          paymentProvider: "paddle",
-          paymentStatus: orderId ? "paid" : "pending",
+          paymentProvider: paidOrder.method,
+          paymentStatus: "paid",
           reportStatus: "completed",
           promptVersion: PRICE_TABLE_VERSION,
           ziweiEngineVersion: String(ZIWEI_ENGINE_VERSION),
@@ -361,11 +368,11 @@ export async function POST(req: NextRequest) {
           gyeokGuk: null,
           engineVersion: SAJU_ENGINE_VERSION,
           tier: planId,
-          paymentProvider: "paddle",
+          paymentProvider: orderMethod,
           paymentStatus: "paid",
           reportStatus: "failed",
           promptVersion: PRICE_TABLE_VERSION,
-          emailStatus: "skipped",
+          emailStatus: mailerConfigured() ? "failed" : "skipped",
           errorMessage: raw.slice(0, 400),
         });
       }

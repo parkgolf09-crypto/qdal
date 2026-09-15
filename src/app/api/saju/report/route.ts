@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
       );
       const blockA = toSajuDataBlock(saju, yongSin, strength, { year, month, day, hour, gender }, { yearlyLuck: yearlyLuckItems });
       const blockB = toSajuDataBlock(
-        sajuB, yongSin, null,
+        sajuB, yongSinB, null,
         { year: pb.year, month: pb.month, day: pb.day, hour: pb.hour ?? null, gender: pb.gender === "여" ? "여" : "남" },
         { yearlyLuck: [] }
       );
