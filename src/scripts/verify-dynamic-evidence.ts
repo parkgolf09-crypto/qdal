@@ -55,7 +55,7 @@ for (const t of titles) {
 
 // 3) 기존 생성 리포트가 새 게이트를 통과하는지 검사 (API 없음, 저장본 재사용)
 const src = readFileSync(join(process.cwd(), "view01-full.html"), "utf-8");
-const blocks = [...src.matchAll(/<div class="ch"><h2>(.*?)<\/h2><pre>(.*?)<\/pre><\/div>/gs)];
+const blocks = [...src.matchAll(/<div class="ch"><h2>(.*?)<\/h2><pre>(.*?)<\/pre><\/div>/g)];
 const chapters = blocks.map((m) => [m[1].trim(), m[2].trim()] as [string, string]);
 
 console.log("\n=== 기존 리포트 vs 새 게이트 (편차 감지 테스트) ===");
