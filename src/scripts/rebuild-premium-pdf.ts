@@ -9,10 +9,12 @@ import { generateReportPdf } from "../lib/report-pdf";
 
 async function main() {
 const d = JSON.parse(readFileSync(join(process.cwd(), "e2e-out/saju-premium.json"), "utf8"));
+// 파이프라인과 동일한 sanitize 적용 (rebuild가 실제 발행물과 같아지도록)
+const { sanitizeChapterTextForTest } = await import("../lib/report-pipeline-sanitize");
 const chapters = d.chapters.map((c: { chapterTitle: string; content: string }, i: number) => ({
   id: String(i + 1),
   title: c.chapterTitle,
-  content: c.content.replace(/^#{1,6}\s+/gm, "").replace(/^#{1,6}/gm, "").trim(),
+  content: sanitizeChapterTextForTest(c.content),
 }));
 const pdf = await generateReportPdf({
   userName: "E2Eテスト太郎",

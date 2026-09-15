@@ -550,6 +550,20 @@ export async function generateReportPdf(opts: {
     if (ctx.page === undefined || ctx.y! - h < MARGIN_BOTTOM + 8) newBodyPage();
   };
 
+  /**
+   * 고아 방지 (2026-09-16): 다음 챕터가 새 페이지를 강제로 만들 때, 현재 페이지에
+   * 본문이 6줄(약 300pt) 미만이면 "마지막 1~2문단만 남는 페이지"가 된다.
+   * 이때는 ctx.page를 리셋해 다음 챕터와 함께 이월 — 빈 페이지처럼 보이지 않게.
+   * (divider 직전의 【まとめ】 고립은 이 챕터 자체를 다음 섹션으로 넘기는 것으로 해결)
+   */
+  const orphanGuardForChapter = () => {
+    if (ctx.page === undefined) return;
+    const used = A4H - MARGIN_TOP - 6 - ctx.y!;
+    if (used > 0 && used < 300) {
+      ctx.page = undefined; // 다음 챕터 헤더가 새 페이지를 만들게 → 고아 페이지 대신 통째 이월
+    }
+  };
+
   /** 구조화 라인 스트림을 흐르게 그린다 — 헤더/인용/불릿/구분선 스타일 포함 */
   const flowLines = (lines: Line[]) => {
     for (const line of lines) {
@@ -630,7 +644,40 @@ export async function generateReportPdf(opts: {
   const flowItems = (items: FlowItem[]) => {
     for (const it of items) {
       if (it.kind === "table") flowTable(it.rows);
+      // 긴 문단(3줄 이상 예상)은 통째 이월 대상 — 고아 1~2줄 방지
+      else if (it.text && it.size >= BODY_SIZE) flowLinesKeepTogether(it);
       else flowLines([it]);
+    }
+  };
+
+  /**
+   * 문단 고아 방지 (2026-09-16): 한 문단(라인 묶음)이 페이지에 다 들어가지 않아
+   * 1~2줄만 다음 페이지로 넘어가게 되면, 이전 줄들과 함께 통째로 다음 페이지로 이동시킨다.
+   * 페이지 하단에 최소 3줄(LINE_H*3)의 여유가 없으면 문단 전체를 새 페이지로.
+   */
+  const flowLinesKeepTogether = (line: Line) => {
+    const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0), font);
+    const need = line.gap + wrapped.length * (LINE_H + (line.size > BODY_SIZE ? 4 : 0));
+    // 문단 통째 이월: 페이지 상단(첫 줄 위치)이 아니고, 이 문단이 현재 페이지에 끝까지 들어가지
+    // 않으면(2줄 이상 넘침) 문단 전체를 새 페이지로 — 1~2줄 고아 방지.
+    const pageTopY = A4H - MARGIN_TOP - 6;
+    const isPageStart = ctx.y! > pageTopY - 40;
+    const overflow = need - (ctx.y! - (MARGIN_BOTTOM + 8));
+    if (ctx.page !== undefined && !isPageStart && overflow > LINE_H * 0.6) {
+      newBodyPage();
+    }
+    if (line.gap > 0) ctx.y! -= line.gap;
+    for (const w of wrapped) {
+      ensure(LINE_H);
+      const pg = pageOf();
+      pg.drawText(w, {
+        x: MARGIN + (line.bullet ? 14 : 0) + (line.quote ? 18 : 0),
+        y: ctx.y!,
+        size: line.size,
+        font: line.bold ? fontB : font,
+        color: line.quote ? theme.accent : line.bold && line.size >= H2_SIZE ? theme.headerTitle : theme.body,
+      });
+      ctx.y! -= LINE_H + (line.size > BODY_SIZE ? 4 : 0);
     }
   };
 
@@ -691,6 +738,7 @@ export async function generateReportPdf(opts: {
       chapterHeader(ch.title, ctx.page === undefined, ci);
       flowItems(parseMarkdown(ch.content));
 
+      orphanGuardForChapter(); // 이 챕터가 3줄 미만으로 끝나면 다음 챕터와 함께 이월 (고아 페이지 방지)
       if ((ci + 1) % dividerEvery === 0 && ci + 1 < opts.chapters.length) {
         // 구분 페이지: 다음 섹션의 챕터 목록 + 원국 격자를 넣어 "빈 템플릿"이 되지 않게 한다
         const idx = pool.length ? (seed + ++dividerCount) % pool.length : -1;
