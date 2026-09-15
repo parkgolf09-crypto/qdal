@@ -46,7 +46,7 @@ export async function sendReportEmail(opts: {
       </p>
     </div></body></html>`;
 
-  // ── 1) Resend (권장: 서버리스) ──
+  // ── 1) Resend — 테스트 제한(403) 시 SMTP로 자동 폴백한다 ──
   const resendKey = process.env.RESEND_API_KEY;
   if (resendKey && !resendKey.includes("YOUR_")) {
     try {
@@ -72,45 +72,72 @@ export async function sendReportEmail(opts: {
       });
       if (res.ok) return { sent: true };
       const body = await res.text();
-      return { sent: false, reason: `resend ${res.status}: ${body.slice(0, 160)}` };
+      const reason = `resend ${res.status}: ${body.slice(0, 160)}`;
+      // Resend 미인증 도메인 테스트 제한(403) 등 → SMTP가 설정돼 있으면 그쪽으로 계속 진행
+      if (res.status === 403 || res.status === 422) {
+        const smtpFallback = await sendViaSmtp(opts, subject, text, html, date);
+        if (smtpFallback) return smtpFallback;
+      }
+      return { sent: false, reason };
     } catch (e) {
       return { sent: false, reason: e instanceof Error ? e.message : "resend error" };
     }
   }
 
   // ── 2) SMTP (Gmail 앱 비밀번호 등) ──
+  const smtpResult = await sendViaSmtp(opts, subject, text, html, date);
+  if (smtpResult) return smtpResult;
+
   const host = process.env.SMTP_HOST;
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
-  if (!host || !user || !pass) {
-    return {
-      sent: false,
-      reason:
-        "메일 미설정: RESEND_API_KEY 또는 SMTP_HOST/SMTP_USER/SMTP_PASS를 .env.local에 추가하세요. PDF는 화면에서 바로 저장할 수 있습니다.",
-    };
+  return {
+    sent: false,
+    reason: host && user && pass
+      ? "smtp send error"
+      : "메일 미설정: RESEND_API_KEY 또는 SMTP_HOST/SMTP_USER/SMTP_PASS를 .env.local에 추가하세요. PDF는 화면에서 바로 저장할 수 있습니다.",
+  };
+}
+
+/** SMTP 발송 — 설정이 없으면 null을 돌려 호출부가 Resend 결과를 그대로 쓰게 한다 */
+async function sendViaSmtp(
+  opts: { to: string; userName: string; productName: string; pdf: Uint8Array; orderId?: string },
+  subject: string,
+  text: string,
+  html: string,
+  date: string
+): Promise<{ sent: boolean; reason?: string } | null> {
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!host || !user || !pass) return null;
+
+  const from = process.env.MAIL_FROM || user;
+  const fromHeader = `"四柱推命◆ほしよみ堂の占い" <${from}>`;
+  try {
+    const transporter = nodemailer.createTransport({
+      host,
+      port: Number(process.env.SMTP_PORT ?? 587),
+      secure: process.env.SMTP_SECURE === "true",
+      auth: { user, pass },
+    });
+
+    await transporter.sendMail({
+      from: fromHeader,
+      to: opts.to,
+      subject,
+      text,
+      html,
+      attachments: [
+        {
+          filename: `saju-report-${date}.pdf`,
+          content: Buffer.from(opts.pdf),
+          contentType: "application/pdf",
+        },
+      ],
+    });
+    return { sent: true };
+  } catch (e) {
+    return { sent: false, reason: `smtp: ${e instanceof Error ? e.message : "send error"}` };
   }
-
-  const transporter = nodemailer.createTransport({
-    host,
-    port: Number(process.env.SMTP_PORT ?? 587),
-    secure: process.env.SMTP_SECURE === "true",
-    auth: { user, pass },
-  });
-
-  await transporter.sendMail({
-    from: fromHeader,
-    to: opts.to,
-    subject,
-    text,
-    html,
-    attachments: [
-      {
-        filename: `saju-report-${date}.pdf`,
-        content: Buffer.from(opts.pdf),
-        contentType: "application/pdf",
-      },
-    ],
-  });
-
-  return { sent: true };
 }
