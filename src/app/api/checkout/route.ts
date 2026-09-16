@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const priceId = paddlePriceId(product.id);
     const origin = new URL(req.url).origin;
 
-    const order = createOrder({
+    await createOrder({
       id: orderId,
       productId: product.id,
       method: "paddle",

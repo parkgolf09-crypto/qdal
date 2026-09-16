@@ -14,6 +14,7 @@ function dedupeProse(block: string, seen: Set<string>): string {
   const sentences = block.match(/[^。！？!?]+[。！？!?]?/g) ?? [block];
   const unique: string[] = [];
   for (const sentence of sentences) {
+    if (/^[\s、。！？!?「」『』（）()：:，,）)]+$/.test(sentence)) continue;
     const normalized = keyOf(sentence);
     if (normalized.length >= 12) {
       if (seen.has(`sentence:${normalized}`)) continue;

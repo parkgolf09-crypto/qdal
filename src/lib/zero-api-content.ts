@@ -84,20 +84,88 @@ function clean(value: unknown, fallback: string): string {
 }
 
 function excerpt(text: string, index: number): string {
-  const sentences = text.split(/[。！？!?]/).map((s) => s.trim()).filter((s) => s.length >= 18);
-  return clean(sentences[index % Math.max(1, sentences.length)], "命式に示された特徴").slice(0, 120);
+  const sentences = text
+    .replace(/\|[^\n]+\|/g, "")
+    .split(/[。！？!?]/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 18 && !/^(?:[-*#]|本文に示された|この章を日常へ)/.test(s));
+  if (!sentences.length) return "命式に示された特徴";
+  return clean(sentences[index % sentences.length], "命式に示された特徴").slice(0, 140);
 }
 
-function questionFor(questions: string[], chapterIndex: number, round: number): string {
+function proseSource(text: string): string {
+  const seen = new Set<string>();
+  const paragraphs = text
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 24 && !/^\s*[|#-]/.test(part));
+  const kept: string[] = [];
+  for (const paragraph of paragraphs) {
+    const sentences = paragraph.split(/(?<=[。！？!?])\s*/).map((s) => s.trim()).filter(Boolean);
+    const unique = sentences.filter((sentence) => {
+      const key = sentence.replace(/[\s「」『』。、，,]/g, "");
+      if (key.length < 18 || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (unique.length) kept.push(unique.join(""));
+    if (kept.join("").length >= 680) break;
+  }
+  return kept.join("\n\n") || "命式に示された特徴を、日々の選択の傾向として読み解きます。";
+}
+
+function questionFor(questions: string[], chapterIndex: number): string {
   const valid = questions.filter((q) => typeof q === "string" && q.trim() && !/undefined|null|�/i.test(q));
-  return clean(valid[(chapterIndex * 5 + round * 2) % Math.max(1, valid.length)], "この章の読みを生活でどう生かすか");
+  return clean(valid[chapterIndex % Math.max(1, valid.length)], "この章の読みを生活でどう生かすか");
+}
+
+function domainsForChapter(profile: ProductProfile, productId: string | undefined, chapterIndex: number): string[] {
+  if (productId === "saju-compat") {
+    const compat = [
+      ["気持ちの表し方", "境界"], ["連絡と生活速度"], ["お金と役割"],
+      ["衝突後の修復", "連絡と生活速度"], ["再会の現実条件"], ["境界", "衝突後の修復"],
+    ];
+    return compat[chapterIndex % compat.length];
+  }
+  const primary = profile.domains[chapterIndex % profile.domains.length];
+  // 모든 챕터에 네 영역을 강제로 붙이지 않고, 한 챕터의 중심 관점만 선택한다.
+  return [primary];
+}
+
+function naturalizeSavedProse(text: string): string {
+  return text
+    .replace(/ことがあるかもしれません/g, "場面があります")
+    .replace(/かもしれません/g, "ことがあります")
+    .replace(/と思われます/g, "と読みます")
+    .replace(/傾向があります/g, "傾向が明確です")
+    .replace(/ではないでしょうか/g, "ではありませんか")
+    .replace(/でしょう。/g, "と読みます。")
+    .replace(/明日からは/g, "今週は")
+    .replace(/小さな行動が、あなたの未来をより豊かにする一歩となるでしょう/g, "記録した結果を次の選択に反映させます");
+}
+
+function concreteAction(profile: ProductProfile, productId: string | undefined, chapterIndex: number, domain: string): string {
+  if (productId === "saju-compat") {
+    return [
+      "次の連絡を送る前にスマートフォンのメモへ希望を一文で書き、送信後24時間は結論を急がず、二人の反応を記録してください。",
+      "今週の対話では、AさんとBさんが一度ずつ希望を言葉にし、最後に合意した役割をメモへ残してください。",
+      "再会を考える場合は、過去の問題が変わった事実を一つだけ確認し、確認できない約束を判断材料にしないでください。",
+    ][chapterIndex % 3];
+  }
+  const base = profile.actions[(chapterIndex * 2) % profile.actions.length];
+  const detail = [
+    "今週の水曜日、スマートフォンのメモに結果を一行で残し、三日後に見返してください。",
+    "次に同じ場面が起きたとき、返事を三秒待ってから一つだけ要望を伝えてください。",
+    "寝る前の5分間、手帳に事実と解釈を分けて書き、連続3日できたか確認してください。",
+  ][chapterIndex % 3];
+  return `${base} ${detail}（${domain}に関する記録として残します。）`;
 }
 
 /** 保存済み原稿に残った機械的な章末定型句だけを、商品固有の行動へ置き換える。 */
 function polishSavedProse(content: string, profile: ProductProfile, chapterIndex: number): string {
   const action = profile.actions[chapterIndex % profile.actions.length];
   const check = profile.checks[chapterIndex % profile.checks.length];
-  return content.split(/\n{2,}/).map((paragraph) => {
+  return naturalizeSavedProse(content).split(/\n{2,}/).map((paragraph) => {
     const p = paragraph.trim();
     if (!p) return "";
     if (/^(?:→\s*)?(?:まとめ|【まとめ】)/.test(p)) {
@@ -123,26 +191,51 @@ export function enrichZeroApiChapters(
 ): ZeroApiChapter[] {
   if (!chapters.length || !productQuestions.length) return chapters;
   const profile = profileFor(productId);
-  const baseChars = chapters.reduce((n, c) => n + c.content.length, 0);
-  if (baseChars >= targetChars) return chapters;
-  const rounds = Math.min(20, Math.max(2, Math.ceil((targetChars - baseChars) / Math.max(1, chapters.length * 760))));
+  // 길이를 맞추기 위해 원문을 반복하면 판매용 원고가 아니라 문장 채우기가 된다.
+  // 각 챕터는 원문에서 고유한 근거만 보존하고, 서로 다른 관점의 짧은 해석을 최대 3개만 만든다.
+  const rounds = 3;
   return chapters.map((chapter, chapterIndex) => {
     const title = clean(chapter.chapterTitle, `第${chapterIndex + 1}章　命式から読むテーマ`);
-    const polishedBase = polishSavedProse(chapter.content.trim() || "命式から読み解く本文", profile, chapterIndex);
+    const polishedBase = proseSource(polishSavedProse(chapter.content.trim(), profile, chapterIndex));
     const additions: string[] = [];
+    const usedEvidence = new Set<string>();
     for (let round = 0; round < rounds; round++) {
-      const domain = profile.domains[(chapterIndex + round) % profile.domains.length];
+      const domain = domainsForChapter(profile, productId, chapterIndex)[0];
       const opening = profile.openings[(chapterIndex + round * 2) % profile.openings.length];
-      const question = questionFor(productQuestions, chapterIndex, round);
-      const evidence = excerpt(polishedBase, chapterIndex + round * 2);
-      const action = profile.actions[(chapterIndex * 2 + round) % profile.actions.length];
+      const question = questionFor(productQuestions, chapterIndex);
+      let evidence = excerpt(polishedBase, chapterIndex + round * 2);
+      let evidenceKey = evidence.replace(/[\s「」『』。、，,]/g, "");
+      if (usedEvidence.has(evidenceKey)) {
+        evidence = excerpt(`${polishedBase}。${chapter.content}`, chapterIndex + round * 3 + 1);
+        evidenceKey = evidence.replace(/[\s「」『』。、，,]/g, "");
+      }
+      usedEvidence.add(evidenceKey);
+      const action = concreteAction(profile, productId, chapterIndex + round, domain);
       const check = profile.checks[(chapterIndex + round * 3) % profile.checks.length];
+      const scene = [
+        "予定外の依頼を受けたとき",
+        "大切な相手と意見が食い違ったとき",
+        "疲れが残る日に判断を求められたとき",
+      ][(chapterIndex + round) % 3];
+      const evidenceLead = [
+        `命式に表れた「${evidence}」から見ると、`,
+        `この章で確認したい手がかりは「${evidence}」です。`,
+        `読みの軸になるのは「${evidence}」という実際の記述です。`,
+      ][round];
+      const sceneLead = [
+        `${scene}、この特徴は気持ちの問題だけでなく、選択の順番に表れます。`,
+        `${scene}、反応を止める必要はありません。まず状況を一つずつ分けて考えると、`,
+        `${scene}、相手や環境を責める前に、自分の負担がどこから来たのかを確かめます。`,
+      ][round];
+      const relationshipView = productId === "saju-compat"
+        ? "Aさんが先に言葉にして整理したい場面でも、Bさんは時間を置いてから答えを選びやすいなど、二人の違いを優劣ではなく速度の差として読みます。"
+        : "";
       additions.push([
-        `### ${domain}を考える`,
-        `${opening} ${title}で扱う問いは「${question}」です。`,
-        `本文に示された「${evidence}」を、固定された性格の証明ではなく、${domain}における傾向として照らし合わせます。たとえば予定が崩れた場面、誰かに頼まれた場面、疲れて帰宅した場面では、同じ特徴でも選択が変わることがあります。`,
-        `${check} その違いを見つけたら、原因を一つに決めつけず、時間・相手・負担のどれが影響したかを分けてください。`,
-        `この章を日常へ移すなら、${action}`,
+        `### ${domain}`,
+        `${opening} この章の問い「${question}」への答えは、${domain}で同じ反応が繰り返される条件を見つけることです。`,
+        `${evidenceLead} ${domain}での反応を読み取ります。${sceneLead} ${relationshipView}` ,
+        `${check} その確認ができると、長所を無理に伸ばすのではなく、負担が増える条件を避ける判断がしやすくなります。`,
+        `実践するなら、${action}`,
       ].join("\n\n"));
     }
     return { ...chapter, chapterTitle: title, content: `${polishedBase}\n\n${additions.join("\n\n")}` };
