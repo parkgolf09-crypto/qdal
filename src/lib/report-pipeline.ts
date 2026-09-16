@@ -416,6 +416,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     const report = await generateFullReport({
       apiKey,
       planId,
+      productId,
       data,
       userName,
       onProgress: (done, total, title) => console.log(`${tag} ${done}/${total} ${title}`),

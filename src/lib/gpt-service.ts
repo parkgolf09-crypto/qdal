@@ -11,7 +11,7 @@
  */
 import OpenAI from "openai";
 import type { ChapterResult, GenerateReportInput, PlanId, ReportResult, SajuDataBlock, CompatDataBlock } from "./prompts";
-import { getPlan, formatSajuDataForGPT, formatCompatDataForGPT, actionVariantFor, normalizeSajuNotation } from "./prompts";
+import { getPlan, formatSajuDataForGPT, formatCompatDataForGPT, actionVariantFor, normalizeSajuNotation, customerQuestionPromptForProduct } from "./prompts";
 
 /** QC: 韓国語混入チェック */
 function hasKorean(text: string): boolean {
@@ -265,7 +265,7 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
   const { apiKey, planId, data, userName = "", onProgress } = input;
   const planDef = getPlan(planId);
   const openai = new OpenAI({ apiKey });
-  const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}`;
+  const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}${input.productId ? customerQuestionPromptForProduct(input.productId) : ""}`;
 
   const isCompat = planDef.needsCompat;
   // 2026-09-15: 데이터 블록 표기 정규화 — 간체자·납음 이표기가 데이터에 있으면

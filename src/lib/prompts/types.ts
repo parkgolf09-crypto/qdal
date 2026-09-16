@@ -199,6 +199,8 @@ export interface ReportResult {
 export interface GenerateReportInput {
   apiKey: string;
   planId: PlanId;
+  /** 랜딩 상품 카드의 개별 질문 묶음 선택용 productId */
+  productId?: string;
   data: SajuDataBlock | CompatDataBlock;
   userName?: string;
   onProgress?: (done: number, total: number, title: string) => void;

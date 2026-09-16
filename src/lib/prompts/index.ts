@@ -33,7 +33,7 @@ import { COMPAT_CHAPTERS } from "./compatibility";
 import { BUSINESS_CHAPTERS } from "./business";
 import { MONTHLY_CHAPTERS } from "./monthly";
 import { YEARLY_CHAPTERS } from "./yearly";
-import { CUSTOMER_QUESTIONS_BY_PLAN, customerQuestionPrompt } from "./question-coverage";
+import { CUSTOMER_QUESTIONS_BY_PLAN, CUSTOMER_QUESTIONS_BY_PRODUCT, customerQuestionPrompt, customerQuestionPromptForProduct } from "./question-coverage";
 
 /**
  * 페이지 목표 산정 기준 — Premium 저장 PDF 실측값을 고정 기준으로 사용한다.
@@ -82,6 +82,8 @@ export interface PlanPrompt {
   gptModel: string;
   /** 구매자가 실제로 묻는 질문의 커버리지 계약 */
   customerQuestions: string[];
+  /** 랜딩 상품 카드별로 달라지는 질문 계약 */
+  productQuestions: string[];
   /** plan が2人分のデータ（compat）を必要とするか */
   needsCompat: boolean;
   /** plan が月カレンダー／年カレンダーを必要とするか */
@@ -125,7 +127,7 @@ function plan(
   nameJa: string,
   description: string,
   chapters: Chapter[],
-  opts: { model?: string; tokens?: number; targetPages?: number; targetTotalChars?: number; targetCharsPerChapter?: number; needsCompat?: boolean; needsMonthCalendar?: boolean; needsYearCalendar?: boolean; twoPartChapters?: boolean } = {}
+  opts: { model?: string; tokens?: number; targetPages?: number; targetTotalChars?: number; targetCharsPerChapter?: number; needsCompat?: boolean; needsMonthCalendar?: boolean; needsYearCalendar?: boolean; twoPartChapters?: boolean; productId?: string } = {}
 ): PlanPrompt {
   return {
     id,
@@ -135,9 +137,10 @@ function plan(
     /** 개인화 해석 플랜은「物語」모드 시스템 롤을, 계산표 설명 중심 플랜은 기본 롤을 사용 */
     systemRole: PERSONAL_PLANS.includes(id) ? SYSTEM_ROLE_PERSONAL : SYSTEM_ROLE_BASE,
     outputRules: id === "monthly" ? MONTHLY_OUTPUT_RULES : OUTPUT_RULES_BASE,
-    context: `${PRODUCT_CONTEXT[id]}${customerQuestionPrompt(id)}\n\n## 자연스러운 사람 중심 문체\n- 계산값을 먼저 말하고, 그 값이 고객의 실제 장면에서 어떻게 나타나는지 이어서 설명하세요.\n- 모든 장을 같은 결론 문장으로 끝내지 말고, 질문에 답하는 대화체와 구체적인 상황을 사용하세요.\n- 고객의 선택을 대신 결정하거나 재회·결혼·건강·재산 결과를 확정하지 마세요.`,
+    context: `${PRODUCT_CONTEXT[id]}${customerQuestionPrompt(id)}${opts.productId ? customerQuestionPromptForProduct(opts.productId) : ""}\n\n## 자연스러운 사람 중심 문체\n- 계산값을 먼저 말하고, 그 값이 고객의 실제 장면에서 어떻게 나타나는지 이어서 설명하세요.\n- 모든 장을 같은 결론 문장으로 끝내지 말고, 질문에 답하는 대화체와 구체적인 상황을 사용하세요.\n- 고객의 선택을 대신 결정하거나 재회·결혼·건강·재산 결과를 확정하지 마세요.`,
     chapters,
     customerQuestions: CUSTOMER_QUESTIONS_BY_PLAN[id],
+    productQuestions: opts.productId ? (CUSTOMER_QUESTIONS_BY_PRODUCT[opts.productId] ?? []) : [],
     maxTokensPerChapter: opts.tokens ?? 2400,
     targetPages: opts.targetPages,
     targetTotalChars: opts.targetTotalChars,
@@ -199,7 +202,7 @@ export function getPlan(planId: PlanId): PlanPrompt {
 }
 
 export * from "./types";
-export { CUSTOMER_QUESTIONS_BY_PLAN, customerQuestionPrompt } from "./question-coverage";
+export { CUSTOMER_QUESTIONS_BY_PLAN, CUSTOMER_QUESTIONS_BY_PRODUCT, customerQuestionPrompt, customerQuestionPromptForProduct } from "./question-coverage";
 export {
   SYSTEM_ROLE_BASE,
   OUTPUT_RULES_BASE,
