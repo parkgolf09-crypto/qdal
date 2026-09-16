@@ -28,7 +28,9 @@ export function sanitizeForPDF(text: string): string {
     .replace(/\*(.*?)\*/g, "$1")
     .replace(/```[\s\S]*?```/g, "")
     .replace(/`([^`]*)`/g, "$1")
-    // Known font/OCR corruption.
+    // Known font/OCR corruption and JavaScript fallback values.
+    .replace(/undefined|null|NaN/g, "")
+    .replace(/[�□]/g, "・")
     .replace(/ブレtnアム|ブランチアム/g, "プレミアム")
     .replace(/30金構成/g, "30章構成")
     .replace(/紀定|四画定/g, "鑑定")

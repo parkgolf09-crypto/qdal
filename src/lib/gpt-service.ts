@@ -30,6 +30,7 @@ function hasDebugArtifacts(text: string): boolean {
   return (
     /（\s*）|\(\s*\)/.test(text) ||
     /\b(undefined|null|NaN|kor|han|branchIndex|stemIndex)\b/.test(text) ||
+    /[�□]/.test(text) ||
     /[\u4e2d\u6587][\u4e2d\u6587]?DEBUG/.test(text) ||
     /스크린샤|캡처\s*도구|클립보드에\s*복사됨|hardt\s*도구|E2E(?:テスト|테스트)/i.test(text) ||
     /ブレtnアム|30金構成|ブランチアム/.test(text)
@@ -39,11 +40,17 @@ function hasDebugArtifacts(text: string): boolean {
 /** QC: 同一文（12字以上の文）の重複検出 — 章内・章間共通 */
 function duplicatedSentences(text: string): string[] {
   const sentences = text.split(/[。！？\n]/).map((s) => s.trim()).filter((s) => s.length >= 12);
-  const seen = new Set<string>();
+  const seen = new Map<string, string>();
   const dupes = new Set<string>();
-  for (const s of sentences) {
-    if (seen.has(s)) dupes.add(s);
-    seen.add(s);
+  for (const sentence of sentences) {
+    // 챕터 번호·마크다운만 다른 문장을 같은 문장으로 판정해 반복을 차단한다.
+    const key = sentence
+      .replace(/第[一二三四五六七八九十百0-9]+章/g, "第章")
+      .replace(/第[一二三四五六七八九十百0-9]+回/g, "第回")
+      .replace(/[|#*`\\s]/g, "")
+      .trim();
+    if (seen.has(key)) dupes.add(seen.get(key) ?? sentence);
+    else seen.set(key, sentence);
   }
   return [...dupes];
 }
@@ -450,11 +457,20 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
     }
     const finalDefects = outputDefects(content);
     const finalMissing = missingEvidence(content, requiredAll);
-    if (!content.trim() || tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500) || finalDefects.length > 0 || finalMissing.length > 0) {
+    const finalAcceptedText = results.map((r) => r.content).join("\n");
+    const finalCrossDupes = duplicatedSentences(content + "\n" + finalAcceptedText).filter(
+      (s) => content.includes(s) && finalAcceptedText.includes(s)
+    );
+    const finalPhraseOveruse = overusedPhrase(content, "心当たりはありませんか", 1);
+    const finalAshitaBudgetOk = ashitaKaraUsed + countAshitaKara(content) <= 3;
+    if (!content.trim() || tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500) || finalDefects.length > 0 || finalMissing.length > 0 || finalCrossDupes.length > 0 || finalPhraseOveruse > 0 || !finalAshitaBudgetOk) {
       throw new Error(`CHAPTER_QUALITY_INVALID: ${chapter.title} — ${[
         ...finalDefects,
         finalMissing.length ? `必須データ不足（${finalMissing.join("・")}）` : "",
         tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500) ? "分量不足" : "",
+        finalCrossDupes.length ? `이전 챕터와 중복 문장 ${finalCrossDupes.length}건` : "",
+        finalPhraseOveruse ? "定型フレーズ過多" : "",
+        !finalAshitaBudgetOk ? "行動提案の定型回数超過" : "",
       ].filter(Boolean).join("、")}`);
     }
     // 採用した章の「明日から」を使用回数に加算
