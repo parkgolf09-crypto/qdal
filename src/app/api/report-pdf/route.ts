@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const orderId = typeof body.orderId === "string" ? body.orderId : "";
   const userName = typeof body.userName === "string" ? body.userName : "";
 
-  if (!email) {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json(
       { error: "メールアドレスが必要です（解説レポートをメールで送信します）" },
       { status: 400 }
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
     gender: body.gender === "여" ? "여" : "남",
     personB:
       body.personB && typeof body.personB === "object"
-        ? (body.personB as { year: number; month: number; day: number; hour: number | null; gender: "남" | "여" })
+        ? (body.personB as { year: number; month: number; day: number; hour: number | null; gender: "남" | "여"; userName?: string })
         : null,
     targetYear: body.targetYear ? Number(body.targetYear) : null,
     targetMonth: body.targetMonth ? Number(body.targetMonth) : null,
@@ -77,20 +77,25 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const isProduction = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
   return NextResponse.json({
     ok: true,
     planId: outcome.planId,
     planName: outcome.planName,
     chapterCount: outcome.chapterCount,
     emailSaved: outcome.emailSaved,
-    emailSaveReason: outcome.emailSaveReason,
     emailSent: outcome.emailSent,
-    emailReason: outcome.emailReason,
     orderSaved: outcome.orderSaved,
-    orderSaveReason: outcome.orderSaveReason,
     engineVersion: outcome.engineVersion,
-    chapters: outcome.chapters,
-    chaptersFull: outcome.chaptersFull,
-    pdfBase64: outcome.pdfBase64,
+    // 운영 고객 응답에는 PDF 본문/개인정보를 절대 반환하지 않는다.
+    // 개발 환경에서만 관리자가 템플릿을 점검할 수 있도록 미리보기 페이로드를 남긴다.
+    ...(isProduction ? {} : {
+      emailSaveReason: outcome.emailSaveReason,
+      emailReason: outcome.emailReason,
+      orderSaveReason: outcome.orderSaveReason,
+      chapters: outcome.chapters,
+      chaptersFull: outcome.chaptersFull,
+      pdfBase64: outcome.pdfBase64,
+    }),
   });
 }

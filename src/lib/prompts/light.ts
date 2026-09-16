@@ -5,7 +5,7 @@
 import type { Chapter } from "./types";
 import { ch } from "./chapter";
 
-export const LIGHT_CHAPTERS: Chapter[] = [
+const LIGHT_CHAPTERS_BASE: Chapter[] = [
   ch("L01", "第一章　四柱原局（しちゅうげんきょく）の全体像", "600〜800文字",
     `命式データの「四柱原局（命式）」表を提示し、年柱・月柱・日柱・時柱の4本の柱が何を意味するか、初めての人にも分かるように解説します。
 【分析ポイント】
@@ -210,3 +210,14 @@ export const LIGHT_CHAPTERS: Chapter[] = [
     ["開運ガイドを表形式で", "励ましのメッセージで締める"],
     ["悲観的な結論", "過度な楽観"]),
 ];
+
+/**
+ * 50ページ目標（GPT 0회 테스트 없이 코드상 목표만 조정）.
+ * Premium 실측 134,085자 / 199페이지 = 약 673.79자/페이지를 기준으로,
+ * 표지·명식·목차 등 약 2,500자를 제외한 20개 챕터에 평균 1,550자를 배정한다.
+ */
+export const LIGHT_CHAPTERS: Chapter[] = LIGHT_CHAPTERS_BASE.map((chapter) => ({
+  ...chapter,
+  wordCount: "1400〜1700文字",
+  instruction: `${chapter.instruction}\n【ライト版の分量基準】全20章の合計が約31,000〜34,000文字になるよう、説明を省略せず、根拠→日常の現れ方→一つの行動提案まで書いてください。`,
+}));

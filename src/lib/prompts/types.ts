@@ -124,6 +124,24 @@ export interface SajuDataBlock {
   monthCalendar?: { targetYear: number; targetMonth: number; monthPillar: string; days: MonthDayEntry[] };
   /** 연간 플랜 전용 */
   yearCalendar?: { targetYear: number; yearPillar: string; months: YearMonthEntry[] };
+  /** 프리미엄 플랜 전용: 자미두수 (출생 시간이 있을 때만 계산됨) — 2026-09-15 추가 */
+  ziwei?: {
+    available: boolean;
+    /** 시간 미상 등으로 계산 불가时の理由 (일본어) */
+    unavailableReason?: string;
+    lunarDate: string; // "1990年5月15日（旧暦）"
+    directionLabel: string; // 陽男・陰男 등
+    lifePalace: { branch: string; ganzhi: string }; // 명궁 위치·간지
+    bodyPalace: { branch: string };
+    fiveElementJu: string; // 水二局 등 (읽기 가나 포함)
+    ziweiStar: string; // 자미성 안착 궁의 지지
+    /** 12궁 배치 — 주성이 있는 궁만 (일본어 판독 포함) */
+    palaces: { palace: string; branch: string; isLife: boolean; stars: string[] }[];
+    /** 생년사화 — 생년간 → [화록, 화권, 화과, 화기] 각 주성명 */
+    siHua: { riku: string; ken: string; ka: string; ki: string };
+    /** 대한 (상위 6개) */
+    majorLuck: { ageRange: string; palace: string; stars: string[] }[];
+  };
 }
 
 export interface PillarView {

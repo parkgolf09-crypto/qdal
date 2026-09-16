@@ -12,6 +12,7 @@
 import { calculateSaju, calcYearlyLuckRange } from "@/engine/saju-engine";
 import { selectYongSin, judgeDayMasterStrength } from "@/engine/yong-sin-calculator";
 import { formatSajuJa } from "@/lib/manseryeok-ja";
+import { buildPdfEngineNarrative } from "@/lib/personal-summary";
 import { calculateZiwei } from "@/engine/ziwei-engine";
 import {
   planIdFromProduct,
@@ -26,7 +27,7 @@ import {
   type CompatDataBlock,
 } from "@/lib/prompts";
 import { generateFullReport } from "@/lib/gpt-service";
-import { generateReportPdf } from "@/lib/report-pdf";
+import { generateReportPdf, type MeishikiComputed } from "@/lib/report-pdf";
 import { sendReportEmail, mailerConfigured } from "@/lib/mailer";
 import { saveCustomerEmail, saveOrderRecord } from "@/lib/supabase";
 import { findProduct, TEMPLATE } from "@/lib/catalog";
@@ -49,7 +50,7 @@ export interface RunReportIssuanceInput {
   day: number | null;
   hour: number | null;
   gender: "남" | "여";
-  personB?: { year: number; month: number; day: number; hour: number | null; gender: "남" | "여" } | null;
+  personB?: { year: number; month: number; day: number; hour: number | null; gender: "남" | "여"; userName?: string } | null;
   targetYear?: number | null;
   targetMonth?: number | null;
   /** 클라이언트가 전달한 계산済 페이로드(레거시 호환) — 엔진 버전 검증 후 재계산 */
@@ -197,10 +198,18 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     let pillarsText = "";
     let birthText = "";
     let detailText = "";
+    let meishikiComputed: MeishikiComputed | undefined;
 
     if (planDef.needsCompat) {
       const pb = input.personB ?? null;
       if (!pb) return { ok: false, error: "相性鑑定には personB（相手の生年月日）が必要です", status: 400 };
+      const birthNumbers = [pb.year, pb.month, pb.day, pb.hour].filter((v): v is number => v !== null && v !== undefined);
+      if (!Number.isInteger(pb.year) || !Number.isInteger(pb.month) || !Number.isInteger(pb.day) ||
+          pb.month < 1 || pb.month > 12 || pb.day < 1 || pb.day > 31 ||
+          (pb.hour !== null && (!Number.isInteger(pb.hour) || pb.hour < 0 || pb.hour > 23)) ||
+          birthNumbers.length < 3) {
+        return { ok: false, error: "相性鑑定には相手の正しい生年月日・出生時刻が必要です", status: 400 };
+      }
       const genderB = pb.gender === "여" ? ("여" as const) : ("남" as const);
       const sajuB = calculateSaju(pb.year, pb.month, pb.day, pb.hour ?? null, genderB);
       const inputB = {
@@ -226,14 +235,18 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
         { year: input.year ?? saju.lunarDate.year, month: input.month ?? saju.lunarDate.month, day: input.day ?? saju.lunarDate.day, hour: input.hour ?? null, gender },
         { yearlyLuck: yearlyLuckItems }
       );
+      const personLabel = (name: string | undefined, fallback: string): string => {
+        const clean = (name ?? "").trim().replace(/[様さん]+$/u, "");
+        return clean ? `${clean}さん` : fallback;
+      };
       const blockB = toSajuDataBlock(
         sajuB, yongSinB, null,
         { year: pb.year, month: pb.month, day: pb.day, hour: pb.hour ?? null, gender: genderB },
         { yearlyLuck: [] }
       );
       data = {
-        person1: { ...blockA, label: "Aさん" },
-        person2: { ...blockB, label: "Bさん" },
+        person1: { ...blockA, label: personLabel(userName, "Aさん") },
+        person2: { ...blockB, label: personLabel(pb.userName, "Bさん") },
         comparison: toCompatComparison(compat, saju, sajuB),
         engine: {
           score: compat.totalScore,
@@ -342,6 +355,41 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       ].join("\n");
       const solar = saju.solarDate ?? saju.lunarDate;
       birthText = `${solar.year}年${solar.month}月${solar.day}日生まれ${gender === "남" ? "男性" : "女性"}（旧暦 ${saju.lunarDate.year}.${saju.lunarDate.month}.${saju.lunarDate.day}）`;
+
+      // 명식 페이지 전용 데이터는 챕터 본문이 아니라 동일한 계산 결과에서 만든다.
+      // 따라서 GPT가 어떤 문장으로 생성되었는지와 관계없이 십성·오행·대운이 항상 일치한다.
+      const tenGodJa: Record<string, string> = {
+        비견: "比肩", 겁재: "劫財", 식신: "食神", 상관: "傷官", 편재: "偏財", 정재: "正財",
+        편관: "偏官", 정관: "正官", 편인: "偏印", 정인: "印綬",
+      };
+      const elementJa: Record<string, string> = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+      const ageNow = solar.year ? new Date().getFullYear() - solar.year : 0;
+      const currentLuck = saju.majorLuck.find((d) => d.startAge <= ageNow && ageNow <= d.endAge) ?? null;
+      const pillarComputed = [
+        { label: "年柱", p: saju.yearPillar, tg: saju.tenGods.yearStem, stage: saju.twelveStages.year, nayin: saju.nayin.year },
+        { label: "月柱", p: saju.monthPillar, tg: saju.tenGods.monthStem, stage: saju.twelveStages.month, nayin: saju.nayin.month },
+        { label: "日柱", p: saju.dayPillar, tg: null, stage: saju.twelveStages.day, nayin: saju.nayin.day },
+        ...(saju.hourPillar && saju.tenGods.hourStem && saju.twelveStages.hour && saju.nayin.hour
+          ? [{ label: "時柱", p: saju.hourPillar, tg: saju.tenGods.hourStem, stage: saju.twelveStages.hour, nayin: saju.nayin.hour }]
+          : []),
+      ];
+      meishikiComputed = {
+        dayMaster: `${saju.dayMaster.han}（${elementJa[saju.dayMaster.element] ?? saju.dayMaster.element}）`,
+        usefulGod: elementJa[yongSin.yongSin] ?? yongSin.yongSin,
+        pillars: pillarComputed.map((x) => ({
+          label: x.label,
+          pair: `${x.p.stem.han}${x.p.branch.han}`,
+          tenGod: x.tg ? (tenGodJa[x.tg.name] ?? x.tg.name) : "日主",
+          stage: x.stage.stage,
+          nayin: x.nayin.label,
+        })),
+        elements: (["목", "화", "토", "금", "수"] as const).map((k) => ({ kanji: elementJa[k], count: saju.elementCount[k] })),
+        currentDaeyun: currentLuck ? {
+          ageRange: `${currentLuck.startAge}〜${currentLuck.endAge}歳`,
+          pillarHan: `${currentLuck.pillar.stem.han}${currentLuck.pillar.branch.han}`,
+          tenGod: tenGodJa[currentLuck.tenGod.name] ?? currentLuck.tenGod.name,
+        } : null,
+      };
       pillarsText += `\n計算エンジン検証版 v${SAJU_ENGINE_VERSION}（2026年9月改訂：月柱・節気・蔵干の精度修正済み）`;
       if (orderId) {
         pillarsText += `\n受注番号: ${orderId}`;
@@ -355,8 +403,14 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
         saju.hourPillar ? (input.hour === null || input.hour === undefined ? 12 : Number(input.hour)) : null,
         gender,
       );
-      detailText = formatSajuJa(saju, { gender, ziwei });
+      // GPT 호출과 무관한 계산 엔진 해석을 먼저 넣는다. 고객용 PDF는
+      // 원국 표 → 계산 근거가 있는 자연어 해석 → 챕터 순서로 읽히며,
+      // 저장된 GPT 본문이 짧거나 일부라도 이 앞부분이 품질의 기준선을 보장한다.
+      const engineNarrative = buildPdfEngineNarrative({ saju, yongSin, strength, userName, gender });
+      detailText = `${engineNarrative}\n\n${formatSajuJa(saju, { gender, ziwei })}`;      // 안전망: 문자열 이스케이프가 남아도 PDF에서는 실제 문단 개행으로 변환한다.
+      detailText = detailText.replace(/\\n/g, "\n");
     }
+
 
     // ── 4) 고품질 챕터 생성 (상품별 프롬프트·챕터 구성) ──
     const report = await generateFullReport({
@@ -398,6 +452,17 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     };
     const sanitizeForPDF = (text: string): string =>
       text
+        // 시스템 캡처/개발자 도구 알림은 고객 문서에 절대 노출하지 않는다.
+        .replace(/스크린샤[이히][^\\n]*(?:복사됨|저장됨)/g, "")
+        .replace(/캡처\\s*도구|hardt\\s*도구/gi, "")
+        .replace(/클립보드에\\s*복사됨|폴더에\\s*자동으로\\s*저장됨/g, "")
+        .replace(/^\\s*-?\\s*p\\d+\\s*-?\\s*$/gim, "")
+        // OCR/폰트 오류 정규화.
+        .replace(/ブレtnアム|ブランチアム/g, "プレミアム")
+        .replace(/30金構成/g, "30章構成")
+        .replace(/紀定|四画定/g, "鑑定")
+        .replace(/はじゅうさき/g, "四柱推命")
+        .replace(/横版/g, "構成")
         // HTML 태그 제거 — GPT가 <table><tbody><tr><td> 등을 출력하면 태그 텍스트로 그려지던 원인
         .replace(/<[^>]*>/g, "")
         // 마크다운 잔재 제거 (헤더 #, 볼드, 이탤릭, 인라인 코드)
@@ -420,6 +485,12 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
         .replace(/釵釧金|敘釧金|鍊釦金|釧釵金|釧鈨金/g, "釵釧金")
         .replace(/转入/g, "移行")
         .replace(/入間関係/g, "人間関係")
+        // Yu Gothic에 없는 희귀 글리프로 □/NUL이 생기지 않도록, 판매용 문장에서는
+        // 의미를 유지하는 일반 일본어 표현으로 치환한다.
+        .replace(/[貴贵]人/g, "援助者")
+        .replace(/E2E(?:テスト|테스트)(?:太郎)?/gi, "お客様")
+        .replace(/\bE2E\b/gi, "お客様")
+        .replace(/お客様\s*(?:様|さん|さま)/g, "お客様")
         .replace(/人间|恋爱|运势|职业|财运|财運|事业|命运|关系|関系|占卜|这是|这里|感觉|活动|观光|华盖|华蓋|时运|时間/g, (m) => SIMPLIFIED_TO_JP[m] ?? m)
         // 고아 줄 병합 — 문장이 。！？로 끝나지 않고 다음 줄이 새 단락이 아니면 이어 붙인다
         // (페이지 끝 1~2줄 고립 → 빈 페이지처럼 보이는 원인)
@@ -468,10 +539,11 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       userName,
       productName,
       templatePngPath: templatePath,
-      chapters: cleanedChapters.map((c) => ({ id: c.chapterId, title: c.chapterTitle, content: c.content })),
+      chapters: cleanedChapters.map((c) => ({ id: c.chapterId, title: c.chapterTitle.replace(/[貴贵]人/g, "援助者"), content: c.content })),
       pillarsText,
       birthText,
       detailText,
+      meishiki: meishikiComputed,
       orderId,
     });
 
@@ -480,7 +552,10 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     // 그대로 제공하고, claim은 잠그지 않아 메일 설정 복구 후 고객이 재시도해 메일을 받을 수 있다.
     const mail = await sendReportEmail({ to: email, userName, productName, pdf, orderId });
     if (!mail.sent) {
-      console.warn(`${tag} email send failed for ${orderId}: ${mail.reason ?? "unknown"}`);
+      // 고객용 발행은 이메일 전달이 완료된 경우에만 성공으로 처리한다.
+      // PDF를 화면 응답으로 내보내거나 성공으로 기록하면, 메일 실패를 고객이 알 수 없고
+      // 같은 주문의 재발행도 막히는 결함이 생긴다.
+      throw new Error(`EMAIL_SEND_FAILED: ${mail.reason ?? "unknown"}`);
     }
 
     // ── 6.5) 발행 1회 보장 claim — 이메일 성공 "후"에만 확정 (이중 발행 차단) ──

@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     let data;
     if (planDef.needsCompat) {
       // 궁합: 두 사람 입력 필요
-      const pb = body.personB as { year: number; month: number; day: number; hour: number | null; gender: "남" | "여" } | undefined;
+      const pb = body.personB as { year: number; month: number; day: number; hour: number | null; gender: "남" | "여"; userName?: string } | undefined;
       if (!pb) return err("相性鑑定には personB（相手の生年月日）が必要です");
       const sajuB = calculateSaju(pb.year, pb.month, pb.day, pb.hour ?? null, pb.gender === "여" ? "여" : "남");
       const genderB = pb.gender === "여" ? "여" as const : "남" as const;
@@ -106,14 +106,18 @@ export async function POST(req: NextRequest) {
         "연애"
       );
       const blockA = toSajuDataBlock(saju, yongSin, strength, { year, month, day, hour, gender }, { yearlyLuck: yearlyLuckItems });
+      const personLabel = (name: string | undefined, fallback: string): string => {
+        const clean = (name ?? "").trim().replace(/[様さん]+$/u, "");
+        return clean ? `${clean}さん` : fallback;
+      };
       const blockB = toSajuDataBlock(
         sajuB, yongSinB, null,
         { year: pb.year, month: pb.month, day: pb.day, hour: pb.hour ?? null, gender: pb.gender === "여" ? "여" : "남" },
         { yearlyLuck: [] }
       );
       data = {
-        person1: { ...blockA, label: "Aさん" },
-        person2: { ...blockB, label: "Bさん" },
+        person1: { ...blockA, label: personLabel(userName, "Aさん") },
+        person2: { ...blockB, label: personLabel(pb.userName, "Bさん") },
         comparison: {
           dayStemRelation: `Aさんの日干 ${saju.dayMaster.han} とBさんの日干 ${sajuB.dayMaster.han} の関係。`,
           dayBranchRelation: `Aさんの日支 ${saju.dayPillar.branch.han} とBさんの日支 ${sajuB.dayPillar.branch.han} の関係。`,

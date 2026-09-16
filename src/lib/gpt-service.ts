@@ -30,7 +30,9 @@ function hasDebugArtifacts(text: string): boolean {
   return (
     /（\s*）|\(\s*\)/.test(text) ||
     /\b(undefined|null|NaN|kor|han|branchIndex|stemIndex)\b/.test(text) ||
-    /[\u4e2d\u6587][\u4e2d\u6587]?DEBUG/.test(text)
+    /[\u4e2d\u6587][\u4e2d\u6587]?DEBUG/.test(text) ||
+    /스크린샤|캡처\s*도구|클립보드에\s*복사됨|hardt\s*도구|E2E(?:テスト|테스트)/i.test(text) ||
+    /ブレtnアム|30金構成|ブランチアム/.test(text)
   );
 }
 
@@ -162,7 +164,7 @@ function tooShort(content: string, min = 350): boolean {
 
 /** plan별의 최소 분량（目安下限の約80%）— 極端な不足のみ再生成対象 */
 const MIN_CHARS_BY_PLAN: Record<string, number> = {
-  light: 900, standard: 2400,
+  light: 1100, standard: 3000,
   premium: 3200, // 30章・目安4,400字の約73%（实测最小3,537字）
   full: 4200, compatibility: 500, business: 500, monthly: 500, yearly: 500,
 };
@@ -348,7 +350,7 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
       // ── 2026-09-15: ページ数ティア — 「実践パート」を第2呼び出しで追加 ──
       // 単一呼び出しは約1,700字で飽和するため、分析パートとは独立の指示（場面描写＋行動）で
       // 追加生成し連結する。planの目標文字数の72%に届かない場合のみ発動（コスト抑制）。
-      const targetChars = TARGET_CHARS_BY_PLAN[planDef.id] ?? 1400;
+      const targetChars = planDef.targetCharsPerChapter ?? TARGET_CHARS_BY_PLAN[planDef.id] ?? 1400;
       if (planDef.twoPartChapters && content.length < Math.round(targetChars * 0.72)) {
         const part2Note = `${content.slice(-600)}
 【上記は本章の分析パートです。続けて「実践パート」を書いてください】
@@ -444,7 +446,16 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
       // 全レポートでの「明日から」予算管理: この章で使うと予算超過なら再生成を促す
       const ashitaBudgetOk = ashitaKaraUsed + countAshitaKara(content) <= 3;
       if (defects.length === 0 && evidenceOk && lengthOk && crossDupes.length === 0 && phraseOveruse === 0 && ashitaBudgetOk) break;
-      // 最終試行でも不合格なら候補を採用して進行（進行停止を避ける）
+      // 最終試行でも品質基準を満たさない章は、低品質のまま発行しない。
+    }
+    const finalDefects = outputDefects(content);
+    const finalMissing = missingEvidence(content, requiredAll);
+    if (!content.trim() || tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500) || finalDefects.length > 0 || finalMissing.length > 0) {
+      throw new Error(`CHAPTER_QUALITY_INVALID: ${chapter.title} — ${[
+        ...finalDefects,
+        finalMissing.length ? `必須データ不足（${finalMissing.join("・")}）` : "",
+        tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500) ? "分量不足" : "",
+      ].filter(Boolean).join("、")}`);
     }
     // 採用した章の「明日から」を使用回数に加算
     ashitaKaraUsed += countAshitaKara(content);

@@ -2,11 +2,21 @@ import { PDFDocument, PDFFont, rgb, StandardFonts } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { sanitizeForPDF } from "./report-pipeline-sanitize";
 
 export interface ReportChapter {
   id: string;
   title: string;
   content: string;
+}
+
+/** PDF 명식 페이지에 표시할 계산 엔진의 원본 값. 챕터 텍스트를 파싱하지 않는다. */
+export interface MeishikiComputed {
+  dayMaster: string;
+  usefulGod: string;
+  pillars: { label: string; pair: string; tenGod: string; stage: string; nayin: string }[];
+  elements: { kanji: string; count: number }[];
+  currentDaeyun: { ageRange: string; pillarHan: string; tenGod: string } | null;
 }
 
 const A4W = 595.28;
@@ -253,17 +263,37 @@ export async function generateReportPdf(opts: {
   pillarsText: string;
   birthText: string;
   detailText?: string;
+  /** 계산 엔진에서 직접 계산된 명식 값 — meishiki 페이지의 하이라이트 원천 */
+  meishiki?: MeishikiComputed;
   /** 템플릿 회전 시드 — 주문번호 (같은 주문은 동일 조합, 주문마다 다른 조합) */
   orderId?: string;
 }): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
+  // 테스트용 고객명이 실발행 PDF의 표지·명식·본문에 새지 않도록 최종 출력에서 제거한다.
+  // 실제 고객명은 그대로 유지하며, 알려진 테스트 표식만 고객 표시용 문구로 치환한다.
+  const scrubCustomerText = (text: string): string => sanitizeForPDF(text);
+  const stripProductMeta = (text: string): string => scrubCustomerText(text)
+    .replace(/[（(]\s*\d+章(?:構成)?(?:・[^）)]*)?[）)]/g, "")
+    .replace(/[（(]\s*約\d+ページ\s*[）)]/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const safeUserName = scrubCustomerText(opts.userName ?? "");
+  const safeProductName = stripProductMeta(opts.productName ?? "四柱推命鑑定");
+  const safeBirthText = scrubCustomerText(opts.birthText ?? "");
+  const safePillarsText = scrubCustomerText(opts.pillarsText ?? "");
+  const safeDetailText = opts.detailText ? scrubCustomerText(opts.detailText) : opts.detailText;
+  const safeChapters = opts.chapters.map((chapter) => ({
+    ...chapter,
+    title: scrubCustomerText(chapter.title),
+    content: scrubCustomerText(chapter.content),
+  }));
   const jpFont = await loadJapaneseFont();
   const krFont = jpFont ? await loadKoreanFont() : null;
   if (jpFont) pdf.registerFontkit(fontkit);
   const font = jpFont ? await pdf.embedFont(jpFont, { subset: true }) : await pdf.embedFont(StandardFonts.Helvetica);
   const fontB = jpFont ? font : await pdf.embedFont(StandardFonts.HelveticaBold);
   // 고객명에 한글이 있으면 한글 폰트를 추가 임베드 (없으면 기본 폰트로 폴백)
-  const nameHasHangul = containsHangul(opts.userName ?? "");
+  const nameHasHangul = containsHangul(safeUserName);
   const fontKr = krFont && nameHasHangul ? await pdf.embedFont(krFont, { subset: true }) : font;
 
   const INK = rgb(0.09, 0.09, 0.14);
@@ -271,7 +301,7 @@ export async function generateReportPdf(opts: {
 
   // ── 템플릿 풀 로드 + 주문별 회전 선택 ──
   const pool = await loadTemplatePool();
-  const seed = stableHash(opts.orderId ?? opts.userName ?? "default");
+  const seed = stableHash(opts.orderId ?? (safeUserName || "default"));
   // 표지: 풀에서 시드 선택 (상품 고정 매핑 대신 주문마다 회전 — "같은 템플릿만 사용" 방지)
   const coverIdx = pool.length ? seed % pool.length : -1;
   // 금지 패턴이 걸린 개별 지정은 무시하고 풀에서 대체 선택 (이중 방어)
@@ -284,7 +314,7 @@ export async function generateReportPdf(opts: {
   const lightBg = isLightTemplate(coverPath);
   const theme: PdfTheme = lightBg
     ? {
-        panel: { color: rgb(1, 1, 1), opacity: 0.88, border: rgb(0.6, 0.5, 0.3) },
+        panel: { color: rgb(1, 1, 1), opacity: 0.94, border: rgb(0.6, 0.5, 0.3) },
         pageNum: rgb(0.45, 0.45, 0.45),
         body: rgb(0.1, 0.1, 0.1),
         muted: rgb(0.42, 0.42, 0.42),
@@ -302,12 +332,12 @@ export async function generateReportPdf(opts: {
         chart: { sub: rgb(0.45, 0.45, 0.45), label: rgb(0.173, 0.243, 0.314), note: rgb(0.4, 0.4, 0.4) },
       }
     : {
-        panel: { color: rgb(0.05, 0.06, 0.1), opacity: 0.82, border: rgb(0.83, 0.65, 0.35) },
+        panel: { color: rgb(0.035, 0.045, 0.085), opacity: 0.94, border: rgb(0.83, 0.65, 0.35) },
         pageNum: rgb(0.72, 0.72, 0.76),
-        body: rgb(0.96, 0.95, 0.92),
-        muted: rgb(0.78, 0.76, 0.72),
+        body: rgb(1, 1, 1),
+        muted: rgb(0.88, 0.86, 0.82),
         accent: rgb(0.9, 0.72, 0.38),
-        headerBox: { color: rgb(1, 1, 1), opacity: 0.1 },
+        headerBox: { color: rgb(1, 1, 1), opacity: 0.15 },
         headerNum: rgb(0.8, 0.78, 0.74),
         headerTitle: rgb(0.95, 0.8, 0.45),
         divider: rgb(1, 1, 1), dividerOpacity: 0.25,
@@ -392,8 +422,8 @@ export async function generateReportPdf(opts: {
    * 표지 중앙 밴드 — 템플릿의 빈 금 프레임 안을 리포트 구성으로 채운다 (빈 템플릿 방지).
    * 중복 없는 문구: 상품명·챕터 수·3편 구성은 엔진 데이터에서 자동 생성 (GPT 호출 0회).
    */
-  const nChapters = opts.chapters.length;
-  const chTitles = opts.chapters.map((c) => c.title);
+  const nChapters = safeChapters.length;
+  const chTitles = safeChapters.map((c) => c.title);
   const partRanges = [
     { label: "第一部", desc: "命式の構造とあなたの本質", from: 1, to: Math.min(10, nChapters) },
     { label: "第二部", desc: "恋愛・仕事・金運・健康の諸運", from: 11, to: Math.min(22, nChapters) },
@@ -408,7 +438,7 @@ export async function generateReportPdf(opts: {
     const bandHc = 400;
     page.drawRectangle({ x: bandX, y: bandY, width: bandW, height: bandHc, color: rgb(0.04, 0.04, 0.08), opacity: 0.55, borderColor: rgb(0.83, 0.65, 0.35), borderWidth: 1, borderOpacity: 0.55 });
     let yy = bandY + bandHc - 46;
-    page.drawText(`全${nChapters}章・三部構成の完全鑑定書`, { x: bandX + 24, y: yy, size: 16, font: fontB, color: rgb(0.95, 0.8, 0.45) });
+    page.drawText("四柱推命　鑑定結果", { x: bandX + 24, y: yy, size: 16, font: fontB, color: rgb(0.95, 0.8, 0.45) });
     yy -= 16;
     page.drawLine({ start: { x: bandX + 24, y: yy }, end: { x: bandX + bandW - 24, y: yy }, thickness: 0.7, color: rgb(0.9, 0.72, 0.38), opacity: 0.7 });
     yy -= 34;
@@ -420,17 +450,17 @@ export async function generateReportPdf(opts: {
     }
     // 리포트 이용 가이드 1줄
     page.drawText("※ 目次（次ページ）から各章のページに直接移動できます。", { x: bandX + 24, y: yy, size: 9.5, font, color: rgb(0.78, 0.78, 0.82) });
-    // 하단에 발행 정보
-    page.drawText(`${nChapters}章 / 約${Math.round(nChapters * 6.7)}ページ / 四柱推命◆ほしよみ堂の占い`, { x: bandX + 24, y: bandY + 22, size: 9.5, font, color: rgb(0.85, 0.72, 0.4) });
+    // 하단에는 고객이 읽을 수 있는 브랜드명만 표시한다. 페이지 수·챕터 수 같은 내부 메타정보는 표지에서 제외한다.
+    page.drawText("四柱推命◆ほしよみ堂の占い", { x: bandX + 24, y: bandY + 22, size: 9.5, font, color: rgb(0.85, 0.72, 0.4) });
   };
 
   // ── 1) 표지: 회전된 템플릿 + 겹침 없는 정보 밴드 (한글명은 전용 폰트) + 중앙 구성 밴드 ──
   await drawTemplatePage(
     coverPath,
     [
-      { text: opts.userName ? opts.userName : "お客様", size: 27, bold: true, font: fontKr, suffix: "樣", suffixFont: fontB },
-      { text: opts.productName, size: 15 },
-      { text: opts.birthText, size: 11, color: rgb(0.88, 0.88, 0.9) },
+      { text: safeUserName ? safeUserName : "お客様", size: 27, bold: true, font: fontKr, suffix: safeUserName && safeUserName !== "お客様" ? "様" : "", suffixFont: fontB },
+      { text: safeProductName, size: 15 },
+      { text: safeBirthText, size: 11, color: rgb(0.88, 0.88, 0.9) },
     ],
     0.3
   );
@@ -440,11 +470,11 @@ export async function generateReportPdf(opts: {
   const chart = pdf.addPage([A4W, A4H]);
   drawContentBackground(chart);
   chart.drawText("四柱推命　命式", { x: MARGIN, y: A4H - 92, size: 21, font: fontB, color: theme.headerTitle });
-  chart.drawText(opts.birthText, { x: MARGIN, y: A4H - 122, size: 11.5, font, color: theme.chart.sub });
+  chart.drawText(safeBirthText, { x: MARGIN, y: A4H - 122, size: 11.5, font, color: theme.chart.sub });
 
   // 4주 격자: 天干/地支 가 글자를 박스 안에 배치 + 십성·십이운성·납음 라벨 (빈 공간 없이)
   const pillarRe = /^(年柱|月柱|日柱|時柱)[:：]\s*([^（\n(]+)(?:（([^）]*)）)?/;
-  const pillRows = opts.pillarsText.split("\n").map((l) => l.match(pillarRe)).filter(Boolean) as RegExpMatchArray[];
+  const pillRows = safePillarsText.split("\n").map((l) => l.match(pillarRe)).filter(Boolean) as RegExpMatchArray[];
   if (pillRows.length >= 3) {
     const gridTop = A4H - 156;
     const cellN = pillRows.length;
@@ -471,23 +501,22 @@ export async function generateReportPdf(opts: {
     });
   }
 
-  // ── 명식 페이지 정보 밴드 + 원국 해석 요약 (빈 공간 채움 — GPT 0회, 챕터1 데이터에서 발췌) ──
-  // 챕터 1에서 「〜字」요약문을 추출해 명식 해석으로 사용 (중복 방지를 위해 격자 설명과 다른 각도)
-  const extractJa = (re: RegExp, src: string): string | null => {
-    const m = src.match(re);
-    return m && m[1] ? m[1].trim() : null;
-  };
-  const ch1Content = opts.chapters[0]?.content ?? "";
-  const dayMasterJa = extractJa(/日干が([一-鿋]{1,2})（[^）]*）で、五行の([一-鿋]{1,2})（[きひつつかののとみずみま][のえと]?）に属しています/g, ch1Content) ?? extractJa(/日干(?:は|が)([一-鿋]{1,2})/g, ch1Content);
-  const strengthJa = extractJa(/(身弱|身強|中和)と判定されています/g, ch1Content);
-  const gyeokJa = extractJa(/格局[はが]([一-鿋]{2,6})/g, ch1Content);
-  const yongJa = extractJa(/用神[はが]([一-鿋]{1,2})/g, ch1Content) ?? extractJa(/用神である([一-鿋]{1,2})の力/g, ch1Content);
+  // ── 명식 페이지 정보 밴드 + 계산 엔진 해석 요약 (GPT 0회) ──
+  // 챕터 텍스트를 파싱하지 않고, 동일한 SajuResult에서 계산된 값을 직접 표시한다.
+  const computed = opts.meishiki;
+
+  const dayMasterJa = computed?.dayMaster ?? "計算値を命式表で確認";
+  const elementJa = computed?.elements.length
+    ? computed.elements.map((e) => `${e.kanji}${e.count}個`).join("・")
+    : "五行の分布は命式表で確認できます";
+  const yongJa = computed?.usefulGod ?? "調整軸";
+  const strengthJa = "五行の分布と季節・通根を分けて判定";
 
   let cy = A4H - 356;
-  // 1) 원국 한 줄 요약 (실패 시 고정 문구 폴백)
-  const summaryLine = dayMasterJa && strengthJa
-    ? `あなたの日干は「${dayMasterJa}」。${strengthJa}の命式で、節制と調和を大切にする生き方が運気を整えます。`
-    : "この命式は、あなたの生まれ持った気の配置を示しています。詳しい分析は第1章からご覧ください。";
+  // 1) 원국 한 줄 요약 — 계산값이 없어도 빈 공간을 만들지 않고 읽을 근거를 제공
+  const summaryLine = computed
+    ? `日干は「${dayMasterJa}」。${strengthJa}します。五行は${elementJa}として計算され、用神「${yongJa}」を判断軸に四柱の関係と現在の大運を生活場面へつなげて読み解きます。`
+    : "四柱の配置を、日干・五行・格局・大運の順に確認し、用語の説明だけで終わらない生活上の意味へつなげます。";
   chart.drawText("◆ 命式のポイント", { x: MARGIN, y: cy, size: 13, font: fontB, color: theme.headerTitle });
   cy -= 24;
   for (const w of wrapText(summaryLine, 11.5, maxWidth, font)) {
@@ -496,10 +525,16 @@ export async function generateReportPdf(opts: {
   }
   cy -= 8;
   // 2) 3하이라이트 박스 (십성 구조 / 오행 / 대운 현재) — 챕터 1 텍스트에서 발췌한 값 사용
+  const tenGodLine = computed?.pillars.length
+    ? computed.pillars.map((p) => `${p.label} ${p.tenGod}`).join("・")
+    : "十神は命式表と本文で確認します";
+  const daeyunLine = computed?.currentDaeyun
+    ? `${computed.currentDaeyun.ageRange}「${computed.currentDaeyun.pillarHan}」・${computed.currentDaeyun.tenGod}。現在の人生テーマとして本文で詳しく読みます。`
+    : "現在の大運は本文の大運表で確認します";
   const highlights: { label: string; text: string }[] = [
-    { label: "格局（けいきょく）", text: gyeokJa ? `${gyeokJa}の型。社会で力を発揮しやすい構造です。` : "第7章で詳しく解説します。" },
-    { label: "用神（ようしん）", text: yongJa ? `${yongJa}の気を日常に取り入れると運気が整いやすくなります。` : "第8章で開運ガイドを紹介します。" },
-    { label: "大運（だいうん）", text: extractJa(/現在の大運[はが]([^。\n]{2,20})/g, ch1Content) ?? `第9章で10年ごとの人生シナリオを解説します。` },
+    { label: "十神の配置", text: tenGodLine },
+    { label: "五行分布", text: `${elementJa}。日干を中心に十神との関係を読み、数と強さを分けて確認します。` },
+    { label: "現在の大運", text: daeyunLine },
   ];
   const boxW3 = (maxWidth - 24) / 3;
   const boxTop3 = cy;
@@ -515,7 +550,7 @@ export async function generateReportPdf(opts: {
   });
   cy = boxTop3 - 136;
   // 3) 리포트 안내 1줄
-  const guideLine = `本鑑定は全${opts.chapters.length}章構成。命式の基本から実践プランまで、段階的に深く解説します（目次は次ページ）。`;
+  const guideLine = `本鑑定は全${safeChapters.length}章構成。命式の基本から実践プランまで、段階的に深く解説します（目次は次ページ）。`;
   for (const w of wrapText(guideLine, 10.5, maxWidth, font)) {
     chart.drawText(w, { x: MARGIN, y: cy, size: 10.5, font, color: theme.muted });
     cy -= 17;
@@ -541,7 +576,7 @@ export async function generateReportPdf(opts: {
     // 페이지 번호는 생성 즉시 하단에 (누락·겹침 없음) — 본문 번호는 표지(1)·명식(2)·목차(3) 다음부터
     ctx.page.drawText(`- ${pdf.getPageCount() - 1} -`, { x: A4W / 2 - 14, y: 30, size: 9, font, color: theme.pageNum });
     // 러닝 헤더 — 상단에 상품명 (풀백: 없으면 브랜드명)
-    const runHead = opts.productName || "四柱推命◆ほしよみ堂の占い";
+    const runHead = safeProductName || "四柱推命◆ほしよみ堂の占い";
     const rhSize = font.widthOfTextAtSize(runHead, 8.5) > maxWidth ? 7.5 : 8.5;
     ctx.page.drawText(runHead, { x: MARGIN, y: A4H - 40, size: rhSize, font, color: theme.muted, opacity: 0.85 });
     ctx.page.drawLine({ start: { x: MARGIN, y: A4H - 47 }, end: { x: A4W - MARGIN, y: A4H - 47 }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
@@ -728,7 +763,7 @@ export async function generateReportPdf(opts: {
     const used = A4H - MARGIN_TOP - 6 - ctx.y!;
     const freeLines = Math.floor((ctx.y! - (MARGIN_BOTTOM + 8)) / LINE_H);
     if (freeLines < 8) return; // 충분히 찼으면 그대로
-    const next = opts.chapters[chapterIdx + 1];
+    const next = safeChapters[chapterIdx + 1];
     if (!next) return;
     const pg = pageOf();
     let fy = ctx.y! - 26;
@@ -739,16 +774,7 @@ export async function generateReportPdf(opts: {
     const rest = next.title.replace(/^(第[一二三四五六七八九十百]+章)[\s\u3000]*/, "");
     pg.drawText(`${num} ${rest}`, { x: MARGIN, y: fy, size: 12, font: fontB, color: theme.headerTitle });
     fy -= 20;
-    // 다음 챕터 본문 첫 문장 1~2개를 발췌해 예고 문단으로 (중복이 아니라 "예고" 역할)
-    const nextBody = next.content.replace(/^#{1,6}\s+/gm, "").replace(/\n+/g, "\n");
-    const firstPara = nextBody.split("\n").find((l) => l.trim().length > 60 && !l.startsWith("#") && !l.startsWith("|")) ?? "";
-    if (firstPara) {
-      const preview = firstPara.slice(0, 150).replace(/[、][^、]*$/, "") + "…（続きは次ページから）";
-      for (const w of wrapText(preview, 9.5, maxWidth, font)) {
-        pg.drawText(w, { x: MARGIN, y: fy, size: 9.5, font, color: theme.muted });
-        fy -= 15;
-      }
-    }
+    // 다음 챕터 본문은 반복하지 않고 제목만 안내한다.
     ctx.y = fy - 6;
   };
 
@@ -796,28 +822,29 @@ export async function generateReportPdf(opts: {
 
   // ── 4+5) 본문 렌더링 ──
   const renderAll = async () => {
-    if (opts.detailText) {
+    if (safeDetailText) {
       chapterHeader("命式詳細と読み方", true);
-      flowItems(parseMarkdown(opts.detailText));
+      flowItems(parseMarkdown(safeDetailText));
     }
 
     // 챕터마다 새 페이지 + 5챕터마다 목차·원국이 들어간 구분 페이지
     const dividerEvery = 5;
-    let dividerCount = 0;
-    for (let ci = 0; ci < opts.chapters.length; ci++) {
-      const ch = opts.chapters[ci];
+    for (let ci = 0; ci < safeChapters.length; ci++) {
+      const ch = safeChapters[ci];
       chapterHeader(ch.title, ctx.page === undefined, ci);
       flowItems(parseMarkdown(ch.content));
 
       fillChapterTail(ci); // 8줄 이상 남으면 다음 장 예고로 마무리 (빈 공간 제거)
       orphanGuardForChapter(); // 이 챕터가 3줄 미만으로 끝나면 다음 챕터와 함께 이월 (고아 페이지 방지)
-      if ((ci + 1) % dividerEvery === 0 && ci + 1 < opts.chapters.length) {
+      if ((ci + 1) % dividerEvery === 0 && ci + 1 < safeChapters.length) {
         // 구분 페이지: 다음 섹션의 챕터 목록 + 원국 격자를 넣어 "빈 템플릿"이 되지 않게 한다
-        const idx = pool.length ? (seed + ++dividerCount) % pool.length : -1;
+        // 한 주문 안에서는 표지에서 선택한 하나의 템플릿만 사용한다.
+        // 이전에는 섹션 구분 페이지마다 pool의 다른 이미지를 선택해 고객 문서가
+        // 여러 상품처럼 보이는 문제가 있었다.
         const nextStart = ci + 2;
-        const nextEnd = Math.min(ci + dividerEvery, opts.chapters.length);
-        const sectionChapters = opts.chapters.slice(ci + 1, Math.min(ci + dividerEvery, opts.chapters.length));
-        await drawSectionPage(idx >= 0 ? pool[idx] : null, `第${nextStart}章 〜 第${nextEnd}章`, sectionChapters);
+        const nextEnd = Math.min(ci + dividerEvery, safeChapters.length);
+        const sectionChapters = safeChapters.slice(ci + 1, Math.min(ci + dividerEvery, safeChapters.length));
+        await drawSectionPage(coverPath, `第${nextStart}章 〜 第${nextEnd}章`, sectionChapters);
         ctx.page = undefined; // 구분 페이지 뒤 다음 챕터는 새 본문 페이지에서 시작
       }
     }
@@ -831,7 +858,7 @@ export async function generateReportPdf(opts: {
   // 표시 번호 = 하단에 찍힌 번호 = "페이지 추가 시점의 getPageCount()-1".
   // chapterPages에는 렌더링 당시의 그 값을 기록해 두었으므로 그대로 사용하면
   // 목차 번호 == 실제 하단 번호가 된다 (렌더링은 결정적이므로 위치 변동 없음).
-  const tocEntries = opts.chapters.map((ch, i) => ({
+  const tocEntries = safeChapters.map((ch, i) => ({
     num: (ch.title.match(/^(第[一二三四五六七八九十百]+章)/)?.[1] ?? `第${i + 1}章`),
     title: ch.title.replace(/^(第[一二三四五六七八九十百]+章)[\s\u3000]*/, ""),
     page: chapterPages[i] ?? 0,
@@ -858,7 +885,9 @@ export async function generateReportPdf(opts: {
     pg.drawText("この鑑定書の構成", { x: MARGIN, y: A4H - 124, size: 11, font, color: theme.muted });
     pg.drawLine({ start: { x: MARGIN, y: A4H - 138 }, end: { x: A4W - MARGIN, y: A4H - 138 }, thickness: 1, color: theme.accent });
     let ty = A4H - 168;
-    const rowH = LINE_H * 0.92;
+    // 30개 챕터까지 한 목차 페이지에 수용하되, 본문보다 작은 행간으로
+    // 제목·페이지 번호가 서로 겹치지 않게 한다.
+    const rowH = 18.5;
     for (const e of entries) {
       if (ty < MARGIN_BOTTOM + 30) break; // 20~24챕터는 1페이지에 들어감
       pg.drawText(e.num, { x: MARGIN, y: ty, size: 10.5, font, color: theme.accent });
@@ -877,6 +906,26 @@ export async function generateReportPdf(opts: {
         pg.drawLine({ start: { x: dotStart, y: ty + 3 }, end: { x: dotEnd, y: ty + 3 }, thickness: 0.7, color: theme.muted, opacity: 0.5, dashArray: [1.5, 3] });
       }
       pg.drawText(String(e.page), { x: A4W - MARGIN - pageW, y: ty, size: 10.5, font: fontB, color: theme.body });
+
+      // 목차 행 전체를 내부 링크로 만든다. chapterPages는 목차 삽입 전
+      // 본문 PDF 배열 인덱스이며, 목차는 그 배열의 index 2에 삽입된다.
+      // pdf-lib의 페이지 객체 참조는 삽입 후에도 유지되므로, chapterPages의
+      // 인덱스 자체가 실제 챕터 destination을 가리킨다.
+      // 페이지를 다시 만들지 않고 PDF 내부 destination annotation만 추가하므로
+      // 페이지 수·레이아웃·TOC 숫자는 변하지 않는다.
+      const targetIndex = e.page;
+      if (targetIndex >= 0 && targetIndex < pdf.getPageCount()) {
+        const target = pdf.getPage(targetIndex);
+        const link = pdf.context.obj({
+          Type: "Annot",
+          Subtype: "Link",
+          Rect: [MARGIN - 6, ty - 6, A4W - MARGIN + 6, ty + rowH + 4],
+          Border: [0, 0, 0],
+          Dest: [target.ref, "Fit"],
+        });
+        const linkRef = pdf.context.register(link);
+        pg.node.addAnnot(linkRef);
+      }
       ty -= rowH;
     }
     pg.drawText("※ 命式詳細と読み方 は最初の章に先立って掲載されています。", { x: MARGIN, y: MARGIN_BOTTOM + 6, size: 9, font, color: theme.muted });
@@ -918,7 +967,7 @@ export async function generateReportPdf(opts: {
     page.drawText("あなたの四柱原局", { x: MARGIN + 8, y: sy, size: 11, font, color: theme.muted });
     sy -= 26;
     const pillarRe2 = /^(年柱|月柱|日柱|時柱)[:：]\s*([^（\n(]+)/;
-    const rows = opts.pillarsText.split("\n").map((l) => l.match(pillarRe2)).filter(Boolean) as RegExpMatchArray[];
+    const rows = safePillarsText.split("\n").map((l) => l.match(pillarRe2)).filter(Boolean) as RegExpMatchArray[];
     if (rows.length >= 3) {
       const cw = 62, gap2 = 8;
       const gx = (A4W - (rows.length * cw + (rows.length - 1) * gap2)) / 2;
@@ -929,6 +978,27 @@ export async function generateReportPdf(opts: {
         page.drawRectangle({ x, y: sy - 52, width: cw, height: 48, color: rgb(1, 1, 1), opacity: 0.92, borderColor: COL_BORDER, borderWidth: 0.8 });
         page.drawText(pair, { x: x + cw / 2 - font.widthOfTextAtSize(pair, 20) / 2, y: sy - 40, size: 20, font: fontB, color: GRID_INK });
       });
+    }
+    // テンプレートの余白は「空白の装飾」にせず、この部で得られる読みどころに変える。
+    // 本文の転載ではなく各章の冒頭一文を短く要約するため、章本文との重複も最小限にする。
+    const overviewY = 342;
+    page.drawRectangle({ x: MARGIN + 8, y: 108, width: A4W - MARGIN * 2 - 16, height: 218, color: theme.panel.color, opacity: 0.46, borderColor: theme.panel.border, borderWidth: 0.6, borderOpacity: 0.35 });
+    page.drawText("この部の読みどころ", { x: MARGIN + 20, y: overviewY, size: 11, font: fontB, color: theme.accent });
+    let oy = overviewY - 22;
+    for (const ch of sectionChapters) {
+      const raw = ch.content.replace(/^#{1,6}\\s+/gm, "").replace(/\\*\\*/g, "").split(/[。！？]/).map((s) => s.trim()).find((s) => s.length >= 20) ?? "命式データをもとに、日常の場面へ解釈をつなげます";
+      const summary = raw.slice(0, 78) + (raw.length > 78 ? "…" : "");
+      const num = ch.title.match(/^(第[一二三四五六七八九十百]+章)/)?.[1] ?? "";
+      const overviewLines = wrapText(`${num} ${summary}`, 9.2, A4W - MARGIN * 2 - 40, font);
+      // 줄 수만큼 세로 공간을 소비해 섹션 요약 박스 내부의 텍스트가 겹치지 않게 한다.
+      for (const line of overviewLines) {
+        if (oy < 128) break;
+        page.drawText(line, { x: MARGIN + 20, y: oy, size: 9.2, font, color: theme.body });
+        oy -= 18;
+      }
+      // 요약 항목 사이에 충분한 호흡을 둬 긴 문장이 다음 항목 제목과 만나지 않게 한다.
+      oy -= 24;
+      if (oy < 128) break;
     }
     page.drawText("四柱推命◆ほしよみ堂の占い", { x: MARGIN + 8, y: 88, size: 9.5, font, color: theme.muted });
   }

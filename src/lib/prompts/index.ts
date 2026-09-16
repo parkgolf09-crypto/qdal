@@ -21,9 +21,8 @@ function upscaleForFull(chapters: Chapter[]): Chapter[] {
     ...c,
     // 2026-09-15: 3桁区切り（2,400等）にも対応した分量スケール（1.5倍）
     wordCount: c.wordCount.replace(
-      /(\d{1,2},)?(\d{3})〜(\d{1,2},)?(\d{3,4})文字/,
-      (_, ga: string | undefined, a: string, gb: string | undefined, b: string) =>
-        `${ga ?? ""}${Math.round(Number((ga ?? "").replace(",", "") + a) * 1.5).toLocaleString("ja-JP")}〜${gb ?? ""}${Math.round(Number((gb ?? "").replace(",", "") + b) * 1.5).toLocaleString("ja-JP")}文字`
+      /([\d,]+)〜([\d,]+)文字/,
+      (_, a: string, b: string) => `${Math.round(Number(a.replace(/,/g, "")) * 1.5)}〜${Math.round(Number(b.replace(/,/g, "")) * 1.5)}文字`
     ),
     instruction: `${c.instruction}\n【フルパッケージ特有の上加筆要求】本プランは当サイト最上位の鑑定です。上記の分量目安を満たしたうえで、さらに別の観点から一段深い分析を加えてください。生活の具体例は2つ以上入れ、章末の行動提案は「短期（今月中）」「中期（1年以内）」の2段階で書いてください。`,
   }));
@@ -34,6 +33,29 @@ import { COMPAT_CHAPTERS } from "./compatibility";
 import { BUSINESS_CHAPTERS } from "./business";
 import { MONTHLY_CHAPTERS } from "./monthly";
 import { YEARLY_CHAPTERS } from "./yearly";
+import { CUSTOMER_QUESTIONS_BY_PLAN, customerQuestionPrompt } from "./question-coverage";
+
+/**
+ * 페이지 목표 산정 기준 — Premium 저장 PDF 실측값을 고정 기준으로 사용한다.
+ * 134,085자 / 199페이지 = 673.79자/페이지.
+ * 앞부분(표지·명식·목차·계산 해석) 약 2,500자를 제외하고 챕터 분량을 배정한다.
+ * 이 값은 계산만 하며 GPT 테스트 호출을 하지 않는다.
+ */
+export const MEASURED_CHARS_PER_PAGE = 673.79;
+export const PAGE_TARGETS_BY_PLAN = { light: 50, standard: 120, premium: 200, full: 300 } as const;
+export const TOTAL_CHARS_BY_PLAN = {
+  light: Math.round(PAGE_TARGETS_BY_PLAN.light * MEASURED_CHARS_PER_PAGE),
+  standard: Math.round(PAGE_TARGETS_BY_PLAN.standard * MEASURED_CHARS_PER_PAGE),
+  premium: Math.round(PAGE_TARGETS_BY_PLAN.premium * MEASURED_CHARS_PER_PAGE),
+  full: Math.round(PAGE_TARGETS_BY_PLAN.full * MEASURED_CHARS_PER_PAGE),
+} as const;
+const FRONT_MATTER_CHARS = 2500;
+const CHAPTER_TARGETS_BY_PLAN = {
+  light: Math.round((TOTAL_CHARS_BY_PLAN.light - FRONT_MATTER_CHARS) / 20),
+  standard: Math.round((TOTAL_CHARS_BY_PLAN.standard - FRONT_MATTER_CHARS) / 20),
+  premium: Math.round((TOTAL_CHARS_BY_PLAN.premium - FRONT_MATTER_CHARS) / 30),
+  full: Math.round((TOTAL_CHARS_BY_PLAN.full - FRONT_MATTER_CHARS) / 30),
+} as const;
 
 export interface PlanPrompt {
   id: PlanId;
@@ -46,6 +68,10 @@ export interface PlanPrompt {
   chapters: Chapter[];
   /** チャプター1回あたりの最大トークン */
   maxTokensPerChapter: number;
+  /** 저장된 PDF 실측 문자/페이지 비율에서 계산한 발행 목표 */
+  targetPages?: number;
+  targetTotalChars?: number;
+  targetCharsPerChapter?: number;
   /**
    * 200ページ体制（2026-09-15）: プレミアムのみ true。
    * 各章を「分析パート」「実践パート」の2回のAPI呼び出しに分割して生成し、
@@ -54,6 +80,8 @@ export interface PlanPrompt {
   twoPartChapters?: boolean;
   temperature: number;
   gptModel: string;
+  /** 구매자가 실제로 묻는 질문의 커버리지 계약 */
+  customerQuestions: string[];
   /** plan が2人分のデータ（compat）を必要とするか */
   needsCompat: boolean;
   /** plan が月カレンダー／年カレンダーを必要とするか */
@@ -97,7 +125,7 @@ function plan(
   nameJa: string,
   description: string,
   chapters: Chapter[],
-  opts: { model?: string; tokens?: number; needsCompat?: boolean; needsMonthCalendar?: boolean; needsYearCalendar?: boolean; twoPartChapters?: boolean } = {}
+  opts: { model?: string; tokens?: number; targetPages?: number; targetTotalChars?: number; targetCharsPerChapter?: number; needsCompat?: boolean; needsMonthCalendar?: boolean; needsYearCalendar?: boolean; twoPartChapters?: boolean } = {}
 ): PlanPrompt {
   return {
     id,
@@ -107,9 +135,13 @@ function plan(
     /** 개인화 해석 플랜은「物語」모드 시스템 롤을, 계산표 설명 중심 플랜은 기본 롤을 사용 */
     systemRole: PERSONAL_PLANS.includes(id) ? SYSTEM_ROLE_PERSONAL : SYSTEM_ROLE_BASE,
     outputRules: id === "monthly" ? MONTHLY_OUTPUT_RULES : OUTPUT_RULES_BASE,
-    context: PRODUCT_CONTEXT[id],
+    context: `${PRODUCT_CONTEXT[id]}${customerQuestionPrompt(id)}\n\n## 자연스러운 사람 중심 문체\n- 계산값을 먼저 말하고, 그 값이 고객의 실제 장면에서 어떻게 나타나는지 이어서 설명하세요.\n- 모든 장을 같은 결론 문장으로 끝내지 말고, 질문에 답하는 대화체와 구체적인 상황을 사용하세요.\n- 고객의 선택을 대신 결정하거나 재회·결혼·건강·재산 결과를 확정하지 마세요.`,
     chapters,
+    customerQuestions: CUSTOMER_QUESTIONS_BY_PLAN[id],
     maxTokensPerChapter: opts.tokens ?? 2400,
+    targetPages: opts.targetPages,
+    targetTotalChars: opts.targetTotalChars,
+    targetCharsPerChapter: opts.targetCharsPerChapter,
     twoPartChapters: opts.twoPartChapters ?? false,
     temperature: 0.7,
     gptModel: opts.model ?? "gpt-4o-mini",
@@ -121,18 +153,20 @@ function plan(
 
 export const PLANS: Record<PlanId, PlanPrompt> = {
   light: plan("light", "ライト四柱鑑定", "ライト四柱鑑定（20章構成）",
-    "四柱推命の基本から性格・恋愛・仕事・金運・健康まで、20章で分かりやすく解説", LIGHT_CHAPTERS),
+    "四柱推命の基本から性格・恋愛・仕事・金運・健康まで、20章で分かりやすく解説", LIGHT_CHAPTERS,
+    { targetPages: PAGE_TARGETS_BY_PLAN.light, targetTotalChars: TOTAL_CHARS_BY_PLAN.light, targetCharsPerChapter: CHAPTER_TARGETS_BY_PLAN.light }),
   standard: plan("standard", "スタンダード四柱鑑定", "スタンダード四柱鑑定（20章構成）",
-    "人生の主要テーマをバランスよく深く分析する総合鑑定", STANDARD_CHAPTERS, { tokens: 2600 }),
+    "人生の主要テーマをバランスよく深く分析する総合鑑定", STANDARD_CHAPTERS,
+    { tokens: 4200, targetPages: PAGE_TARGETS_BY_PLAN.standard, targetTotalChars: TOTAL_CHARS_BY_PLAN.standard, targetCharsPerChapter: CHAPTER_TARGETS_BY_PLAN.standard }),
   premium: plan("premium", "プレミアム四柱鑑定", "プレミアム四柱鑑定（30章構成・紫微斗数＋実践編付き・約200ページ）",
     "大運・神殺・格局・干支関係＋紫微斗数4章＋実践編2章を含む最高精度鑑定", PREMIUM_CHAPTERS_FINAL,
     // 2026-09-15: 200ページ体制 — 2分割生成（分析/実践）+ パートあたり上限
-    { model: "gpt-4o", tokens: 3600, twoPartChapters: true }),
+    { model: "gpt-4o", tokens: 3600, twoPartChapters: true, targetPages: PAGE_TARGETS_BY_PLAN.premium, targetTotalChars: TOTAL_CHARS_BY_PLAN.premium, targetCharsPerChapter: CHAPTER_TARGETS_BY_PLAN.premium }),
   full: plan("full", "フルパッケージ鑑定", "フルパッケージ鑑定（30章・最大構成・約300ページ）",
     "当サイトのすべての分析を含む最上位の完全鑑定", FULL_CHAPTERS,
     { model: "gpt-4o", tokens: 6400 }),
-  compatibility: plan("compatibility", "相性鑑定", "相性鑑定（20章構成）",
-    "2人の四柱原局を比較分析する専門鑑定", COMPAT_CHAPTERS,
+  compatibility: plan("compatibility", "相性鑑定", "相性鑑定（24章構成・再会編付き）",
+    "2人の四柱原局を比較し、恋愛・結婚・衝突・再会まで具体的に読み解く専門鑑定", COMPAT_CHAPTERS,
     { model: "gpt-4o", tokens: 2600, needsCompat: true }),
   business: plan("business", "金運特化鑑定", "金運特化鑑定（20章構成）",
     "お金・ビジネス・投資・キャリアに特化した専門鑑定", BUSINESS_CHAPTERS, { tokens: 2600 }),
@@ -165,6 +199,7 @@ export function getPlan(planId: PlanId): PlanPrompt {
 }
 
 export * from "./types";
+export { CUSTOMER_QUESTIONS_BY_PLAN, customerQuestionPrompt } from "./question-coverage";
 export {
   SYSTEM_ROLE_BASE,
   OUTPUT_RULES_BASE,

@@ -12,6 +12,10 @@ export function mailerConfigured(): boolean {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch] ?? ch);
+}
+
 export async function sendReportEmail(opts: {
   to: string;
   userName: string;
@@ -23,6 +27,8 @@ export async function sendReportEmail(opts: {
   const from = process.env.MAIL_FROM || "onboarding@resend.dev";
   const fromHeader = `"四柱推命◆ほしよみ堂の占い" <${from}>`;
   const orderTag = opts.orderId ? `（注文番号: ${opts.orderId}）` : "";
+  const safeName = escapeHtml(opts.userName || "お客様");
+  const safeProduct = escapeHtml(opts.productName);
   const subject = `【四柱推命◆ほしよみ堂の占い】${opts.productName} 鑑定レポート${orderTag}`;
   const text = [
     `${opts.userName || "お客様"} 様`,
@@ -34,9 +40,9 @@ export async function sendReportEmail(opts: {
   ].join("\n");
   const html = `<!doctype html><html lang="ja"><body style="margin:0;background:#f6f6f6;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',Meiryo,sans-serif;">` +
     `<div style="max-width:520px;margin:0 auto;padding:28px 20px;background:#fff;">
-      <p style="font-size:15px;color:#222;margin:0 0 14px;">${opts.userName || "お客様"} 様</p>
+      <p style="font-size:15px;color:#222;margin:0 0 14px;">${safeName} 様</p>
       <p style="font-size:14px;line-height:1.9;color:#444;margin:0 0 12px;">
-        ご購入いただいた「<strong>${opts.productName}</strong>」の鑑定レポートを添付しております。<br>
+        ご購入いただいた「<strong>${safeProduct}</strong>」の鑑定レポートを添付しております。<br>
         ごゆっくりご覧ください。
       </p>
       ${opts.orderId ? `<p style="font-size:12px;color:#888;margin:0 0 12px;">注文番号: ${opts.orderId}</p>` : ""}

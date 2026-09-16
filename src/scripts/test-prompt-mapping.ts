@@ -82,7 +82,7 @@ const scaled = fullDef.chapters.filter((c, i) => {
   const [, fa, fb] = c.wordCount.match(/(\d{3,4})〜(\d{3,4})文字/) ?? [];
   return a && fa && Math.round(Number(a) * 1.5) === Number(fa) && Math.round(Number(b) * 1.5) === Number(fb);
 }).length;
-check(`full 24장 분량이 premium의 1.5배로 확장: ${scaled}/24`, scaled === 24);
+check(`full ${premDef.chapters.length}장 분량이 premium의 1.5배로 확장: ${scaled}/${premDef.chapters.length}`, scaled === premDef.chapters.length);
 check("full 전 챕터에 최상위 추가 분석 요청 포함", fullDef.chapters.every((c) => c.instruction.includes("フルパッケージ特有の上加筆要求")));
 check("full과 premium의 instruction이 동일하지 않음", fullDef.chapters.every((c, i) => c.instruction !== premDef.chapters[i]?.instruction));
 check("full max_tokens > premium max_tokens", fullDef.maxTokensPerChapter > premDef.maxTokensPerChapter);

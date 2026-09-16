@@ -67,6 +67,7 @@ function DeliverInner() {
         userName: name || userName,
         saju: payload.saju,
         gender: sajuInput.gender ?? "남",
+        personB: sajuInput.personB ?? undefined,
       };
       const bodyText = JSON.stringify(requestPayload);
 

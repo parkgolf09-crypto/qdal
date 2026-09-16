@@ -384,7 +384,7 @@ export function buildPersonalSummary(opts: {
   if (now.getMonth() + 1 < sol.month || (now.getMonth() + 1 === sol.month && now.getDate() < sol.day)) age--;
   const isMinor = age < 18;
   const ageGroup = ageGroupOf(age);
-  const namePart = userName && !containsHangul(userName) ? `${userName}さん` : "あなた";
+  const namePart = userName && !containsHangul(userName) && userName !== "お客様" ? `${userName}さん` : "あなた";
 
   const dm = saju.dayMaster;
   const dmE = ELEMENT_JA[dm.element];
@@ -634,4 +634,66 @@ export function buildPersonalSummary(opts: {
     termGuides,
     reader: { name: userName && !containsHangul(userName) ? userName : "", ageGroup, isMinor, daeyunClause },
   };
+}
+
+/**
+ * PDF 앞부분에 넣는 계산엔진 기반 해석문.
+ * GPT가 없어도 고객의 명식에서 실제로 계산된 값(일간·격국·강약·용신·합충·대운)을
+ * 자연스러운 일본어 문단으로 바꾼다. 용어의 사전식 나열이 아니라
+ * 「계산 근거 → 생활에서의 모습 → 활용법」 순서로 작성해 무료 결과와 유료 PDF의
+ * 원국 페이지 사이 빈 공간을 채우고, 본문 전체의 해석 방향을 잡는 역할을 한다.
+ */
+export function buildPdfEngineNarrative(opts: {
+  saju: SajuResult;
+  yongSin: YongSinResult;
+  strength: DayMasterStrength | null;
+  userName: string;
+  gender: "남" | "여";
+}): string {
+  const s = buildPersonalSummary(opts);
+  const name = opts.userName && !containsHangul(opts.userName) && opts.userName !== "お客様" ? `${opts.userName}さん` : "あなた";
+  const positionJa: Record<string, string> = {
+    년간: "年干", 월간: "月干", 일간: "日干", 시간: "時干",
+    년지: "年支", 월지: "月支", 일지: "日支", 시지: "時支",
+  };
+  const relationLines = [
+    ...opts.saju.stemRelations.map((r) => `${r.description.replace(/[가-힣]+(?=\()/g, "")}（${r.positions.map((p) => positionJa[p] ?? p).join("・")}）`),
+    ...opts.saju.branchRelations.map((r) => `${r.description.replace(/[가-힣]+(?=\()/g, "")}（${r.positions.map((p) => positionJa[p] ?? p).join("・")}）`),
+  ].slice(0, 6);
+  const pillarNames = [
+    `年柱 ${opts.saju.yearPillar.stem.han}${opts.saju.yearPillar.branch.han}`,
+    `月柱 ${opts.saju.monthPillar.stem.han}${opts.saju.monthPillar.branch.han}`,
+    `日柱 ${opts.saju.dayPillar.stem.han}${opts.saju.dayPillar.branch.han}`,
+    ...(opts.saju.hourPillar ? [`時柱 ${opts.saju.hourPillar.stem.han}${opts.saju.hourPillar.branch.han}`] : []),
+  ];
+  const relationParagraph = relationLines.length
+    ? `四柱の関係では、${relationLines.join("、")}という配置が計算されています。これは吉凶を一言で決めるものではなく、環境・自分・将来の間で力が動く場所を示します。たとえば意見がぶつかる場面では、結論を急ぐより「誰の期待に応えようとしているのか」を一度分けて考えると、命式の強い動きを使いやすくなります。`
+    : "四柱の間に目立つ合冲関係が少ないため、外からの急な刺激よりも、日々の選択を積み重ねることで個性が形になりやすい構成です。";
+  const elementParagraph = `${s.element.note} 分布は${s.element.distribution.map((e) => `${e.kanji}${e.count}個`).join("・")}、強弱は${s.element.strengths.slice(0, 3).map((e) => `${e.kanji}${e.score}点（${e.status}）`).join("・")}として別々に確認します。数が多いことと、季節や通根を含めて強いことは同じではありません。${name}の場合は、用神を単なるラッキーカラーではなく、予定の組み方・人との距離・仕事の進め方を整える判断軸として使うのが実用的です。`;
+  const pillarsParagraph = `${pillarNames.join("、")}を一枚の表として見ると、日干だけでなく、年柱（外から受ける印象）、月柱（社会での役割）、日柱（自分と身近な関係）、時柱（将来の伸び方）が連動しています。${s.coreNature} ${s.hiddenStrength}`;
+  const actionParagraph = `この分析を生活に落とすなら、${s.actionNow} ${s.relationshipNote}`;
+  const daeyunParagraph = s.currentDaeyun
+    ? `現在の大運は${s.currentDaeyun.ageRange}の${s.currentDaeyun.pillarHan}（${s.currentDaeyun.tenGodJa}）です。${s.currentDaeyun.meaning} ${s.currentDaeyun.advice}`
+    : "現在の大運は生年月日・起運の確定値と合わせて本文の大運表で確認してください。";
+  return [
+    "【計算エンジンによる原局の読み方】",
+    `この章では${name}の原局を、用語の説明だけでなく「どのデータが、日常のどの場面に表れやすいか」という順番で読みます。`,
+    "",
+    "【四柱の全体像】",
+    pillarsParagraph,
+    "",
+    "【強弱・格局・用神のつながり】",
+    s.personalHook,
+    s.gyeokGukGuide ? `${s.gyeokGukGuide.nameJa}は、${s.gyeokGukGuide.tendency} ${s.gyeokGukGuide.strength} 注意点は${s.gyeokGukGuide.caution} 活かし方は${s.gyeokGukGuide.action}` : "格局が明確に成立しない場合でも、五行の強弱と用神を軸に読むことで、生活に活かせる方向性を整理できます。",
+    elementParagraph,
+    "",
+    "【合・冲・害・破と実生活】",
+    relationParagraph,
+    "",
+    "【今の時期に使う方法】",
+    daeyunParagraph,
+    actionParagraph,
+    "",
+    "この計算結果は未来を固定する断定ではありません。原局の特徴を知り、選択の質を上げるための地図として、続く各章の具体例と一緒にお使いください。",
+  ].join("\n");
 }

@@ -43,6 +43,9 @@ export default function ProductPage({ params }: { params: { id: string } }) {
   const [form, setForm] = useState({
     userName: "", year: "", month: "", day: "", hour: "", gender: "남" as Gender,
   });
+  const [partner, setPartner] = useState({
+    userName: "", year: "", month: "", day: "", hour: "", gender: "남" as Gender,
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -63,6 +66,13 @@ export default function ProductPage({ params }: { params: { id: string } }) {
     return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => i + 1);
   })();
   const dayValid = form.day !== "" && Number(form.day) <= days.length;
+  const isCompatibility = product.id === "saju-compat";
+  const partnerDays = (() => {
+    const y = Number(partner.year), m = Number(partner.month);
+    if (!y || !m) return Array.from({ length: 31 }, (_, i) => i + 1);
+    return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => i + 1);
+  })();
+  const partnerDayValid = partner.day !== "" && Number(partner.day) <= partnerDays.length;
 
   const submit = async () => {
     setError("");
@@ -76,6 +86,15 @@ export default function ProductPage({ params }: { params: { id: string } }) {
     }
     if (!dayValid) {
       setError("存在しない日付です。正しい日を選んでください"); return;
+    }
+    if (isCompatibility) {
+      const py = Number(partner.year), pm = Number(partner.month), pd = Number(partner.day);
+      if (!partner.userName.trim() || !py || !pm || !pd) {
+        setError("相手のお名前と生年月日を入力してください"); return;
+      }
+      if (!partnerDayValid) {
+        setError("相手の生年月日が正しくありません"); return;
+      }
     }
     setLoading(true);
     try {
@@ -94,7 +113,14 @@ export default function ProductPage({ params }: { params: { id: string } }) {
       sessionStorage.setItem("sajuResult", JSON.stringify(data));
       sessionStorage.setItem("sajuProduct", product.id);
       sessionStorage.setItem("sajuUserName", name);
-      sessionStorage.setItem("sajuInput", JSON.stringify({ userName: name, year: y, month: mo, day: d, hour: form.hour === "" ? null : Number(form.hour), gender: form.gender }));
+      sessionStorage.setItem("sajuInput", JSON.stringify({
+        userName: name, year: y, month: mo, day: d,
+        hour: form.hour === "" ? null : Number(form.hour), gender: form.gender,
+        ...(isCompatibility ? { personB: {
+          userName: partner.userName.trim(), year: Number(partner.year), month: Number(partner.month), day: Number(partner.day),
+          hour: partner.hour === "" ? null : Number(partner.hour), gender: partner.gender,
+        } } : {}),
+      }));
       sessionStorage.setItem("sajuOrderReady", "1");
       router.push(`/result?product=${product.id}`);
     } catch (e) {
@@ -201,6 +227,36 @@ export default function ProductPage({ params }: { params: { id: string } }) {
           ))}
         </div>
 
+        {isCompatibility && (
+          <div className="partner-card">
+            <h3>お相手の情報</h3>
+            <p className="era">お二人の生年月日・生まれた時間を計算し、名前を入れて個別に比較します。</p>
+            <label className="lbl" htmlFor="partner-name">お相手のお名前</label>
+            <input id="partner-name" className="name-input" value={partner.userName}
+              onChange={(e) => setPartner({ ...partner, userName: e.target.value })} placeholder="例: 佐藤 花子" maxLength={40} />
+            <label className="lbl" htmlFor="partner-year" style={{ marginTop: 12 }}>お相手の生年月日</label>
+            <div className="date-row">
+              <select id="partner-year" className={selectCls} value={partner.year} onChange={(e) => setPartner({ ...partner, year: e.target.value })}>
+                <option value="">年</option>{years.map((y) => <option key={y} value={y}>{y}年</option>)}
+              </select>
+              <select className={selectCls} value={partner.month} aria-label="お相手の月" onChange={(e) => setPartner({ ...partner, month: e.target.value })}>
+                <option value="">月</option>{months.map((m) => <option key={m} value={m}>{m}月</option>)}
+              </select>
+              <select className={selectCls} value={partner.day} aria-label="お相手の日" onChange={(e) => setPartner({ ...partner, day: e.target.value })}>
+                <option value="">日</option>{partnerDays.map((d) => <option key={d} value={d}>{d}日</option>)}
+              </select>
+            </div>
+            <label className="lbl" htmlFor="partner-hour" style={{ marginTop: 12 }}>お相手の生まれた時間</label>
+            <select id="partner-hour" className={`${selectCls} hour-select`} value={partner.hour} onChange={(e) => setPartner({ ...partner, hour: e.target.value })}>
+              {HOUR_OPTIONS.map((h) => <option key={h.value} value={h.value}>{h.label}（{h.sub}）</option>)}
+            </select>
+            <div className="lbl" style={{ marginTop: 12 }}>お相手の性別</div>
+            <div className="gender">
+              {(["남", "여"] as Gender[]).map((g) => <button key={g} type="button" className={`gbtn ${partner.gender === g ? "on" : ""}`} onClick={() => setPartner({ ...partner, gender: g })}>{g === "남" ? "男性" : "女性"}</button>)}
+            </div>
+          </div>
+        )}
+
         {error && <p className="error">{error}</p>}
 
         <button className="submit" onClick={submit} disabled={loading}>
@@ -231,6 +287,8 @@ export default function ProductPage({ params }: { params: { id: string } }) {
         .feat { padding-left: 18px; color: #555; font-size: 13px; line-height: 2; margin-bottom: 20px; }
         .card { border: 1px solid #E1E1E1; border-radius: 14px; padding: 20px; }
         .card h2 { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+        .partner-card { margin-top: 22px; padding-top: 20px; border-top: 1px solid #E1E1E1; }
+        .partner-card h3 { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
         .lbl { display: block; font-size: 14px; font-weight: 700; color: #222; margin-bottom: 8px; }
         .lbl-sub { font-size: 12px; font-weight: 400; color: #888; }
         .date-row { display: flex; gap: 8px; }

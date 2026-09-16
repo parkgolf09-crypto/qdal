@@ -255,8 +255,11 @@ export const OUTPUT_RULES_BASE = `## 出力ルール（厳守・例外なし）
 - 丁寧語（です・ます調）で統一し、読み手に語りかける温かみのあるトーンで書く
 - 専門的になりすぎず、かといって軽すぎず、知的好奇心を満たす深さを保つ
 - 単調な列挙を避け、物語性のある文章にする。具体的な日常の場面描写を交える
+- 各段落を「計算根拠 → その人に起こりやすい場面 → 活かし方」の順にする。根拠のない一般論を段落の結論にしない
+- 具体的な位置（年柱・月支・日支など）と実際の干支・十神を同じ段落に1つ以上置く。存在しない合・冲・神殺を創作しない
 - 「あなたは〜です」との断定の連発を避け、「〜傾向があります」「心当たりはありませんか」
   といった対話のリズムを作る。段落の長さに変化をつけ、同じ文型の繰り返しを避ける
+- システム通知、画面キャプチャ文、開発者ツール名、注文番号、内部変数名を本文に書かない
 
 ### 禁止事項（絶対に守る）
 - 「だ」「である」調の使用
@@ -274,7 +277,8 @@ export const OUTPUT_RULES_BASE = `## 出力ルール（厳守・例外なし）
 - 注意点は ▲ で始める
 - 具体的な年齢・年度は【32歳（2028年）】のように【】で強調する
 - 箇条書きは - を使用。表形式のデータはMarkdownテーブルで出力
-- 各章の最後には必ず「→ まとめ：」で章全体を3行以内に要約する
+- 各章の最後には「まとめ」または章固有の短い締め見出しを置く。同じ定型文を全章で繰り返さない
+
 
 ### 品質基準
 - 各章は独立して読んでも意味が通じるように書く。ただし章間の論理的な流れは維持する
@@ -294,7 +298,8 @@ export const OUTPUT_RULES_BASE = `## 出力ルール（厳守・例外なし）
 - 「明日からは〜してみてください」型の行動提案は全レポートで最大3回まで。
   各章の行動提案は毎回違う導入・違う文型にすること（「今週は」「今月は」「次に出会ったときは」
   「具体的には」「まず一つだけ」「手帳に書いておく」など）
-- 「〜とよいでしょう」「〜かもしれません」は1章あたり最大2回まで
+- 「〜とよいでしょう」「〜かもしれません」は1章あたり最大2回まで。残りは「〜しやすい」「〜を選ぶと整いやすい」など自然に言い換える
+
 - 章末の行動提案の文は、どの2章も同じ形で終わらないこと
   （「活かせるでしょう」「意識してみてください」等の同じ締め文の使い回し禁止）
 - 同じ専門用語の説明文を2章以上でそのまま繰り返さない。2回目以降は言い換えるか、
@@ -743,6 +748,29 @@ export function formatSajuDataForGPT(data: SajuDataBlock, label?: string): strin
   return s;
 }
 
+/**
+ * 궁합 엔진의 내부 한글 라벨을 GPT 입력용 일본어 사실 문장으로 변환한다.
+ * 단순히 한글을 삭제하면 `1·0·7·1` 같은 의미 없는 문자열이 되어, 상대방 비교가
+ * 본문에 반영되지 않는 결함이 생긴다. 수치·간지·관계 종류는 그대로 보존한다.
+ */
+function compatFactJa(value: string): string {
+  const replacements: Array<[RegExp, string]> = [
+    [/일주 궁합/g, "日柱相性"], [/천간 궁합/g, "天干相性"], [/지지 궁합/g, "地支相性"],
+    [/지장간 궁합/g, "蔵干相性"], [/오행 궁합/g, "五行相性"], [/십성 궁합/g, "十神相性"],
+    [/12운성 궁합/g, "十二運星相性"], [/용신 궁합/g, "用神相性"], [/신살 궁합/g, "神殺相性"],
+    [/격국 궁합/g, "格局相性"], [/대운 궁합/g, "大運相性"], [/궁성 궁합/g, "宮性相性"],
+    [/합국 궁합/g, "合局相性"], [/편중·보완 궁합/g, "偏り・補完相性"],
+    [/합/g, "合"], [/충/g, "冲"], [/형/g, "刑"], [/해/g, "害"], [/파/g, "破"],
+    [/상생/g, "相生"], [/상극/g, "相剋"], [/중립/g, "中立"], [/상/g, "良好"],
+    [/하/g, "注意"], [/현재대운/g, "現在の大運"], [/미래 대운/g, "未来の大運"],
+    [/배우자궁/g, "配偶者宮"], [/오행 보완 분석/g, "五行の補完分析"],
+  ];
+  return replacements.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), value)
+    .replace(/[가-힣]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** 궁합 데이터 포맷 */
 export function formatCompatDataForGPT(data: CompatDataBlock): string {
   let s = `# 相性鑑定データ\n\n`;
@@ -759,13 +787,13 @@ export function formatCompatDataForGPT(data: CompatDataBlock): string {
   if (data.engine) {
     const gradeJa = COMPAT_GRADE_JA[data.engine.grade] ?? data.engine.grade;
     s += `### エンジン総合判定\n- 総合スコア: ${data.engine.score}点（相性度 ${data.engine.ratio}%／判定: ${gradeJa}）\n`;
-    // strengths·weaknesses·advice는 엔진 내부 언어(한글)이므로 원문을 그대로 GPT에 넣지 않는다.
-    // 대신 항목 카테고리와 점수만 전달하고, 해석 문장은 GPT가 일본어로 생성하도록 유도한다.
-    // (2026-09: 한글이 그대로 본문에 복사되던 버그 수정)
-    void data.engine.strengths;
-    void data.engine.weaknesses;
-    void data.engine.advice;
-    s += `- ※総合判定の数値は参考値です。解釈文はあなたの言葉で日本語で書いてください。\n`;
+    // 엔진이 계산한 강점·주의점도 일본어 사실 데이터로 전달하되, 해석 문장 자체는 GPT가 작성한다.
+    const strengths = data.engine.strengths.map(compatFactJa).filter(Boolean);
+    const weaknesses = data.engine.weaknesses.map(compatFactJa).filter(Boolean);
+    if (strengths.length) s += `- 強み（計算結果）: ${strengths.join("／")}\n`;
+    if (weaknesses.length) s += `- 注意点（計算結果）: ${weaknesses.join("／")}\n`;
+    if (data.engine.advice) s += `- エンジン補足: ${compatFactJa(data.engine.advice)}\n`;
+    s += `- ※総合判定の数値・関係名は計算結果です。解釈文はこの事実と二人の名前を対応させ、日本語で具体的に書いてください。\n`;
   }
   return s;
 }
@@ -837,8 +865,11 @@ export function toCompatComparison(
   // compat.items의 category·description·detail은 엔진 내부 언어(한글)이므로 그대로 넣지 않는다.
   // GPT에게는 「관계 유형 + 점수」라는 수치 팩트만 전달하고 해석 문장은 일본어로 생성시킨다.
   // (2026-09: 한글이 데이터 블록→본문으로 복사되던 버그 근원 차단)
-  const factLine = (i: { category: string; description: string; score: number; maxScore: number }) =>
-    `${i.description.replace(/[가-힣]/g, "").replace(/\s+/g, " ").trim() || i.category.replace(/[가-힣]/g, "").trim()}（スコア ${i.score > 0 ? "+" : ""}${i.score}/${i.maxScore}）`;
+  const factLine = (i: { category: string; description: string; score: number; maxScore: number; detail?: string }) => {
+    const description = compatFactJa(i.description) || compatFactJa(i.category) || "関係データ";
+    const detail = i.detail ? compatFactJa(i.detail) : "";
+    return `${description}${detail ? `。${detail}` : ""}（スコア ${i.score > 0 ? "+" : ""}${i.score}/${i.maxScore}）`;
+  };
   return {
     dayStemRelation: `Aの日干 ${sajuA.dayMaster.han}（${elementJa(sajuA.dayMaster.element)}）と Bの日干 ${sajuB.dayMaster.han}（${elementJa(sajuB.dayMaster.element)}）の組み合わせ。`,
     dayBranchRelation: `Aの日支 ${sajuA.dayPillar.branch.han}（配偶者宮）と Bの日支 ${sajuB.dayPillar.branch.han}（配偶者宮）の組み合わせ。`,

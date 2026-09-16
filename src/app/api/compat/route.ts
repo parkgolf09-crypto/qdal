@@ -41,6 +41,8 @@ export async function POST(req: NextRequest) {
 
     const pa = mk(a);
     const pb = mk(b);
+    const nameA = typeof a.userName === "string" && a.userName.trim() ? a.userName.trim().slice(0, 40) : "Aさん";
+    const nameB = typeof b.userName === "string" && b.userName.trim() ? b.userName.trim().slice(0, 40) : "Bさん";
     const sajuA = calculateSaju(pa.year, pa.month, pa.day, pa.hour, pa.gender);
     const sajuB = calculateSaju(pb.year, pb.month, pb.day, pb.hour, pb.gender);
     const yongA = selectYongSin({
@@ -94,8 +96,10 @@ export async function POST(req: NextRequest) {
       advice: result.advice,
       items: result.items,
       formatted: formatCompatibility(result),
-      sajuA: { pillars: [sajuA.yearPillar, sajuA.monthPillar, sajuA.dayPillar, sajuA.hourPillar], text: formatSaju(sajuA) },
-      sajuB: { pillars: [sajuB.yearPillar, sajuB.monthPillar, sajuB.dayPillar, sajuB.hourPillar], text: formatSaju(sajuB) },
+      personA: { name: nameA, birth: { year: pa.year, month: pa.month, day: pa.day, hour: pa.hour, gender: pa.gender } },
+      personB: { name: nameB, birth: { year: pb.year, month: pb.month, day: pb.day, hour: pb.hour, gender: pb.gender } },
+      sajuA: { name: nameA, pillars: [sajuA.yearPillar, sajuA.monthPillar, sajuA.dayPillar, sajuA.hourPillar], text: formatSaju(sajuA) },
+      sajuB: { name: nameB, pillars: [sajuB.yearPillar, sajuB.monthPillar, sajuB.dayPillar, sajuB.hourPillar], text: formatSaju(sajuB) },
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "궁합 계산 오류";

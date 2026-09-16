@@ -1,45 +1,57 @@
-/**
- * report-pipeline-sanitize.ts — sanitizeForPDF의 테스트/재조립용 공개 사본.
- * 파이프라인 본체와 로직이 동일 — 수정 시 이 파일도 같이 수정할 것 (단일 진실은 파이프라인).
- * rebuild-premium-pdf.ts 같은 zero-API 재렌더 스크립트가 사용한다.
- */
+/** Customer-facing text sanitizer shared by the issuance pipeline and PDF rebuild tools. */
 const SIMPLIFIED_TO_JP: Record<string, string> = {
-      转入: "移行", 転入: "移行", 人间: "人間", 恋爱: "恋愛", 运势: "運勢",
-      职业: "職業", 财运: "財運", 财運: "財運", 事业: "事業",
-      命运: "運命", 关系: "関係", 関系: "関係", 占卜: "占い",
-      这是: "これは", 这里: "ここ", 感觉: "感覚", 活动: "活動", 观光: "観光",
-      华盖: "華蓋", 华蓋: "華蓋", 时运: "時運", 时間: "時間",
-    };
+  转入: "移行", 転入: "移行", 人间: "人間", 恋爱: "恋愛", 运势: "運勢",
+  职业: "職業", 财运: "財運", 财運: "財運", 事业: "事業", 命运: "運命",
+  关系: "関係", 関系: "関係", 占卜: "占い", 这是: "これは", 这里: "ここ",
+  感觉: "感覚", 活动: "活動", 观光: "観光", 华盖: "華蓋", 华蓋: "華蓋",
+  时运: "時運", 时間: "時間", 入間関係: "人間関係",
+};
 
-export const sanitizeChapterTextForTest = (text: string): string =>
-      text
-        // HTML 태그 제거 — GPT가 <table><tbody><tr><td> 등을 출력하면 태그 텍스트로 그려지던 원인
-        .replace(/<[^>]*>/g, "")
-        // 마크다운 잔재 제거 (헤더 #, 볼드, 이탤릭, 인라인 코드)
-        .replace(/^#{1,6}\s+/gm, "")
-        .replace(/\*\*(.*?)\*\*/g, "$1")
-        .replace(/\*(.*?)\*/g, "$1")
-        .replace(/`([^`]*)`/g, "$1")
-        // 2026-09-16 품질 개선: 화살표 요약·행동 라인을 일본어 서적식 마커로 변환
-        // (→ 기호가 한글 폰트에서 □로 렌더링되는 사례 방지 + 판매용 문체)
-        .replace(/^[ \t]*→[ \t]*まとめ[：:]?[ \t]*/gm, "【まとめ】")
-        .replace(/^[ \t]*→[ \t]*行動[：:]?[ \t]*/gm, "【行動】")
-        .replace(/^[ \t]*→[ \t]*具体例[：:]?[ \t]*/gm, "【具体例】")
-        .replace(/^[ \t]*→[ \t]*/gm, "")
-        .replace(/→/g, "、")
-        // 중복 요약 정리 (2026-09-16): 3중 요약(本章のまとめ+新しい視点のまとめ)은 본문과 반복 — 제거하고
-        // 마지막 【まとめ】만 남긴다 (판매용 문서의 결론 3회 반복 방지)
-        .replace(/^##\s*本章のまとめ[\s\S]*?(?=\n##\s|\n###\s|\n【|$)/gm, "")
-        .replace(/^###\s*新しい視点のまとめ[\s\S]*?(?=\n##\s|\n###\s|\n【|$)/gm, "")
-        // 간체자·오기 치환 (납음 표기 통일 포함 + 치환 맵 일괄 적용)
-        .replace(/釵釧金|敘釧金|鍊釦金|釧釵金|釧鈨金/g, "釵釧金")
-        .replace(/转入/g, "移行")
-        .replace(/入間関係/g, "人間関係")
-        .replace(/人间|恋爱|运势|职业|财运|财運|事业|命运|关系|関系|占卜|这是|这里|感觉|活动|观光|华盖|华蓋|时运|时間/g, (m) => SIMPLIFIED_TO_JP[m] ?? m)
-        // 고아 줄 병합 — 문장이 。！？로 끝나지 않고 다음 줄이 새 단락이 아니면 이어 붙인다
-        // (페이지 끝 1~2줄 고립 → 빈 페이지처럼 보이는 원인)
-        .replace(/([^。！？\n])\n(?![\n\-#■|>\d【\s])([^\n]+)/g, "$1$2")
-        // 연속 공백·과도한 개행 정리
-        .replace(/\n{3,}/g, "\n\n")
-        .replace(/[ \t]{2,}/g, " ")
-        .trim();
+/**
+ * Removes capture/debug leakage and normalizes typography while preserving Markdown
+ * structure for the PDF renderer (headings and tables are rendered structurally later).
+ */
+export function sanitizeForPDF(text: string): string {
+  return String(text ?? "")
+    // OS/browser capture notifications and internal tooling text.
+    .replace(/스크린샤[이히]	?.*?(?:복사됨|저장됨)/g, "")
+    .replace(/스크린샷[^\n]*(?:복사됨|저장됨)/g, "")
+    .replace(/캡처\s*도구/g, "")
+    .replace(/hardt\s*도구/gi, "")
+    .replace(/클립보드에\s*복사됨/g, "")
+    .replace(/폴더에\s*자동으로\s*저장됨/g, "")
+    .replace(/^\s*-?\s*p\d+\s*-?\s*$/gim, "")
+    // HTML cannot be customer-facing text.
+    .replace(/<[^>]*>/g, "")
+    // Markdown emphasis/code is safe to remove; headings/tables remain for layout parsing.
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/`([^`]*)`/g, "$1")
+    // Known font/OCR corruption.
+    .replace(/ブレtnアム|ブランチアム/g, "プレミアム")
+    .replace(/30金構成/g, "30章構成")
+    .replace(/紀定|四画定/g, "鑑定")
+    .replace(/はじゅうさき/g, "四柱推命")
+    .replace(/横版/g, "構成")
+    // Test markers and duplicated honorifics.
+    .replace(/E2E(?:テスト|테스트)(?:太郎)?/gi, "お客様")
+    .replace(/\bE2E\b/gi, "お客様")
+    .replace(/お客様\s*(?:様|さん|さま)/g, "お客様")
+    // Normalize rare glyph wording used by the PDF fallback font.
+    .replace(/[貴贵]人/g, "援助者")
+    .replace(/釵釧金|敘釧金|鍊釦金|釧釵金|釧鈨金/g, "釵釧金")
+    .replace(/人间|恋爱|运势|职业|财运|财運|事业|命运|关系|関系|占卜|这是|这里|感觉|活动|观光|华盖|华蓋|时运|时間|入間関係|转入|転入/g, (m) => SIMPLIFIED_TO_JP[m] ?? m)
+    // Convert action arrows to a readable Japanese marker, never a missing-glyph box.
+    .replace(/^\s*→\s*まとめ[：:]?\s*/gm, "【まとめ】")
+    .replace(/^\s*→\s*行動[：:]?\s*/gm, "【行動】")
+    .replace(/^\s*→\s*具体例[：:]?\s*/gm, "【具体例】")
+    .replace(/^\s*→\s*/gm, "")
+    .replace(/→/g, "、")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+/** Backward-compatible name used by existing zero-API scripts. */
+export const sanitizeChapterTextForTest = sanitizeForPDF;

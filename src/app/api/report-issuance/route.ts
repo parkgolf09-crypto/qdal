@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   const gender = body.gender === "여" ? ("여" as const) : ("남" as const);
   const personB =
     body.personB && typeof body.personB === "object"
-      ? (body.personB as { year: number; month: number; day: number; hour: number | null; gender: "남" | "여" })
+      ? (body.personB as { year: number; month: number; day: number; hour: number | null; gender: "남" | "여"; userName?: string })
       : null;
 
   // 주문 존재 여부만 선검증(즉시 피드백) — 실제 paid 게이트·claim은 파이프라인 내부에서 재적용
