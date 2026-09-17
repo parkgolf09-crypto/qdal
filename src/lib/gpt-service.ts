@@ -71,6 +71,10 @@ function outputDefects(text: string): string[] {
   if (hasKorean(text)) d.push("ハングルの混入");
   if (hasSimplifiedChinese(text)) d.push("中国語簡体字の混入");
   if (hasDebugArtifacts(text)) d.push("空の括弧・内部用語の混入");
+  if (/固定された性格の証明ではなく|本文に示された|として照らし合わせます/.test(text)) d.push("メタ説明の混入");
+  if ((text.match(/かもしれません/g) ?? []).length > 2) d.push("推測表現の過多");
+  if ((text.match(/でしょう/g) ?? []).length > 3) d.push("でしょうの過多");
+  if ((text.match(/傾向があります/g) ?? []).length > 2) d.push("同一結句の過多");
   return d;
 }
 
@@ -311,7 +315,9 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
         if (dupes.length) reasons.push(`同一文の重複（${dupes.slice(0, 2).join("・")}等）`);
         retryNote = normalizeSajuNotation(`【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
 命式データの該当する干支・十神・数値・名称を本文に必ず引用し、日本語のみで、分量の目安（${chapter.wordCount}）を満たすように本章を書き直してください。
-同じ文を2回書かないこと。各段落に計算根拠1つと生活の具体例1つを入れ、章の最後に読者が次に取るべき行動を1つ書いてください。`);
+同じ文を2回書かないこと。各段落に計算根拠1つと生活の具体例1つを入れ、章の最後に読者が次に取るべき行動を1つ書いてください。
+「固定された性格の証明ではなく」「本文に示された」「〜として照らし合わせます」を使わず、計算値から生活上の意味へ直接つないでください。
+同じ結論を言い換えて繰り返さず、この章の質問に最初の段落で答えてください。`);
       }
 
       // 章末行動提案の文型を章ごとに強制変換 — 「明日から」の濫用を構造的に防ぐ (2026-09-15)

@@ -21,14 +21,17 @@ function title(c: Chapter, index: number): string {
 }
 function text(c: Chapter): string { return String(c.content ?? "").trim(); }
 function paragraphs(value: string): string {
-  return value.split(/\n{2,}/).filter(Boolean).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+  return value.split(/\n{2,}/).filter(Boolean).map((p) => {
+    const safe = esc(p).replace(/\n/g, "<br>");
+    return /^#{1,6}\s/.test(p.trim()) ? `<h5>${safe.replace(/^#{1,6}\s*/, "")}</h5>` : `<p>${safe}</p>`;
+  }).join("");
 }
 function flowHints(value: string): string[] {
   const hints: string[] = [];
   if (/[甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥]|日干|日主|五行|十神|大運|用神|命式/.test(value)) hints.push("計算根拠");
   if (/傾向|意味|表れ|読み|関係|相性|働き/.test(value)) hints.push("解釈");
   if (/例えば|たとえば|場面|日常|職場|家庭|連絡|会話|予定/.test(value)) hints.push("生活場面");
-  if (/行動|試す|記録|整理|確認|始め|選んで|書いて/.test(value)) hints.push("行動");
+  if (/行動|実践するなら|試す|記録|整理|確認|始め|選んで|書いて|メモ/.test(value)) hints.push("行動");
   return hints.length ? hints : ["本文確認"];
 }
 function matchChapter(original: Report, improved: Report, index: number): Chapter {
