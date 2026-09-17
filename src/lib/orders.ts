@@ -250,12 +250,13 @@ export async function claimIssuance(id: string): Promise<{ claimed: boolean; deg
       return { claimed: rows.length > 0 };
     }
     const text = await res.text();
-    // 컬럼 미생성(마이그레이션 미실행) — paid 게이트는 유지하고 발행은 허용(운영 연속성)
-    console.error(`[orders] claimIssuance degraded (${res.status}): ${text.slice(0, 120)}`);
-    return { claimed: true, degraded: `issued_at unavailable (${res.status}) — paid-gate only` };
+    // 발행 중복을 막는 issued_at이 없으면 fail-closed한다. migration 없이 발행을 허용하면
+    // Vercel 동시 요청에서 PDF·메일이 중복 발송될 수 있다.
+    console.error(`[orders] claimIssuance unavailable (${res.status}): ${text.slice(0, 120)}`);
+    return { claimed: false, degraded: `issued_at unavailable (${res.status}) — run Supabase migration` };
   } catch (e) {
     console.error("[orders] claimIssuance error:", e instanceof Error ? e.message : e);
-    return { claimed: true, degraded: "claim network error — paid-gate only" };
+    return { claimed: false, degraded: "claim network error — retry after Supabase is available" };
   }
 }
 

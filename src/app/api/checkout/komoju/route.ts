@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     const email = typeof body.email === "string" ? body.email.trim() : "";
     const orderId = generateOrderId();
 
-    createOrder({
+    await createOrder({
       id: orderId,
       productId: product.id,
       method: "komoju",

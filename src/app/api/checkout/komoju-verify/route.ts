@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
 
   if (!komojuConfigured()) {
     // 데모 모드: 즉시 완료 처리
-    markPaid(orderId, "demo-komoju");
+    await markPaid(orderId, "demo-komoju");
     return NextResponse.json({ paid: true, demo: true });
   }
 
@@ -64,7 +64,8 @@ export async function POST(req: NextRequest) {
   // payment.captured가 최종 기준. 세션 complete여도 payment가 captured 전이면 대기.
   // (API pay 경로로 결제 시 session.status가 pending에 머물 수 있음 — 2026-09-13 테스트에서 확인)
   if (payStatus === "captured" || (isSessionComplete(session) && payStatus === "")) {
-    markPaid(orderId, sessionId);
+    const paid = await markPaid(orderId, sessionId);
+    if (!paid) return NextResponse.json({ paid: false, error: "주문 상태 저장 실패" }, { status: 500 });
     return NextResponse.json({ paid: true });
   }
   // 편의점 결제(konbini) 등: 사용자가 매장에서 납부하면 payment.captured 웹훅이 최종 전환

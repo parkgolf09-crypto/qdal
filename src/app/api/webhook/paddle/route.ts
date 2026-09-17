@@ -43,11 +43,19 @@ export async function POST(req: NextRequest) {
   try {
     const event = JSON.parse(raw) as {
       eventType?: string;
-      data?: { id?: string; status?: string; customData?: { orderId?: string } };
+      event_type?: string;
+      data?: {
+        id?: string;
+        status?: string;
+        customData?: { orderId?: string };
+        custom_data?: { orderId?: string; order_id?: string };
+      };
     };
-    const orderId = event.data?.customData?.orderId;
-    if (event.eventType === "transaction.completed" && orderId) {
-      markPaid(orderId, event.data?.id);
+    const orderId = event.data?.customData?.orderId ?? event.data?.custom_data?.orderId ?? event.data?.custom_data?.order_id;
+    const eventType = event.eventType ?? event.event_type;
+    if (eventType === "transaction.completed" && orderId) {
+      const paid = await markPaid(orderId, event.data?.id);
+      if (!paid) return NextResponse.json({ error: "order update failed" }, { status: 500 });
     }
     return NextResponse.json({ success: true });
   } catch {

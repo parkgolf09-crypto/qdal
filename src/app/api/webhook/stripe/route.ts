@@ -20,7 +20,8 @@ export async function POST(req: NextRequest) {
     };
     const obj = event.data?.object;
     if (event.type === "checkout.session.completed" && obj?.client_reference_id) {
-      markPaid(obj.client_reference_id, obj.id);
+      const paid = await markPaid(obj.client_reference_id, obj.id);
+      if (!paid) return NextResponse.json({ error: "order update failed" }, { status: 500 });
     }
     return NextResponse.json({ received: true });
   } catch {

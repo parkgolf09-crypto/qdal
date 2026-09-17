@@ -38,16 +38,16 @@ NEXT_PUBLIC_SUPABASE_URL=https://bzbljpplesckqdajbhzt.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
-**남은 작업 (딱 한 가지) — 테이블 만들기:**
+**남은 작업 — 운영 스키마와 발행 중복 방지 컬럼 만들기:**
 
 1. https://supabase.com/dashboard → 프로젝트 선택
 2. 왼쪽 메뉴 **SQL Editor** → **New query**
-3. `sajujp-site\supabase.sql` 파일 내용을 **전체 복사**해서 붙여넣고 **Run**
-4. 완료! 이제 이메일 입력 시 자동 저장됩니다 (연결 테스트까지 끝난 상태)
+3. 다음 SQL 파일을 순서대로 실행합니다: `supabase.sql` → `supabase-migration-payment-orders.sql` → `supabase-migration-report-pipeline.sql`
+4. `payment_orders.issued_at`, `orders.report_status`, `orders.email_status`가 존재하는지 확인하고 테스트 주문 1건을 실행합니다. 결제 상태·이메일 저장·리포트 발행 상태까지 확인해야 운영 준비가 완료됩니다.
 
-> 참고: `Settings → API`에 있는 **service_role** 키를 `SUPABASE_SERVICE_ROLE_KEY=`에
-> 추가하면 더 안전하지만(쓰기 전용 정책 불필요), 공개키 방식도 SQL의 insert-only 정책으로
-> 이메일 유출 없이 동작합니다.
+> 참고: 운영 리포트 발행은 `SUPABASE_SERVICE_ROLE_KEY`를 사용해야 합니다.
+> `public.payment_orders`와 `public.orders`는 서버 전용으로 RLS를 잠그므로
+> publishable/anon 키만으로는 결제 상태와 발행 claim을 처리할 수 없습니다.
 
 ---
 

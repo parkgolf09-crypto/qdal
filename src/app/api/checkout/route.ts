@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
         },
         body: JSON.stringify({
           items: [{ priceId, quantity: 1 }],
-          customData: { orderId, productId: product.id },
+          custom_data: { orderId, productId: product.id },
           checkout: {
             settings: {
               displayMode: "overlay",

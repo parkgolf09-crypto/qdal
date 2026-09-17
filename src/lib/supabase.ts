@@ -124,7 +124,29 @@ export async function saveOrderRecord(o: {
     const res = await fetch(`${URL}/rest/v1/orders`, {
       method: "POST",
       headers,
-      body: JSON.stringify(o),
+      // Supabase 컬럼은 snake_case이며, 개인정보 컬럼은 최신 migration에서 제거되었다.
+      // camelCase 객체를 그대로 보내면 PostgREST가 400을 반환하므로 운영 스키마에 맞춰 명시적으로 매핑한다.
+      body: JSON.stringify({
+        order_id: o.orderId,
+        product_id: o.productId,
+        product_name: o.productName,
+        email: o.email,
+        gender: o.gender,
+        engine_version: o.engineVersion,
+        tier: o.tier,
+        payment_provider: o.paymentProvider,
+        payment_status: o.paymentStatus,
+        report_status: o.reportStatus,
+        prompt_version: o.promptVersion,
+        ziwei_engine_version: o.ziweiEngineVersion,
+        input_tokens: o.inputTokens,
+        output_tokens: o.outputTokens,
+        estimated_ai_cost: o.estimatedAiCost,
+        pdf_pages: o.pdfPages,
+        pdf_bytes: o.pdfBytes,
+        email_status: o.emailStatus,
+        error_message: o.errorMessage,
+      }),
     });
     if (res.ok || res.status === 409) return { saved: true };
     const text = await res.text();

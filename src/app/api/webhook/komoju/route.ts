@@ -29,7 +29,8 @@ export async function POST(req: NextRequest) {
       (event.event === "payment.updated" && event.data?.payment?.status === "captured");
 
     if (captured && orderId) {
-      markPaid(orderId, event.data?.session_id);
+      const paid = await markPaid(orderId, event.data?.session_id);
+      if (!paid) return NextResponse.json({ error: "order update failed" }, { status: 500 });
     }
     return NextResponse.json({ received: true });
   } catch {

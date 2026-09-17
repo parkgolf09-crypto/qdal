@@ -31,7 +31,7 @@ import { generateReportPdf, type MeishikiComputed } from "@/lib/report-pdf";
 import { sendReportEmail, mailerConfigured } from "@/lib/mailer";
 import { saveCustomerEmail, saveOrderRecord } from "@/lib/supabase";
 import { findProduct, TEMPLATE } from "@/lib/catalog";
-import { getOrder, claimIssuance } from "@/lib/orders";
+import { getOrder, claimIssuance, releaseIssuance } from "@/lib/orders";
 import { SAJU_ENGINE_VERSION } from "@/engine/saju-engine";
 import { estimateAiCost, modelForProduct, PRICE_TABLE_VERSION } from "@/lib/ai-costs";
 import { ZIWEI_ENGINE_VERSION } from "@/engine/ziwei-engine";
@@ -548,27 +548,23 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       orderId,
     });
 
-    // ── 6) 이메일 발송 (2026-09-15 수정: 실패해도 리포트는 화면에서 즉시 열람 가능하게) ──
-    // 리포트 자체는 완성됐으므로 이메일 실패 = 발행 실패가 아니다. 화면 열람·PDF 다운로드는
-    // 그대로 제공하고, claim은 잠그지 않아 메일 설정 복구 후 고객이 재시도해 메일을 받을 수 있다.
+    // ── 6) 발행 1회 보장 claim — 메일을 보내기 전에 선점해 동시 요청 중복 발송을 차단 ──
+    // 이메일 실패 시 claim을 해제해 설정 복구 후 재시도할 수 있게 한다.
+    const claim = await claimIssuance(orderId);
+    if (!claim.claimed) {
+      return {
+        ok: false,
+        error: "この注文のレポートはすでに発行処理中または発行済みです。しばらくしてからメールをご確認ください。",
+        status: 409,
+      };
+    }
+    if (claim.degraded) console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
+
+    // ── 6.5) 이메일 발송 ──
     const mail = await sendReportEmail({ to: email, userName, productName, pdf, orderId });
     if (!mail.sent) {
-      // 고객용 발행은 이메일 전달이 완료된 경우에만 성공으로 처리한다.
-      // PDF를 화면 응답으로 내보내거나 성공으로 기록하면, 메일 실패를 고객이 알 수 없고
-      // 같은 주문의 재발행도 막히는 결함이 생긴다.
+      await releaseIssuance(orderId);
       throw new Error(`EMAIL_SEND_FAILED: ${mail.reason ?? "unknown"}`);
-    }
-
-    // ── 6.5) 발행 1회 보장 claim — 이메일 성공 "후"에만 확정 (이중 발행 차단) ──
-    if (mail.sent) {
-      const claim = await claimIssuance(orderId);
-      if (!claim.claimed) {
-        // 동시 실행이 먼저 claim+발송을 마친 경우 — 극히 드문 레이스, 이메일은 양쪽 모두 정상 발송됨
-        console.warn(`${tag} ${orderId}: claim lost to a concurrent run (both emails already sent)`);
-      }
-      if (claim.degraded) {
-        console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
-      }
     }
 
     // ── 7) 운영 기록 (public.orders): 토큰·비용·상태만 — 사주 내용은 저장하지 않는다 ──
