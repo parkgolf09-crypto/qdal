@@ -5,6 +5,7 @@ import { generateReportPdf } from "../lib/report-pdf";
 import { sanitizeForPDF } from "../lib/report-pipeline-sanitize";
 import { enrichZeroApiChapters, type ZeroApiChapter } from "../lib/zero-api-content";
 import { removeRepeatedReportProse } from "../lib/report-content-dedupe";
+import { calculateSaju, calcYearlyLuckRange } from "../engine/saju-engine";
 import productQuestions from "../lib/prompts/product-question-coverage.json";
 
 type ProductId = "saju-light" | "saju-standard" | "saju-premium" | "saju-full" | "saju-compat" | "saju-wealth" | "saju-monthly" | "saju-yearly";
@@ -52,8 +53,26 @@ async function render(product: typeof products[number], chapters: ZeroApiChapter
   });
 }
 
+function buildLightEngineFacts() {
+  const saju = calculateSaju(1990, 6, 15, 14, "여");
+  const majorLuck = saju.majorLuck.map((m) => `${m.startAge}〜${m.endAge}歳（${m.startYear}〜${m.endYear}年）${m.pillar.stem.han}${m.pillar.branch.han}・${m.tenGod.han}・${m.twelveStage.han}`);
+  const currentAge = 2026 - 1990;
+  const current = saju.majorLuck.find((m) => m.startAge <= currentAge && currentAge <= m.endAge) ?? saju.majorLuck[0];
+  const yearlyLuck = calcYearlyLuckRange(2026, 2030, saju.dayMaster.index).map((y) => `${y.year}年${y.stem.han}${y.branch.han}・${y.tenGod.han}・${y.twelveStage.han}`);
+  const elementBalance = `木${saju.elementCount.목}・火${saju.elementCount.화}・土${saju.elementCount.토}・金${saju.elementCount.금}・水${saju.elementCount.수}`;
+  const elementHan: Record<string, string> = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+  return {
+    dayMaster: `${saju.dayMaster.han}（${elementHan[saju.dayMaster.element] ?? "五行"}）`,
+    elementBalance,
+    majorLuck,
+    currentMajorLuck: current ? `${current.startAge}〜${current.endAge}歳（${current.startYear}〜${current.endYear}年）${current.pillar.stem.han}${current.pillar.branch.han}・${current.tenGod.han}・${current.twelveStage.han}` : "現在の大運を確認",
+    yearlyLuck,
+  };
+}
+
 async function main() {
   const results: unknown[] = [];
+  const lightFacts = buildLightEngineFacts();
   for (const product of products) {
     const sourcePath = join(process.cwd(), "e2e-out", product.source);
     if (!existsSync(sourcePath)) throw new Error(`missing saved JSON: ${product.source}`);
@@ -77,7 +96,7 @@ async function main() {
     // 이미 긴 Premium/Full 산출물은 불필요하게 부풀리지 않는다.
     const baseChars = base.reduce((sum, chapter) => sum + chapter.content.length, 0);
     const expanded = baseChars < 125000
-      ? enrichZeroApiChapters(base, questions, 340000, product.id)
+      ? enrichZeroApiChapters(base, questions, 340000, product.id, product.id === "saju-light" ? lightFacts : undefined)
       : base;
     const chapters = removeRepeatedReportProse(removeRepeatedReportProse(expanded));
     // 중복 제거로 줄어든 분량은 PDF 가독성용 섹션을 추가해 150페이지 목표를 유지한다.

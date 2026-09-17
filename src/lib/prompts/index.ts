@@ -121,6 +121,18 @@ const MONTHLY_OUTPUT_RULES = `${OUTPUT_RULES_BASE}
 /** 개인화 해석 중심 플랜 — 「その方の物語」시스템 롤 적용 */
 const PERSONAL_PLANS: PlanId[] = ["light", "standard", "premium", "full", "business"];
 
+/** 랜딩 상품 카드와 GPT 발행 프롬프트가 서로 다른 상품을 섞지 않도록 하는 상품별 계약. */
+const PRODUCT_PROMPT_IDENTITY: Record<string, string> = {
+  "saju-light": `【商品カード固有契約：ライト四柱鑑定】\nこの商品は初心者向けの基本鑑定です。性質・人との距離・仕事の環境・お金の習慣を、難しい用語の羅列ではなく生活場面へ翻訳してください。商品質問には一つずつ直接答え、上位プランの大運・紫微斗数・相性分析を混ぜないでください。`,
+  "saju-standard": `【商品カード固有契約：スタンダード四柱鑑定】\nこの商品は性格・恋愛・仕事・財運を用神と現在の流れまでつないで読む総合鑑定です。ライトの入門説明を繰り返さず、なぜその選択が合うのか、用神と生活条件を結びつけてください。`,
+  "saju-premium": `【商品カード固有契約：プレミアム四柱鑑定】\nこの商品は大運・格局・神殺・合冲刑破害・紫微斗数を使う深層鑑定です。各章は一つの転換条件に絞り、同じ命式値を別章で辞書的に説明し直さず、人生の選択と時期の判断へ進めてください。`,
+  "saju-full": `【商品カード固有契約：フルパッケージ四柱鑑定】\nこの商品はプレミアムの深層分析に、短期・中期・長期の人生設計を加えた最上位商品です。分析の繰り返しではなく、時期ごとの優先順位・役割・実行順序を独自に示してください。`,
+  "saju-compat": `【商品カード固有契約：四柱相性鑑定】\nこの商品はAさんとBさんの二人分を比較する相性・再会鑑定です。全章でAさんとBさんの双方を扱い、気持ち・連絡速度・お金と役割・衝突後の修復・再会条件・境界のうち該当する領域だけを選んでください。片方の命式を一般論として説明したり、復縁・結婚を断定したりしないでください。`,
+  "saju-wealth": `【商品カード固有契約：金運特化鑑定】\nこの商品は収入・支出・契約・副業・転職の判断材料に特化します。五行や財星を説明したら、金銭の流れ・責任・撤退条件へ必ず接続してください。投資利益や成功を保証せず、現実の確認項目を示してください。`,
+  "saju-monthly": `【商品カード固有契約：月間運勢鑑定】\nこの商品は対象月の優先順位・決断・休息・対人対応を扱います。日付やカレンダーの実データがある場合だけ具体的な日を引用し、吉凶の羅列ではなく、その日に適した行動と確認事項を書いてください。`,
+  "saju-yearly": `【商品カード固有契約：新年運勢鑑定】\nこの商品は一年を四半期と月の流れで読む年間設計です。対象年の実データにない月・年度を創作せず、始める・広げる・整理する時期と準備条件を分けてください。`,
+};
+
 function plan(
   id: PlanId,
   name: string,
@@ -137,7 +149,7 @@ function plan(
     /** 개인화 해석 플랜은「物語」모드 시스템 롤을, 계산표 설명 중심 플랜은 기본 롤을 사용 */
     systemRole: PERSONAL_PLANS.includes(id) ? SYSTEM_ROLE_PERSONAL : SYSTEM_ROLE_BASE,
     outputRules: id === "monthly" ? MONTHLY_OUTPUT_RULES : OUTPUT_RULES_BASE,
-    context: `${PRODUCT_CONTEXT[id]}${customerQuestionPrompt(id)}${opts.productId ? customerQuestionPromptForProduct(opts.productId) : ""}\n\n## 자연스러운 사람 중심 문체\n- 계산값을 먼저 말하고, 그 값이 고객의 실제 장면에서 어떻게 나타나는지 이어서 설명하세요.\n- 모든 장을 같은 결론 문장으로 끝내지 말고, 질문에 답하는 대화체와 구체적인 상황을 사용하세요.\n- 고객의 선택을 대신 결정하거나 재회·결혼·건강·재산 결과를 확정하지 마세요.`,
+    context: `${PRODUCT_CONTEXT[id]}${opts.productId ? `\n\n${PRODUCT_PROMPT_IDENTITY[opts.productId] ?? ""}` : ""}${customerQuestionPrompt(id)}${opts.productId ? customerQuestionPromptForProduct(opts.productId) : ""}\n\n## 자연스러운 사람 중심 문체\n- 계산값을 먼저 말하고, 그 값이 고객의 실제 장면에서 어떻게 나타나는지 이어서 설명하세요.\n- 모든 장을 같은 결론 문장으로 끝내지 말고, 질문에 답하는 대화체와 구체적인 상황을 사용하세요.\n- 고객의 선택을 대신 결정하거나 재회·결혼·건강·재산 결과를 확정하지 마세요.`,
     chapters,
     customerQuestions: CUSTOMER_QUESTIONS_BY_PLAN[id],
     productQuestions: opts.productId ? (CUSTOMER_QUESTIONS_BY_PRODUCT[opts.productId] ?? []) : [],
@@ -197,8 +209,16 @@ export function planIdFromProduct(productId: string): PlanId {
   return PRODUCT_PLAN[productId] ?? "light";
 }
 
-export function getPlan(planId: PlanId): PlanPrompt {
-  return PLANS[planId] ?? PLANS.light;
+export function getPlan(planId: PlanId, productId?: string): PlanPrompt {
+  const base = PLANS[planId] ?? PLANS.light;
+  // productId는 결제 상품 카드의 고유 계약을 GPT context에 주입하기 위한 런타임 선택값이다.
+  // 정적 PLANS 객체를 변형하지 않고, 상품별 질문·제목 계약만 얕게 합친다.
+  if (!productId || !PRODUCT_PROMPT_IDENTITY[productId]) return base;
+  return {
+    ...base,
+    context: `${base.context}\n\n${PRODUCT_PROMPT_IDENTITY[productId]}${customerQuestionPromptForProduct(productId)}`,
+    productQuestions: CUSTOMER_QUESTIONS_BY_PRODUCT[productId] ?? base.productQuestions,
+  };
 }
 
 export * from "./types";

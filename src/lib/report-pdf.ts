@@ -599,9 +599,38 @@ export async function generateReportPdf(opts: {
     }
   };
 
+  /** 고객용 PDF에서 해석 본문과 명식 근거를 시각적으로 분리하는 소제목 밴드. */
+  const drawCustomerSectionHeading = (line: Line): boolean => {
+    if (!line.text || !line.bold || line.size < H3_SIZE) return false;
+    const isEvidence = /命式の根拠から読む本文|命式詳細と読み方|計算根拠|命式データ/.test(line.text);
+    const isReading = /生まれ持った輪郭|この章の読み|個別解釈|詳しい背景/.test(line.text);
+    if (!isEvidence && !isReading) return false;
+    const height = 34;
+    ensure(height + 10);
+    const pg = pageOf();
+    const top = ctx.y! - 4;
+    const bg = isEvidence ? rgb(0.18, 0.19, 0.23) : theme.headerBox.color;
+    const opacity = isEvidence ? 0.78 : theme.headerBox.opacity;
+    pg.drawRectangle({
+      x: MARGIN, y: top - height, width: maxWidth, height,
+      color: bg, opacity, borderColor: theme.divider, borderWidth: 0.6, borderOpacity: 0.55,
+    });
+    pg.drawRectangle({
+      x: MARGIN, y: top - height, width: 4, height,
+      color: isEvidence ? theme.muted : theme.accent,
+    });
+    pg.drawText(line.text, {
+      x: MARGIN + 14, y: top - 23, size: 12.5, font: fontB,
+      color: isEvidence ? rgb(0.9, 0.9, 0.93) : theme.headerTitle,
+    });
+    ctx.y = top - height - 16;
+    return true;
+  };
+
   /** 구조화 라인 스트림을 흐르게 그린다 — 헤더/인용/불릿/구분선 스타일 포함 */
   const flowLines = (lines: Line[]) => {
     for (const line of lines) {
+      if (drawCustomerSectionHeading(line)) continue;
       if (line.gap > 0) ctx.y! -= line.gap;
       if (!line.text) {
         if (line.divider) {
@@ -724,6 +753,7 @@ export async function generateReportPdf(opts: {
    * 페이지 하단에 최소 3줄(LINE_H*3)의 여유가 없으면 문단 전체를 새 페이지로.
    */
   const flowLinesKeepTogether = (line: Line) => {
+    if (drawCustomerSectionHeading(line)) return;
     const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0), font);
     const need = line.gap + wrapped.length * (LINE_H + (line.size > BODY_SIZE ? 4 : 0));
     // 문단 통째 이월: 페이지 상단(첫 줄 위치)이 아니고, 이 문단이 현재 페이지에 끝까지 들어가지

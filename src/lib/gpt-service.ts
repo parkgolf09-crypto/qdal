@@ -274,9 +274,11 @@ function buildUserPrompt(opts: {
  */
 export async function generateFullReport(input: GenerateReportInput): Promise<ReportResult> {
   const { apiKey, planId, data, userName = "", onProgress } = input;
-  const planDef = getPlan(planId);
+  const planDef = getPlan(planId, input.productId);
   const openai = new OpenAI({ apiKey });
-  const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}${input.productId ? customerQuestionPromptForProduct(input.productId) : ""}`;
+  // productId 전용 질문·상품 계약은 getPlan()의 context에 이미 포함되어 있다.
+  // 여기서 다시 붙이지 않아 GPT 입력 토큰을 불필요하게 중복 사용하지 않는다.
+  const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}`;
 
   const isCompat = planDef.needsCompat;
   // 2026-09-15: 데이터 블록 표기 정규화 — 간체자·납음 이표기가 데이터에 있으면

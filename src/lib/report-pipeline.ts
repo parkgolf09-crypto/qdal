@@ -137,7 +137,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     }
 
     planId = planIdFromProduct(productId);
-    const planDef = getPlan(planId);
+    const planDef = getPlan(planId, productId);
     const product = findProduct(productId);
     productName = product?.name ?? "四柱推命鑑定";
 
