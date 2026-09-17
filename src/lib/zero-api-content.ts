@@ -150,6 +150,18 @@ function naturalizeSavedProse(text: string): string {
     .replace(/小さな行動が、あなたの未来をより豊かにする一歩となるでしょう/g, "記録した結果を次の選択に反映させます");
 }
 
+function hookOpening(domain: string, question: string, index: number): string {
+  // 고객용 본문은 일본어만 출력한다.
+  const ja: Record<string, string[]> = {
+    "自分の持ち味": ["人から見た印象と、自分が内側で感じている手応えは、いつも同じではありません。", "迷ったときに最初に頼る判断基準には、その人らしさが表れます。"],
+    "人との距離感": ["誰かの一言が長く残る日には、相手の言葉より、自分が守ろうとしたものを先に見つめる必要があります。", "関係が揺れる瞬間は、気持ちがないからではなく、二人の反応する速さが違うために起こることがあります。"],
+    "仕事の進め方": ["同じ能力を持っていても、置かれた環境によって成果と疲労の出方は大きく変わります。", "仕事の適性は職種名より、責任の担い方と成果が返ってくる仕組みに表れます。"],
+    "お金との付き合い": ["お金を残す力は、意志の強さよりも、毎回の選択を仕組みにできるかで決まります。", "収入が増えても残らないときは、運よりもお金の流れ方を見直す必要があります。"],
+  };
+  const list = ja[domain] ?? ["この章では、命式の特徴が日常でどう表れるかを具体的に見ていきます。"];
+  return list[index % list.length];
+}
+
 function directAnswer(question: string, evidence: string, domain: string, productId?: string): string {
   if (productId === "saju-compat") {
     return `この二人についての答えは、Aさんの${domain}とBさんの${domain}の速度差を、相性の良し悪しではなく調整条件として扱うことです。根拠は「${evidence}」に表れています。`;
@@ -230,9 +242,9 @@ export function enrichZeroApiChapters(
     const additions: string[] = [];
     const usedEvidence = new Set<string>();
     for (let round = 0; round < rounds; round++) {
-      const opening = profile.openings[(chapterIndex + round * 2) % profile.openings.length];
       const question = questionFor(productQuestions, chapterIndex);
       const domain = domainsForChapter(profile, productId, chapterIndex, question)[0];
+      const opening = hookOpening(domain, question, chapterIndex + round);
       let evidence = excerpt(sourceForEvidence, chapterIndex + round * 2);
       let evidenceKey = evidence.replace(/[\s「」『』。、，,]/g, "");
       if (usedEvidence.has(evidenceKey)) {
