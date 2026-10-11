@@ -2,13 +2,42 @@ import Link from "next/link";
 import { PRODUCTS } from "../../lib/catalog";
 import PaymentTrust from "../../components/PaymentTrust";
 
+const lowest = Math.min(...PRODUCTS.map((p) => p.price));
+const highest = Math.max(...PRODUCTS.map((p) => p.price));
+const yen = (n: number) => "¥" + n.toLocaleString("en-US");
+
+/**
+ * 2026-10-12: 설명문의 가격을 catalog.ts에서 계산한다.
+ * (수정 전에는 "ライト¥3,800〜"로 하드코딩되어 실제 판매가(¥4,480)와 달랐다 —
+ *  검색 결과·결제 승인 심사에서 가격 불일치는 감점 요인이다)
+ */
 export const metadata = {
   title: "料金プラン | 四柱推命◆ほしよみ堂の占い",
-  description:
-    "四柱推命鑑定の料金プラン一覧。ライト¥3,800〜フルパッケージ¥19,800。コンビニ決済・あと払い(KOMOJU)対応。",
+  description: `四柱推命鑑定の料金プラン一覧。${yen(lowest)}〜${yen(highest)}。クレジットカード・PayPay・コンビニ決済・あと払いに対応。表示価格は税込です。`,
+  alternates: { canonical: "/pricing" },
 };
 
-const yen = (n: number) => "¥" + n.toLocaleString("en-US");
+/** 검색·AI 답변엔진용 상품 구조화 데이터 (가격은 catalog.ts 단일 출처) */
+const productJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  itemListElement: PRODUCTS.map((p, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    item: {
+      "@type": "Product",
+      name: p.name,
+      description: p.desc,
+      brand: { "@type": "Brand", name: "四柱推命◆ほしよみ堂の占い" },
+      offers: {
+        "@type": "Offer",
+        price: p.price,
+        priceCurrency: "JPY",
+        availability: "https://schema.org/InStock",
+      },
+    },
+  })),
+};
 
 export default function PricingPage() {
   return (
@@ -23,6 +52,10 @@ export default function PricingPage() {
         minHeight: "100vh",
       }}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
       <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 10 }}>料金プラン</h1>
       <p style={{ fontSize: 14, color: "#555", lineHeight: 1.8, marginBottom: 24 }}>
         韓国伝統・四柱推命の本格鑑定。全プランPDFレポート付き（メールでお届け）。

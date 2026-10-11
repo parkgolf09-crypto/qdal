@@ -320,7 +320,8 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
       : formatSajuDataForGPT(data as SajuDataBlock)
   );
 
-  const results: ChapterResult[] = [];
+  // 챕터 결과 슬롯 — 병렬 생성 후 원래 순서로 모은다.
+  const slots: (ChapterResult | null)[] = new Array(planDef.chapters.length).fill(null);
   const warnings: string[] = [];
   let totalTokens = 0;
   let totalInputTokens = 0;
@@ -329,7 +330,11 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
   // 全レポートでの「明日から」使用回数カウンタ — 3回を超えたら以後の章で禁止する (2026-09-15)
   let ashitaKaraUsed = 0;
 
-  for (let i = 0; i < planDef.chapters.length; i++) {
+  /**
+   * 챕터 1장 생성기 — 기존 순차 루프 본문을 그대로 옮겼다.
+   * priorSummary: 직전 배치의 요약(연속성 유지용). 배치 내에서는 빈 문자열이다.
+   */
+  const generateOne = async (i: number, priorSummary: string): Promise<ChapterResult> => {
     const chapter = planDef.chapters[i];
     // 2026-09-15: 일반어 요구 + "실제 판정값" 요구를 합친 최종 증거 목록
     // (격국명·대운 기둥·신살명 등 엔진의 실제 값 — 미인용 시 재생성)
@@ -376,7 +381,7 @@ ${chapter.outputFormat.length ? `\n【出力形式】\n${chapter.outputFormat.ma
 ${chapter.forbidden.length ? `\n【この章で避けるべきこと】\n${chapter.forbidden.map((f) => `- ${f}`).join("\n")}${ashitaNote}` : ashitaNote ? `\n【この章で避けるべきこと】${ashitaNote}` : ""}
 ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
         dataText,
-        prevSummary,
+        prevSummary: priorSummary,
         retryNote,
       });
 
@@ -496,7 +501,7 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
     const finalBlocking = blockingDefects(content);
     const finalStyle = styleDefects(content);
     const finalMissing = missingEvidence(content, requiredAll);
-    const finalAcceptedText = results.map((r) => r.content).join("\n");
+    const finalAcceptedText = slots.filter((r): r is ChapterResult => r !== null).map((r) => r.content).join("\n");
     const finalCrossDupes = duplicatedSentences(content + "\n" + finalAcceptedText).filter(
       (s) => content.includes(s) && finalAcceptedText.includes(s)
     );
@@ -524,15 +529,45 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
     // 採用した章の「明日から」を使用回数に加算
     ashitaKaraUsed += countAshitaKara(content);
 
-    results.push({
+    return {
       chapterId: chapter.id,
       chapterTitle: chapter.title,
       content,
       tokensUsed: 0, // 個別集約は上部で合算済み
-    });
-    prevSummary = summaryOf(content);
-    onProgress?.(i + 1, planDef.chapters.length, chapter.title);
+    };
+  };
+
+  // ── 2026-10-12: 챕터 병렬 생성 ──
+  // 순차 생성은 챕터당 약 14초가 걸려 라이트(20장)만 280초 — Vercel 함수 한도(300초)에 걸렸다.
+  // REPORT_CONCURRENCY(기본 3)로 배치 생성하면 전체 시간이 약 1/3로 줄어든다.
+  // 배치 단위로 직전 배치의 요약을 넘겨 연속성을 유지하고, 장 간 중복은
+  // 발행 파이프라인의 중복 제거 단계가 정리한다.
+  const CONCURRENCY = Math.min(Math.max(Number(process.env.REPORT_CONCURRENCY ?? 3) || 3, 1), 5);
+  console.log(`[gpt-service] plan=${planId} chapters=${planDef.chapters.length} concurrency=${CONCURRENCY}`);
+
+  if (CONCURRENCY <= 1) {
+    let prior = "";
+    for (let i = 0; i < planDef.chapters.length; i++) {
+      const r = await generateOne(i, prior);
+      slots[i] = r;
+      prior = summaryOf(r.content);
+      onProgress?.(i + 1, planDef.chapters.length, planDef.chapters[i].title);
+    }
+  } else {
+    let prior = "";
+    for (let start = 0; start < planDef.chapters.length; start += CONCURRENCY) {
+      const end = Math.min(start + CONCURRENCY, planDef.chapters.length);
+      const idxs = Array.from({ length: end - start }, (_, k) => start + k);
+      const batch = await Promise.all(idxs.map((i) => generateOne(i, prior)));
+      batch.forEach((r, k) => {
+        slots[idxs[k]] = r;
+      });
+      prior = summaryOf(batch[batch.length - 1].content);
+      onProgress?.(end, planDef.chapters.length, planDef.chapters[end - 1].title);
+    }
   }
+
+  const results = slots.filter((r): r is ChapterResult => r !== null);
 
   return {
     planId,
