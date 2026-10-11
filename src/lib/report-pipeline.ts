@@ -454,10 +454,10 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     const sanitizeForPDF = (text: string): string =>
       text
         // 시스템 캡처/개발자 도구 알림은 고객 문서에 절대 노출하지 않는다.
-        .replace(/스크린샤[이히][^\\n]*(?:복사됨|저장됨)/g, "")
-        .replace(/캡처\\s*도구|hardt\\s*도구/gi, "")
-        .replace(/클립보드에\\s*복사됨|폴더에\\s*자동으로\\s*저장됨/g, "")
-        .replace(/^\\s*-?\\s*p\\d+\\s*-?\\s*$/gim, "")
+        .replace(/스크린샤[이히][^\n]*(?:복사됨|저장됨)/g, "")
+        .replace(/캡처\s*도구|hardt\s*도구/gi, "")
+        .replace(/클립보드에\s*복사됨|폴더에\s*자동으로\s*저장됨/g, "")
+        .replace(/^\s*-?\s*p\d+\s*-?\s*$/gim, "")
         // OCR/폰트 오류 정규화.
         .replace(/ブレtnアム|ブランチアム/g, "プレミアム")
         .replace(/30金構成/g, "30章構成")
@@ -502,7 +502,12 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
         .trim();
     // 2026-09-15: 200ページ体制 — 上限切断は廃止（GPTの分量目安を信頼）。
     // GPTが極端に暴走した場合の安全弁として、plan別の「最大」上限のみ残す（2倍超は想定外）。
-    const SAFETY_CAP: Record<string, number> = { light: 2000, standard: 2600, premium: 6000, full: 9000 };
+    // 각 플랜 목표 분량의 약 1.6~2배를 상한으로 둔다 (과다 생성 안전밸브 용도).
+    // 기존 standard 2600은 목표(약 3,955字)보다 낮아 QC를 통과한 챕터를 계속 잘라내던 오류 — 정정.
+    const SAFETY_CAP: Record<string, number> = {
+      light: 2600, standard: 8000, premium: 9000, full: 13000,
+      compatibility: 2600, business: 2600, monthly: 2600, yearly: 2600,
+    };
     const enforceCharLimit = (text: string, plan: string): string => {
       const limit = SAFETY_CAP[plan] ?? 2600;
       if (text.length <= limit) return text;

@@ -184,6 +184,14 @@ function ResultInner() {
   // 결제 수단 선택: "paddle"(크레드카드) | "komoju"(PayPay·컨비니). 기본은 카드(Paddle).
 
   useEffect(() => {
+    const script = document.createElement("script");
+    script.src = "https://js.tosspayments.com/v2/standard";
+    script.async = true;
+    document.head.appendChild(script);
+    return () => { script.remove(); };
+  }, []);
+
+  useEffect(() => {
     const stored = sessionStorage.getItem("sajuResult");
     if (!stored) { router.replace("/"); return; }
     const payload = JSON.parse(stored) as SajuPayload;
@@ -222,30 +230,65 @@ function ResultInner() {
   };
   void requestGpt; void gpt; void gptError;
 
-  const [payMethod, setPayMethod] = useState<"paddle" | "komoju" | "paypal">("komoju");
+  const [payMethod, setPayMethod] = useState<"paddle" | "komoju" | "paypal" | "toss">("komoju");
 
   // 카드 전용 프로바이더: 서버에 Stripe 키가 설정돼 있으면 카드 결제를 Stripe로 라우팅
   // (STRIPE_SECRET_KEY 없으면 항상 false → 전부 KOMOJU로 결제, 기존과 동일)
   const [stripeCard, setStripeCard] = useState(false);
   // PayPal: 서버에 PayPal 키가 설정돼 있으면 PayPal 버튼 표시 (없으면 숨김)
   const [paypalOn, setPaypalOn] = useState(false);
+  const [tossOn, setTossOn] = useState(false);
+  const [tossProviders, setTossProviders] = useState<string[]>([]);
   useEffect(() => {
     fetch("/api/pay-methods")
       .then((r) => r.json())
       .then((d) => {
         setStripeCard(Boolean(d?.stripe));
         setPaypalOn(Boolean(d?.paypal));
+        setTossOn(Boolean(d?.toss));
+        setTossProviders(Array.isArray(d?.tossEasyPayProviders) ? d.tossEasyPayProviders.filter((p: unknown): p is string => typeof p === "string") : []);
       })
       .catch(() => setStripeCard(false));
   }, []);
 
-  // 카드 선택이 들어와도 실제 결제는 전부 KOMOJU 세션(PayPay·카드)으로 라우팅한다.
+  const startTossCheckout = async () => {
+    const stored = sessionStorage.getItem("sajuInput");
+    const res = await fetch("/api/checkout/toss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ productId, sajuInput: stored ? JSON.parse(stored) : undefined }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error ?? "Toss決済の準備に失敗しました");
+    const sdk = (window as unknown as { TossPayments?: (key: string) => { payment?: (options: { customerKey: string }) => { requestPayment: (options: Record<string, unknown>) => Promise<void> } } }).TossPayments;
+    if (!sdk || !d.clientKey) throw new Error("Toss決済SDKまたは公開キーが設定されていません");
+    const options: Record<string, unknown> = {
+      method: d.easyPayProviders?.length ? "EASY_PAY" : "CARD",
+      amount: { currency: d.currency ?? "JPY", value: d.amount },
+      orderId: d.orderId,
+      orderName: d.orderName,
+      customerEmail: sessionStorage.getItem("sajuEmail") ?? undefined,
+      successUrl: d.successUrl,
+      failUrl: d.failUrl,
+    };
+    // provider를 강제하지 않고 Toss가 가맹점에서 실제 활성화된 수단을 표시하게 합니다.
+    // 따라서 ALIPAY/PAYPAY/WECHATPAY 중 계약에서 승인된 수단만 결제창에 나타납니다.
+    const toss = sdk(d.clientKey);
+    const payment = toss.payment?.({ customerKey: d.orderId });
+    if (!payment) throw new Error("Toss 결제 모듈을 불러오지 못했습니다");
+    await payment.requestPayment(options);
+  };
+
+  // Toss는 서버에서 세션을 만들고 브라우저 SDK가 결제창을 연다. 나머지는 기존 hosted checkout을 사용한다.
   const startCheckout = async () => {
     setCheckout((c) => ({ ...c, loading: true, step: "ready" }));
     try {
+      if (payMethod === "toss") {
+        await startTossCheckout();
+        return;
+      }
       const stored = sessionStorage.getItem("sajuInput");
-      const endpoint =
-        payMethod === "paypal" && paypalOn ? "/api/checkout/paypal" : stripeCard ? "/api/checkout/stripe" : "/api/checkout/komoju";
+      const endpoint = payMethod === "paypal" && paypalOn ? "/api/checkout/paypal" : stripeCard ? "/api/checkout/stripe" : "/api/checkout/komoju";
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -256,12 +299,8 @@ function ResultInner() {
       if (d.error && typeof d.error === "string" && containsHangul(d.error)) {
         throw new Error("決済の準備に失敗しました。しばらくしてからもう一度お試しください。");
       }
-      if (d.checkoutUrl?.startsWith("http")) {
-        window.location.href = d.checkoutUrl; // Stripe Checkout / KOMOJU hosted (PayPay·카드)
-      } else {
-        // 데모/자체 결제 흐름: 결제 완료 페이지로 연결되기 전, 금액 안내는 이미 표시된 상태로 둔다
-        router.push(d.checkoutUrl); // demo flow
-      }
+      if (d.checkoutUrl?.startsWith("http")) window.location.href = d.checkoutUrl;
+      else router.push(d.checkoutUrl);
     } catch (e) {
       setCheckout({ loading: false, step: "idle", error: e instanceof Error ? e.message : "エラー" });
     }
@@ -347,6 +386,16 @@ function ResultInner() {
                 >
                   <span className="pay-opt-t">PayPay</span>
                   <span className="pay-opt-d">PayPayアプリでお支払い</span>
+                </button>
+                <button
+                  type="button"
+                  className={`pay-opt ${payMethod === "toss" ? "on" : ""}`}
+                  onClick={() => setPayMethod("toss")}
+                  aria-pressed={payMethod === "toss"}
+                  style={{ display: tossOn ? undefined : "none" }}
+                >
+                  <span className="pay-opt-t">Toss Payments</span>
+                  <span className="pay-opt-d">{tossProviders.length ? `${tossProviders.join("・")}・カード` : "カード決済"}</span>
                 </button>
                 <button
                   type="button"

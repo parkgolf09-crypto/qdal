@@ -12,3 +12,13 @@ view01-full.html
 view01-report-v2.pdf
 preview-*.png
 preview-pdf.html
+# 생성 산출물 — 스크립트(npm run / rebuild-*.ts)로 재생성 가능하므로 저장소에 커밋하지 않는다
+/e2e-out/
+/e2e-*.log
+/hangul-test.pdf
+/view01-*.html
+/view01-*.pdf
+/preview-*.html
+/preview-*.pdf
+public/preview-*.pdf
+public/zero-api-products/

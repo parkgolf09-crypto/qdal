@@ -82,7 +82,27 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 ---
 
-## 4️⃣ KOMOJU (PayPay·컨비니 결제) — 일본 고객용
+## 4️⃣ Toss Payments (선택 — 카드·계약된 해외 간편결제)
+
+Toss 연동 코드는 추가되어 있지만, **Alipay·PayPay 노출 여부는 Toss 가맹점 계약과 결제수단 승인 상태에 따라 결정**됩니다. 키만 넣는다고 두 수단이 자동으로 활성화되지는 않습니다.
+
+1. Toss Payments 콘솔에서 테스트/라이브 클라이언트 키와 시크릿 키를 발급합니다.
+2. Vercel 환경변수에 아래 값을 입력합니다.
+   ```
+   NEXT_PUBLIC_TOSS_CLIENT_KEY=test_ck_... 또는 live_ck_...
+   TOSS_SECRET_KEY=test_sk_... 또는 live_sk_...
+   TOSS_CURRENCY=JPY
+   TOSS_EASY_PAY_PROVIDERS=ALIPAY,PAYPAY,WECHATPAY
+   ```
+3. `TOSS_EASY_PAY_PROVIDERS`에는 Toss 콘솔과 공식 문서에서 실제 승인된 provider만 입력합니다. 현재 코드가 허용하는 값은 `ALIPAY`, `PAYPAY`, `WECHATPAY`입니다. 계약되지 않은 수단은 입력하지 마세요. 여러 값을 입력하면 provider를 클라이언트에서 강제하지 않고 Toss 결제창이 실제 승인된 수단만 표시합니다.
+4. 성공 URL과 실패 URL은 별도 웹훅이 아니라 다음 경로를 사용합니다.
+   - `https://내도메인/payment/toss-return`
+   - 서버 승인: `https://내도메인/api/payment/toss-confirm`
+5. Toss 테스트 결제 1건에서 금액·주문번호·승인·Supabase `payment_orders.status=paid`를 확인한 뒤 라이브 키로 교체합니다.
+
+사이트의 상품·PDF·메일 UI는 일본어로 표시됩니다. 다만 Toss가 호스팅하는 결제창의 일본어와 Alipay/PayPay 제공 여부는 Toss SDK/가맹점 계약이 결정하므로, 반드시 테스트 결제창에서 직접 확인해야 합니다. 현재 상품 가격이 JPY이므로 Toss 계약이 JPY 결제를 지원하지 않으면 Toss를 주 결제수단으로 사용하지 말고 일본 결제는 KOMOJU로 유지해야 합니다.
+
+## 5️⃣ KOMOJU (PayPay·컨ビニ 결제) — 일본 고객용
 
 1. https://app.komoju.com/sign_up 가입 (이미 하셨다고 하심)
 2. 로그인 → **Settings → API keys** → **Secret key** 복사 (`sk_...`)
