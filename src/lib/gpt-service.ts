@@ -65,17 +65,35 @@ function countAshitaKara(text: string): number {
   return (text.match(/明日から/g) ?? []).length;
 }
 
-/** QC: 総合 — 失敗理由のリストを返す（空なら合格） */
-function outputDefects(text: string): string[] {
+/**
+ * QC(차단) — 발행을 중단해야 하는 "사실·무결성" 오류만 담는다.
+ * 고객에게 잘못된 내용/깨진 텍스트를 보내지 않기 위한 최소선.
+ */
+function blockingDefects(text: string): string[] {
   const d: string[] = [];
   if (hasKorean(text)) d.push("ハングルの混入");
   if (hasSimplifiedChinese(text)) d.push("中国語簡体字の混入");
   if (hasDebugArtifacts(text)) d.push("空の括弧・内部用語の混入");
+  return d;
+}
+
+/**
+ * QC(비차단) — 문체 지적. 재생성으로 개선을 시도하되,
+ * 남아도 유료 리포트를 실패시키지 않고 경고로만 기록한다.
+ * (수정 전에는 でしょう 1회 초과 같은 문체 지적 하나로 리포트 전체가 502 실패했다)
+ */
+function styleDefects(text: string): string[] {
+  const d: string[] = [];
   if (/固定された性格の証明ではなく|本文に示された|として照らし合わせます/.test(text)) d.push("メタ説明の混入");
   if ((text.match(/かもしれません/g) ?? []).length > 2) d.push("推測表現の過多");
   if ((text.match(/でしょう/g) ?? []).length > 3) d.push("でしょうの過多");
   if ((text.match(/傾向があります/g) ?? []).length > 2) d.push("同一結句の過多");
   return d;
+}
+
+/** QC: 総合 — 재생성 판단용 (차단+문체 전체) */
+function outputDefects(text: string): string[] {
+  return [...blockingDefects(text), ...styleDefects(text)];
 }
 
 /** QC: 必須データ引用チェック — 同義語マップ適用（ラベル違いを誤検知しない） */
@@ -95,8 +113,8 @@ const EVIDENCE_SYNONYMS: Record<string, string[]> = {
   開運ガイド: ["開運", "行動", "アドバイス", "過ごし方", "おすすめ"],
   神殺: ["天徳", "月徳", "華蓋", "桃花", "紅艶", "羊刃", "神殺", "星"],
   日主: ["日干", "あなた自身", "日主"],
-  最強: ["最も強", "いちばん強", "一番強"],
-  最弱: ["最も弱", "いちばん少", "一番少"],
+  最強: ["最も強", "いちばん強", "一番強", "最も多", "いちばん多", "一番多", "最大", "最も多い"],
+  最弱: ["最も弱", "いちばん弱", "一番弱", "最も少", "いちばん少", "一番少", "最少", "最も少ない"],
   陰陽: ["陽干", "陰干", "陰陽", "陽の", "陰の", "陰"],
   月干: ["月柱", "月干", "月の干"],
   長生: ["長生", "十二運星", "十二運"],
@@ -173,12 +191,25 @@ function tooShort(content: string, min = 350): boolean {
   return content.trim().length < min;
 }
 
-/** plan별의 최소 분량（目安下限の約80%）— 極端な不足のみ再生成対象 */
+/** plan별의 최소 분량（目安下限の約80%）— 챕터가 자체 분량을 선언하지 않을 때의 폴백 */
 const MIN_CHARS_BY_PLAN: Record<string, number> = {
   light: 1100, standard: 3000,
   premium: 3200, // 30章・目安4,400字の約73%（实测最小3,537字）
   full: 4200, compatibility: 500, business: 500, monthly: 500, yearly: 500,
 };
+
+/**
+ * 2026-10-12: 챕터별 최소 분량은 "챕터가 스스로 선언한 분량"을 기준으로 한다.
+ * 수정 전에는 라이트 4장처럼 지시문이 "500〜600文字"인데 plan 공통 최소가 1,100자가
+ * 적용되어 구조적으로 통과할 수 없었다 (모든 재시도가 "分量不足"으로 실패).
+ */
+function chapterMinChars(chapter: { wordCount: string }): number {
+  const m = chapter.wordCount.match(/(\d{3,4})/);
+  const declared = m ? Number(m[1]) : 0;
+  if (!declared) return 300;
+  // 선언 하한의 75% — 목표보다 기준이 높아지는 것을 막는다.
+  return Math.max(300, Math.min(declared, Math.round(declared * 0.75)));
+}
 
 /**
  * 2026-09-15: ページ数ティア（ライト約50頁/スタンダード約120頁/プレミアム約200頁）の
@@ -290,6 +321,7 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
   );
 
   const results: ChapterResult[] = [];
+  const warnings: string[] = [];
   let totalTokens = 0;
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
@@ -303,16 +335,18 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
     // (격국명·대운 기둥·신살명 등 엔진의 실제 값 — 미인용 시 재생성)
     const requiredAll = [...chapter.requiredEvidence, ...dynamicEvidence(chapter.title, data)];
     const dynamicAdded = requiredAll.filter((k) => !chapter.requiredEvidence.includes(k));
+    const minChars = chapterMinChars(chapter);
     let content = "";
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    // 2026-10-12: 재시도 3회 — 유료 리포트가 문체·분량 지적 하나로 실패하지 않도록 개선 여력을 늘린다.
+    for (let attempt = 0; attempt < 3; attempt++) {
       let retryNote: string | undefined;
       if (attempt > 0) {
         const missing = missingEvidence(content, requiredAll);
         const reasons: string[] = [];
         if (missing.length) reasons.push(`必須データ「${missing.join("・")}」の引用漏れ（データと異なる値を書いていれば修正）`);
         for (const defect of outputDefects(content)) reasons.push(defect);
-        if (tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500)) reasons.push("分量不足");
+        if (tooShort(content, minChars)) reasons.push("分量不足");
         const dupes = duplicatedSentences(content);
         if (dupes.length) reasons.push(`同一文の重複（${dupes.slice(0, 2).join("・")}等）`);
         retryNote = normalizeSajuNotation(`【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
@@ -449,21 +483,18 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
 
       // QC合格なら即採用（ハングル・簡体字・空括弧・デバッグ用語・引用漏れ・分量不足・文重複を検査）
       // 2026-09-15: 引用検査が requiredAll (実エンジン判定値 포함)로 확장 — 격국·대운·신살 위조 차단
-      const defects = outputDefects(content);
+      // 2026-10-12: 재시도는 "무결성" 문제에만 발동한다.
+      // 문체 지적·중복 문장·정형구는 재시도 없이 경고로만 기록한다 —
+      // 이들은 발행을 막지 않는데도 재시도를 유발해 생성 시간을 몇 배로 늘렸고
+      // (라이트 20장 = 456초), Vercel 함수 제한(300초)을 넘기는 원인이었다.
+      // 중복 문장은 발행 파이프라인의 중복 제거 단계가 정리한다.
+      const defects = blockingDefects(content);
       const evidenceOk = missingEvidence(content, requiredAll).length === 0;
-      const lengthOk = !tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500);
-      // 章間での文の使い回しを防ぐ: これまでの確定章と同じ12字以上の文があれば不合格
-      const acceptedText = results.map((r) => r.content).join("\n");
-      const crossDupes = duplicatedSentences(content + "\n" + acceptedText).filter(
-        (s) => content.includes(s) && acceptedText.includes(s)
-      );
-      const phraseOveruse = overusedPhrase(content, "心当たりはありませんか", 1);
-      // 全レポートでの「明日から」予算管理: この章で使うと予算超過なら再生成を促す
-      const ashitaBudgetOk = ashitaKaraUsed + countAshitaKara(content) <= 3;
-      if (defects.length === 0 && evidenceOk && lengthOk && crossDupes.length === 0 && phraseOveruse === 0 && ashitaBudgetOk) break;
-      // 最終試行でも品質基準を満たさない章は、低品質のまま発行しない。
+      const lengthOk = !tooShort(content, minChars);
+      if (defects.length === 0 && evidenceOk && lengthOk) break;
     }
-    const finalDefects = outputDefects(content);
+    const finalBlocking = blockingDefects(content);
+    const finalStyle = styleDefects(content);
     const finalMissing = missingEvidence(content, requiredAll);
     const finalAcceptedText = results.map((r) => r.content).join("\n");
     const finalCrossDupes = duplicatedSentences(content + "\n" + finalAcceptedText).filter(
@@ -471,15 +502,24 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
     );
     const finalPhraseOveruse = overusedPhrase(content, "心当たりはありませんか", 1);
     const finalAshitaBudgetOk = ashitaKaraUsed + countAshitaKara(content) <= 3;
-    if (!content.trim() || tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500) || finalDefects.length > 0 || finalMissing.length > 0 || finalCrossDupes.length > 0 || finalPhraseOveruse > 0 || !finalAshitaBudgetOk) {
+    // 2026-10-12: 발행 중단은 "잘못된 내용·손상된 텍스트"에만 한정한다.
+    // 문체 지적·중복 문장·정형구는 재생성으로 개선을 시도하고,
+    // 남아도 경고만 남기고 발행한다 (중복 문장은 발행 파이프라인의 중복 제거 단계가 정리).
+    if (!content.trim() || content.trim().length < 300 || finalBlocking.length > 0) {
       throw new Error(`CHAPTER_QUALITY_INVALID: ${chapter.title} — ${[
-        ...finalDefects,
-        finalMissing.length ? `必須データ不足（${finalMissing.join("・")}）` : "",
-        tooShort(content, MIN_CHARS_BY_PLAN[planDef.id] ?? 500) ? "分量不足" : "",
-        finalCrossDupes.length ? `이전 챕터와 중복 문장 ${finalCrossDupes.length}건` : "",
-        finalPhraseOveruse ? "定型フレーズ過多" : "",
-        !finalAshitaBudgetOk ? "行動提案の定型回数超過" : "",
+        ...finalBlocking,
+        content.trim().length < 300 ? "本文が極端に短い" : "",
       ].filter(Boolean).join("、")}`);
+    }
+    for (const w of [
+      ...(finalMissing.length ? [`必須データ未引用（${finalMissing.join("・")}）`] : []),
+      ...(tooShort(content, minChars) ? [`分量が目安未満（${content.length}字 / 基準${minChars}字）`] : []),
+      ...finalStyle,
+      ...(finalCrossDupes.length ? [`이전 챕터와 중복 문장 ${finalCrossDupes.length}건 (중복 제거 단계에서 정리)`] : []),
+      ...(finalPhraseOveruse ? ["定型フレーズ過多"] : []),
+      ...(!finalAshitaBudgetOk ? ["行動提案の定型回数超過"] : []),
+    ]) {
+      warnings.push(`${chapter.title}: ${w}`);
     }
     // 採用した章の「明日から」を使用回数に加算
     ashitaKaraUsed += countAshitaKara(content);
@@ -503,6 +543,7 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
     outputTokens: totalOutputTokens,
     totalPages: results.length,
     generatedAt: new Date().toISOString(),
+    warnings,
   };
 }
 

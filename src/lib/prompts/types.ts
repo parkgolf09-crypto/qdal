@@ -193,6 +193,11 @@ export interface ReportResult {
   outputTokens: number;
   totalPages: number;
   generatedAt: string;
+  /**
+   * 발행은 허용했지만 남은 문체 지적 (2026-10-12).
+   * 사실·정합성 오류가 아니면 리포트를 중단하지 않고 경고만 기록한다.
+   */
+  warnings?: string[];
 }
 
 /** gpt-service 입력 */

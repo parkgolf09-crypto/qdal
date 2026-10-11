@@ -422,6 +422,10 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       userName,
       onProgress: (done, total, title) => console.log(`${tag} ${done}/${total} ${title}`),
     });
+    // 발행은 허용했지만 남은 문체 지적은 로그에만 기록한다 (고객 오류로 이어지지 않게).
+    if (report.warnings?.length) {
+      console.warn(`${tag} style warnings (${report.warnings.length}): ${report.warnings.slice(0, 6).join(" | ")}`);
+    }
 
     // ── 4.5) 출력 스키마 게이트 — 빈/미달/한글 챕터는 절대 발행하지 않는다 ──
     const expectedChapters = planDef.chapters.length;
