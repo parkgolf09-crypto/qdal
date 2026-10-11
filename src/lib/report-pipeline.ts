@@ -27,6 +27,7 @@ import {
   type CompatDataBlock,
 } from "@/lib/prompts";
 import { generateFullReport } from "@/lib/gpt-service";
+import { removeRepeatedReportProse } from "@/lib/report-content-dedupe";
 import { generateReportPdf, type MeishikiComputed } from "@/lib/report-pdf";
 import { sendReportEmail, mailerConfigured } from "@/lib/mailer";
 import { saveCustomerEmail, saveOrderRecord } from "@/lib/supabase";
@@ -517,10 +518,15 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       return lastPeriod > limit * 0.5 ? trimmed.substring(0, lastPeriod + 1) : trimmed;
     };
     const planKey = planId as string;
-    const cleanedChapters = report.chapters.map((c) => ({
-      ...c,
-      content: enforceCharLimit(sanitizeForPDF(c.content), planKey),
-    }));
+    // 2026-10-12: 중복 문단 제거를 실제 발행 경로에도 연결한다.
+    // (기존에는 PDF 재생성 스크립트만 이 모듈을 썼기 때문에 라이브 리포트에
+    //  동일 문단이 남았다 — 챕터 내/챕터 간 12자 이상 동일 문장과 중복 헤딩을 제거)
+    const cleanedChapters = removeRepeatedReportProse(
+      report.chapters.map((c) => ({
+        ...c,
+        content: enforceCharLimit(sanitizeForPDF(c.content), planKey),
+      }))
+    );
 
     // ── 4.9) 원국 일치 게이트 (2026-09-15) — 명령어 4-1 구현 ──
     // 표지(pillarsText)의 4주와 본문 1장 명식표(chapter-1 테이블)가 동일해야 한다.

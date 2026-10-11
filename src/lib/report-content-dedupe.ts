@@ -1,4 +1,5 @@
-import type { ZeroApiChapter } from "./zero-api-content";
+/** 최소 계약: content를 가진 챕터 배열이면 어떤 챕터 타입이든 중복 제거 가능 */
+type DedupableChapter = { content: string };
 
 function keyOf(value: string): string {
   return value
@@ -33,7 +34,7 @@ function dedupeLines(content: string, seen: Set<string>): string {
 }
 
 /** Remove repeated prose across and within chapters without dropping Markdown tables. */
-export function removeRepeatedReportProse(chapters: ZeroApiChapter[]): ZeroApiChapter[] {
+export function removeRepeatedReportProse<T extends DedupableChapter>(chapters: T[]): T[] {
   const seen = new Set<string>();
   return chapters.map((chapter) => {
     const blocks = chapter.content.split(/\n{2,}/);
