@@ -21,6 +21,8 @@ preview-pdf.html
 /preview-*.html
 /preview-*.pdf
 public/preview-*.pdf
+# 공개 경로(public/)에 관리자 검수용 HTML을 두면 고객·검색엔진에 노출된다 — e2e-out/에만 생성
+public/preview-*.html
 public/zero-api-products/
 
 # PDF 검수 산출물(로컬 확인용)

@@ -4,7 +4,9 @@ import { join } from "node:path";
 type Chapter = { chapterId?: string; id?: string; chapterTitle?: string; title?: string; content?: string };
 type Report = { chapters: Chapter[]; productTitle?: string };
 const root = process.cwd();
-const outDir = join(root, "public");
+// 관리자 검수용 비교 페이지이므로 public/(배포물)이 아니라 개발 산출물 폴더로 내놓는다.
+// (public/에 쓰면 고객·검색엔진에 그대로 노출되고, 옛 표기·샘플 본문이 사이트에 남는다)
+const outDir = join(root, "e2e-out");
 mkdirSync(outDir, { recursive: true });
 
 function read(path: string): Report {
