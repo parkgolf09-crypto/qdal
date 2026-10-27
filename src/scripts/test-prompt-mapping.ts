@@ -11,6 +11,7 @@
  *  6) 특수 상품 데이터 장치: monthly→monthCalendar, yearly→yearCalendar, compatibility→needsCompat
  *  7) 모든 requiredEvidence가 일본어 키워드 (GPT 데이터 블록과 언어 일치)
  */
+import { readFileSync } from "fs";
 import { PRODUCTS, isSellableProduct } from "../lib/catalog";
 import { PLANS, PRODUCT_PLAN, planIdFromProduct, getPlan } from "../lib/prompts/index";
 import { PRODUCT_TIER, chaptersForTier, resolveTier } from "../lib/product-mapping";
@@ -106,6 +107,66 @@ console.log("\n── 8) 구 경로 chaptersForTier와 신 경로 플랜 병존 
 const tiers = Object.values(PRODUCT_TIER);
 check(`구 경로 티어 ${tiers.length}종 전부 chaptersForTier 결과 존재`, tiers.every((t) => chaptersForTier(t).length > 0));
 check(`구 경로 CHAPTERS 레지스트리 ${Object.keys(CHAPTERS).length}개`, Object.keys(CHAPTERS).length > 0);
+
+console.log("\n── 9) 상품 카드 문구가 실제 엔진 기능과 일치하는가 ──");
+// 카드가 약속한 기법·데이터가 프롬프트/엔진에 없으면 고객은 다른 해석을 받는다.
+// (九星流年法·甘露日·金剛峯日·羅刹日·救神·寒神은 미구현, 21万通り·10万組·5000人 데이터는 존재하지 않음)
+const BANNED_CLAIMS = [
+  "九星流年法", "甘露日", "金剛峯", "羅刹", "救神", "寒神",
+  "21万通り", "10万組", "5000人", "統計データベース", "統計データ照合",
+  "A4 10枚", "A4 12枚", "A4 8枚", "A4 20枚", "A4 30枚", "地蔵干",
+];
+const catalogText = PRODUCTS.flatMap((p) => [p.name, p.desc, p.hook, ...p.features]).join("\n");
+const landingText = readFileSync("public/landing.html", "utf8");
+for (const claim of BANNED_CLAIMS) {
+  check(`미구현·미보유 문구 없음: ${claim}`, !catalogText.includes(claim) && !landingText.includes(claim),
+    `catalog=${catalogText.includes(claim)} landing=${landingText.includes(claim)}`);
+}
+
+// 카드의 페이지 수 표기가 실제 선언 분량과 어긋나면 상품 기대가 어긋난다.
+const CHARS_PER_PAGE = 673.79;
+for (const p of PRODUCTS) {
+  const plan = getPlan(planIdFromProduct(p.id), p.id);
+  let min = 0, max = 0;
+  for (const c of plan.chapters) {
+    const mm = c.wordCount.match(/([\d,]+)〜([\d,]+)/);
+    if (mm) { min += Number(mm[1].replace(/,/g, "")); max += Number(mm[2].replace(/,/g, "")); }
+  }
+  const claim = p.features.map((f) => f.match(/約([\d,]+)〜([\d,]+)ページ/)).find(Boolean);
+  if (!claim) continue; // 페이지 수를 주장하지 않는 상품은 검사 제외
+  const lo = Number(claim[1]);
+  const hi = Number(claim[2]);
+  const realLo = Math.floor(min / CHARS_PER_PAGE);
+  const realHi = Math.ceil(max / CHARS_PER_PAGE);
+  check(
+    `${p.id} 페이지 표기 ${lo}〜${hi}p ⊂ 실제 ${realLo}〜${realHi}p`,
+    lo >= realLo - 3 && hi <= realHi + 1,
+    `실제 범위 밖 (${realLo}〜${realHi})`
+  );
+}
+
+console.log("\n── 10) 랜딩 카드와 catalog 카드 일치 ──");
+// 랜딩(public/landing.html)과 catalog.ts가 따로 관리되므로, 기능 문구가 어긋나면
+// 고객은 랜딩에서 본 것과 다른 상품을 구매하게 된다.
+const lpStart = landingText.indexOf("var PRICING=[");
+const lpEnd = landingText.indexOf("\n];", lpStart);
+if (lpStart < 0 || lpEnd < 0) {
+  check("랜딩 PRICING 배열 발견", false, "var PRICING=[ … ]; 형태가 아닙니다");
+} else {
+  const pricing = new Function(landingText.slice(lpStart, lpEnd + 3) + "\nreturn PRICING;")() as {
+    id: string; price: number; features: string[];
+  }[];
+  check(`랜딩 카드 ${pricing.length}개 = catalog ${PRODUCTS.length}개`, pricing.length === PRODUCTS.length);
+  for (const p of PRODUCTS) {
+    const l = pricing.find((x) => x.id === p.id);
+    check(`랜딩/${p.id}: 가격 동일`, l?.price === p.price, `${l?.price} vs ${p.price}`);
+    check(`랜딩/${p.id}: 기능 문구 동일`, JSON.stringify(l?.features) === JSON.stringify(p.features));
+  }
+}
+
+// full 상품 카드의「歳運5年分」은 데이터·지시 양쪽이 5년을 덮어야 실제로 지켜진다.
+const fullSaunChapter = getPlan("full").chapters.find((c) => c.title.includes("歳運"));
+check("full 세운 장에 5년 범위 지시 포함", fullSaunChapter?.instruction.includes("5年分") ?? false);
 
 console.log(`\n${fail === 0 ? "✅" : "❌"} 프롬프트 매핑 테스트: ${pass} pass / ${fail} fail`);
 process.exit(fail === 0 ? 0 : 1);

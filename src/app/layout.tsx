@@ -7,7 +7,7 @@ import { siteUrl } from "@/lib/site-url";
 const BASE = siteUrl();
 
 const DESCRIPTION =
-  "韓国伝統・四柱推命の本格鑑定。生年月日から命式を計算し、恋愛・相性・仕事・金運・一生運を日本語レポート（PDF）で完全解説。21万通りの統計データに基づく鑑定を、決済後すぐにメールでお届けします。";
+  "韓国伝統・四柱推命の本格鑑定。生年月日から命式を計算し、恋愛・相性・仕事・金運・一生運を日本語レポート（PDF）で完全解説。四柱推命エンジンの命式計算に基づく鑑定を、決済後すぐにメールでお届けします。";
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE),

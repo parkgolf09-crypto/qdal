@@ -186,7 +186,11 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     const strength = judgeDayMasterStrength(pillarInput);
 
     // ── 3) 데이터 블록 조립 ──
-    const yearlyLuck = calcYearlyLuckRange(targetYear - 1, targetYear + 2, saju.dayMaster.index);
+    // フルパッケージは販売カードで「5年分の歳運」を約束しているため、対象年から5年分を渡す。
+    // 他プランは従来どおり前年〜2年先（今年・来年の比較用）。
+    const yearlyLuck = planId === "full"
+      ? calcYearlyLuckRange(targetYear, targetYear + 4, saju.dayMaster.index)
+      : calcYearlyLuckRange(targetYear - 1, targetYear + 2, saju.dayMaster.index);
     const yearlyLuckItems: YearlyLuckItem[] = yearlyLuck.map((y) => ({
       year: y.year,
       stem: { han: y.stem.han },
