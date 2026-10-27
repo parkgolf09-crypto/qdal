@@ -21,13 +21,19 @@ export interface MeishikiComputed {
 
 const A4W = 595.28;
 const A4H = 841.89;
-/** 가독성 우선 레이아웃 (2026-09-15 3차 / 2026-10-12 주석 정정): 본문 12pt, 행간 4.3배(51.6pt)·여백 확대, 챕터마다 새 페이지.
- *  글을 꽉꽉 채우는 대신 페이지 수를 늘려 읽기 편하게 — 사용자 지정 사양. */
+/** 가독성 우선 레이아웃 (2026-10-27 수정): 본문 12pt, 행간 1.85배(22.2pt).
+ *  이전 4.3배(51.6pt) 행간은 문장마다 거대한 공백을 만들어 "한 줄 걸러 읽히는" 지면이 됐고,
+ *  같은 분량이 3배 가까운 페이지로 늘어나 내용이 끊겨 보였다(사용자 지적).
+ *  실제 단행본·감정서와 같은 밀도로 조정하고, 연속된 본문 줄은 한 문단으로 병합한다. */
 const MARGIN = 60;
 const MARGIN_TOP = 72;
 const MARGIN_BOTTOM = 64;
 const BODY_SIZE = 12;
-const LINE_H = BODY_SIZE * 4.3; // 51.6pt — 문장을 중복하지 않고 150페이지 이상으로 충분히 분산
+const LINE_H = BODY_SIZE * 1.85; // 22.2pt — 책 본문 수준 행간
+/** 문단 첫 줄 들여쓰기(전각 1자) — 일본어 조판 관례 */
+const PARAGRAPH_INDENT = BODY_SIZE;
+/** 문단 사이 여백 */
+const PARAGRAPH_GAP = 10;
 const H1_SIZE = 19;
 const H2_SIZE = 16;
 const H3_SIZE = 14.5;
@@ -225,7 +231,19 @@ function parseMarkdown(md: string): FlowItem[] {
       items.push({ kind: "line", text: li[1].replace(/\*\*/g, ""), bold: false, size: BODY_SIZE, bullet: true, quote: false, gap: 3, h1: false, h2: false });
       i++; continue;
     }
-    items.push({ kind: "line", text: t.replace(/\*\*/g, "").replace(/`/g, ""), bold: false, size: BODY_SIZE, bullet: false, quote: false, gap: 5, h1: false, h2: false });
+    const bodyText = t.replace(/\*\*/g, "").replace(/`/g, "");
+    const prevItem = items[items.length - 1];
+    if (
+      prevItem && prevItem.kind === "line" && prevItem.text && !prevItem.bold &&
+      !prevItem.bullet && !prevItem.quote && !prevItem.h1 && !prevItem.h2 && prevItem.size === BODY_SIZE
+    ) {
+      // 빈 줄 없이 이어진 본문 줄은 하나의 문단으로 병합한다.
+      // (GPT가 문장마다 줄을 바꾸면 줄마다 별도 문단이 되어 문장이 끊겨 읽힌다)
+      const joiner = /[。、！？）」』】]$/.test(prevItem.text) ? "" : /[A-Za-z0-9]$/.test(prevItem.text) ? " " : "";
+      prevItem.text = `${prevItem.text}${joiner}${bodyText}`;
+    } else {
+      items.push({ kind: "line", text: bodyText, bold: false, size: BODY_SIZE, bullet: false, quote: false, gap: PARAGRAPH_GAP, h1: false, h2: false });
+    }
     i++;
   }
   return items;
@@ -282,11 +300,26 @@ export async function generateReportPdf(opts: {
   const safeBirthText = scrubCustomerText(opts.birthText ?? "");
   const safePillarsText = scrubCustomerText(opts.pillarsText ?? "");
   const safeDetailText = opts.detailText ? scrubCustomerText(opts.detailText) : opts.detailText;
-  const safeChapters = opts.chapters.map((chapter) => ({
-    ...chapter,
-    title: scrubCustomerText(chapter.title),
-    content: scrubCustomerText(chapter.content),
-  }));
+  // 본문 첫 줄이 챕터 제목을 그대로 반복하면 삭제한다 — 헤더 박스 바로 아래에
+  // 같은 제목이 한 번 더 인쇄되던 중복(사용자 지적).
+  const stripLeadingTitle = (content: string, title: string): string => {
+    const lines = content.split("\n");
+    const norm = (s: string) => s.replace(/[\s\u3000#*「」『』]/g, "");
+    let idx = 0;
+    while (idx < lines.length && !lines[idx].trim()) idx++;
+    if (idx < lines.length && norm(lines[idx]) === norm(title)) {
+      return lines.slice(idx + 1).join("\n").replace(/^\s+/, "");
+    }
+    return content;
+  };
+  const safeChapters = opts.chapters.map((chapter) => {
+    const cleanTitle = scrubCustomerText(chapter.title);
+    return {
+      ...chapter,
+      title: cleanTitle,
+      content: stripLeadingTitle(scrubCustomerText(chapter.content), cleanTitle),
+    };
+  });
   const jpFont = await loadJapaneseFont();
   const krFont = jpFont ? await loadKoreanFont() : null;
   if (jpFont) pdf.registerFontkit(fontkit);
@@ -585,20 +618,6 @@ export async function generateReportPdf(opts: {
     if (ctx.page === undefined || ctx.y! - h < MARGIN_BOTTOM + 8) newBodyPage();
   };
 
-  /**
-   * 고아 방지 (2026-09-16): 다음 챕터가 새 페이지를 강제로 만들 때, 현재 페이지에
-   * 본문이 6줄(약 300pt) 미만이면 "마지막 1~2문단만 남는 페이지"가 된다.
-   * 이때는 ctx.page를 리셋해 다음 챕터와 함께 이월 — 빈 페이지처럼 보이지 않게.
-   * (divider 직전의 【まとめ】 고립은 이 챕터 자체를 다음 섹션으로 넘기는 것으로 해결)
-   */
-  const orphanGuardForChapter = () => {
-    if (ctx.page === undefined) return;
-    const used = A4H - MARGIN_TOP - 6 - ctx.y!;
-    if (used > 0 && used < 300) {
-      ctx.page = undefined; // 다음 챕터 헤더가 새 페이지를 만들게 → 고아 페이지 대신 통째 이월
-    }
-  };
-
   /** 고객용 PDF에서 해석 본문과 명식 근거를 시각적으로 분리하는 소제목 밴드. */
   const drawCustomerSectionHeading = (line: Line): boolean => {
     if (!line.text || !line.bold || line.size < H3_SIZE) return false;
@@ -640,11 +659,12 @@ export async function generateReportPdf(opts: {
         }
         continue;
       }
-      const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0), font);
+      const isBodyParagraph = !line.bullet && !line.quote && !line.bold && line.size === BODY_SIZE;
+      const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0) - (isBodyParagraph ? PARAGRAPH_INDENT : 0), font);
       for (let wi = 0; wi < wrapped.length; wi++) {
         ensure(LINE_H);
         const pg = pageOf();
-        const indent = (line.bullet ? 14 : 0) + (line.quote ? 18 : 0);
+        const indent = (line.bullet ? 14 : 0) + (line.quote ? 18 : 0) + (wi === 0 && isBodyParagraph ? PARAGRAPH_INDENT : 0);
         if (line.quote) {
           pg.drawRectangle({ x: MARGIN, y: ctx.y! - 4, width: 3, height: LINE_H - 5, color: theme.accent });
         }
@@ -677,6 +697,8 @@ export async function generateReportPdf(opts: {
     const colW = (maxWidth - gap * (colN - 1)) / colN;
     const innerW = colW - pad * 2;
     // 각 셀 줄바꿈 미리 계산 → 행 높이 산출
+    // 첫 열 헤더가 비어 있으면 "項目"으로 채운다 — 빈 머리칸이 결손처럼 보이던 문제.
+    if (rows.length && !(rows[0][0] ?? "").trim()) rows[0][0] = "項目";
     const cellLines = rows.map((r) =>
       Array.from({ length: colN }, (_, c) => wrapText(r[c] ?? "", cellSize, innerW, font))
     );
@@ -754,8 +776,11 @@ export async function generateReportPdf(opts: {
    */
   const flowLinesKeepTogether = (line: Line) => {
     if (drawCustomerSectionHeading(line)) return;
-    const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0), font);
-    const need = line.gap + wrapped.length * (LINE_H + (line.size > BODY_SIZE ? 4 : 0));
+    const isBodyParagraph = !line.bullet && !line.quote && !line.bold && line.size === BODY_SIZE;
+    const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0) - (isBodyParagraph ? PARAGRAPH_INDENT : 0), font);
+    // 소제목은 뒤에 본문 3줄이 따라올 공간까지 확보한다 — 페이지 맨 아래에 소제목만 남는 고아 방지.
+    const keepWithNext = line.bold && line.size >= H3_SIZE ? LINE_H * 3 : 0;
+    const need = line.gap + keepWithNext + wrapped.length * (LINE_H + (line.size > BODY_SIZE ? 4 : 0));
     // 문단 통째 이월: 페이지 상단(첫 줄 위치)이 아니고, 이 문단이 현재 페이지에 끝까지 들어가지
     // 않으면(2줄 이상 넘침) 문단 전체를 새 페이지로 — 1~2줄 고아 방지.
     const pageTopY = A4H - MARGIN_TOP - 6;
@@ -765,11 +790,12 @@ export async function generateReportPdf(opts: {
       newBodyPage();
     }
     if (line.gap > 0) ctx.y! -= line.gap;
-    for (const w of wrapped) {
+    for (let wi = 0; wi < wrapped.length; wi++) {
+      const w = wrapped[wi];
       ensure(LINE_H);
       const pg = pageOf();
       pg.drawText(w, {
-        x: MARGIN + (line.bullet ? 14 : 0) + (line.quote ? 18 : 0),
+        x: MARGIN + (line.bullet ? 14 : 0) + (line.quote ? 18 : 0) + (wi === 0 && isBodyParagraph ? PARAGRAPH_INDENT : 0),
         y: ctx.y!,
         size: line.size,
         font: line.bold ? fontB : font,
@@ -777,35 +803,6 @@ export async function generateReportPdf(opts: {
       });
       ctx.y! -= LINE_H + (line.size > BODY_SIZE ? 4 : 0);
     }
-  };
-
-  /**
-   * 장 절 경계 고아 방지 (2026-09-16 최종):
-   * 챕터 끝에 남은 라인들이 6줄 미만이면(=페이지 대부분이 빈 상태로 끝나면)
-   * 그 라인들을 "문장 경계"에서 자르지 않고 통째로 이월한다.
-   * ctx.page를 undefined로 만들면 다음 chapterHeader가 새 페이지를 만들고,
-   * 남은 라인들은 다음 챕터 페이지 위에 붙지 않고 버려지므로 — 대신
-   * 남은 라인 수가 적을 때는 현재 페이지에 "마무리 밴드(다음 챕터 예고)"를 넣어
-   * 빈 공간을 메운다. 이것이 인생 해석서의 "다음 장 예고" 스타일.
-   */
-  const fillChapterTail = (chapterIdx: number) => {
-    if (ctx.page === undefined) return;
-    const used = A4H - MARGIN_TOP - 6 - ctx.y!;
-    const freeLines = Math.floor((ctx.y! - (MARGIN_BOTTOM + 8)) / LINE_H);
-    if (freeLines < 8) return; // 충분히 찼으면 그대로
-    const next = safeChapters[chapterIdx + 1];
-    if (!next) return;
-    const pg = pageOf();
-    let fy = ctx.y! - 26;
-    pg.drawLine({ start: { x: MARGIN, y: fy + 14 }, end: { x: A4W - MARGIN, y: fy + 14 }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
-    pg.drawText("▼ 次章予告", { x: MARGIN, y: fy, size: 10.5, font: fontB, color: theme.accent });
-    fy -= 22;
-    const num = next.title.match(/^(第[一二三四五六七八九十百]+章)/)?.[1] ?? "";
-    const rest = next.title.replace(/^(第[一二三四五六七八九十百]+章)[\s\u3000]*/, "");
-    pg.drawText(`${num} ${rest}`, { x: MARGIN, y: fy, size: 12, font: fontB, color: theme.headerTitle });
-    fy -= 20;
-    // 다음 챕터 본문은 반복하지 않고 제목만 안내한다.
-    ctx.y = fy - 6;
   };
 
   /**
@@ -821,9 +818,12 @@ export async function generateReportPdf(opts: {
     const hasNum = /^第[一二三四五六七八九十百]+章/.test(title);
     // 박스 높이: 2단(번호+제목)은 상하 패딩 포함 산출, 1단은 기존 식
     const boxH = hasNum ? Math.ceil(14 + 12 + titleSize * 0.78 + 8 + 10) : Math.ceil(titleSize * 1.8 + 16);
-    // 챕터는 "항상 새 페이지"에서 시작 (사용자 가독성 지시) — 예외 없이 강제.
-    // 첫 챕터(idx 0)는 렌더링 시작 직후이므로 이미 새 페이지 상태여도 무방하나 통일성을 위해 항상 만든다.
-    if (ctx.page === undefined || isFirst || chapterIdx > 0) newBodyPage();
+    // 챕터는 앞 챕터 뒤에 이어서 배치한다(책과 같은 흐름).
+    // 이전에는 챕터마다 새 페이지를 강제해, 분량이 짧은 장이 끝나면 페이지 절반이
+    // 비는 지면이 생겼다(사용자 지적). 헤더 + 첫 5줄이 들어갈 공간이 없을 때만 새 페이지.
+    const headerNeeds = boxH + 22 + LINE_H * 5;
+    if (ctx.page === undefined || ctx.y! - headerNeeds < MARGIN_BOTTOM + 8) newBodyPage();
+    else ctx.y! -= 16; // 앞 본문과 헤더 사이 여백
     if (chapterIdx >= 0) chapterPages[chapterIdx] = pdf.getPageCount() - 1; // 표시 번호(페이지 인덱스+1)는 하단에서 통일
     const pg = pageOf();
     const boxTop = ctx.y!;
@@ -864,8 +864,6 @@ export async function generateReportPdf(opts: {
       chapterHeader(ch.title, ctx.page === undefined, ci);
       flowItems(parseMarkdown(ch.content));
 
-      fillChapterTail(ci); // 8줄 이상 남으면 다음 장 예고로 마무리 (빈 공간 제거)
-      orphanGuardForChapter(); // 이 챕터가 3줄 미만으로 끝나면 다음 챕터와 함께 이월 (고아 페이지 방지)
       if ((ci + 1) % dividerEvery === 0 && ci + 1 < safeChapters.length) {
         // 구분 페이지: 다음 섹션의 챕터 목록 + 원국 격자를 넣어 "빈 템플릿"이 되지 않게 한다
         // 한 주문 안에서는 표지에서 선택한 하나의 템플릿만 사용한다.

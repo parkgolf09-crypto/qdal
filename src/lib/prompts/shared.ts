@@ -184,13 +184,17 @@ function nayinJa(n: { labelHanja?: string; label?: string } | null | undefined):
 const JONG_JA: Record<string, string> = { 종재: "従財格", 종관: "従官格", 종아: "従児格", 종왕: "従旺格" };
 
 const godJa = (name: string) => GOD_JA[name] ?? name;
-const withReading = (kanji: string, reading: string) => `${kanji}（${reading}）`;
+// 읽기가 없으면 빈 괄호를 남기지 않는다 — "建祿（）" 같은 빈 괄호가 PDF·데이터 블록에 그대로 나가던 문제.
+const withReading = (kanji: string, reading: string) => (reading ? `${kanji}（${reading}）` : kanji);
 const stemJa = (han: string) => withReading(han, `${STEM_READING[han] ?? ""}${STEM_KUN[han] ? "／" + STEM_KUN[han] : ""}`);
 const branchJa = (han: string) => withReading(han, BRANCH_READING[han] ?? "");
 const elementJa = (kor: string) => ELEM_JA[kor] ?? kor;
 const stageJa = (stage: string, han?: string) => {
   const kanji = han || STAGE_JA[stage] || stage;
-  return withReading(kanji, STAGE_READING[kanji] ?? "");
+  // 엔진의 han은 "建祿·冠帶"(구자체), STAGE_JA는 "建禄·冠帯"(신자체)라 직접 조회가 실패했다.
+  // 두 표기를 모두 시도해 읽기를 채운다.
+  const reading = STAGE_READING[kanji] ?? STAGE_READING[STAGE_JA[stage] ?? ""] ?? "";
+  return withReading(kanji, reading);
 };
 const HOUR_KOKU = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
 
@@ -271,6 +275,11 @@ export const OUTPUT_RULES_BASE = `## 出力ルール（厳守・例外なし）
   「変化の完了を表す星」のように前向きに説明する）
 - 疾病・事故・死亡・妊娠・投資収益・合格・離婚を断定する表現
 - 内部変数名・デバッグ用語・空の括弧の出力
+- 干支2文字（例: 戊寅・癸丑）に読み仮名を付けない。読みは天干・地支を単独で示すときだけ書き、
+  「戊寅（ぼとら）」のような存在しない合成読みを作らない
+- 十神・十二運星・納音は、データ表の同じ柱の値をそのまま引用する。
+  「正財が年柱に現れる」のように、別の柱の十神へ言い換えてはいけない
+- 章の冒頭で章タイトルをそのまま繰り返さない（見出しはレイアウト側が入れる）
 
 ### フォーマット
 - 最重要ポイントは ■ で始める

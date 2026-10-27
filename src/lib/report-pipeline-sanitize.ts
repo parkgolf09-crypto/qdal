@@ -44,6 +44,10 @@ export function sanitizeForPDF(text: string): string {
     .replace(/[貴贵]人/g, "援助者")
     .replace(/釵釧金|敘釧金|鍊釦金|釧釵金|釧鈨金/g, "釵釧金")
     .replace(/人间|恋爱|运势|职业|财运|财運|事业|命运|关系|関系|占卜|这是|这里|感觉|活动|观光|华盖|华蓋|时运|时間|入間関係|转入|転入/g, (m) => SIMPLIFIED_TO_JP[m] ?? m)
+    // 2文字の干支に付いた読み仮名を外す。GPTは「戊寅（ぼとら）」「戊午（ぼうま）」のように
+    // 天干・地支の読みを連結した存在しない読みを作ることがあり、本文の信頼性を下げる。
+    // 干支の正しい読みは一意でないため、読み自体を削除して漢字2文字で統一する。
+    .replace(/([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])（[ぁ-ゖー・／/]{1,12}）/g, "$1")
     // Convert action arrows to a readable Japanese marker, never a missing-glyph box.
     .replace(/^\s*→\s*まとめ[：:]?\s*/gm, "【まとめ】")
     .replace(/^\s*→\s*行動[：:]?\s*/gm, "【行動】")

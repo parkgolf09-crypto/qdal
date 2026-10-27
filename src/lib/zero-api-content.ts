@@ -820,19 +820,19 @@ export function enrichZeroApiChapters(
         `### ${identity.focus}`,
         `${opening} ${directAnswer(question, evidence, domain, productId, identity.focus)}` ,
         `${sceneLead} ${relationshipView} ${check} この章では、結果の吉凶よりも負担が増える条件と力を使える条件の違いを見ます。`,
-        `### 日常での読みを深める — ${identity.focus}\n\n${deepeningFor(domain, chapterIndex, identity.focus, evidence)}`,
+        `### 日常での読みを深める\n\n${deepeningFor(domain, chapterIndex, identity.focus, evidence)}`,
         ...(productId === "saju-light" ? [
-          `### 強みを使い過ぎたときの整え方 — ${identity.focus}\n\n${lightRecoveryGuide(domain, chapterIndex, identity.focus, evidence)}`,
-          `### 実際の選択チェックリスト — ${identity.focus}\n\n${lightChoiceChecklist(chapterIndex, identity.focus)}`,
-              `### 今週の確認 — ${identity.focus}\n\n${lightWeeklyPrompt(chapterIndex, identity.focus)}`,
+          `### 強みを使い過ぎたときの整え方\n\n${lightRecoveryGuide(domain, chapterIndex, identity.focus, evidence)}`,
+          `### 実際の選択チェックリスト\n\n${lightChoiceChecklist(chapterIndex, identity.focus)}`,
+          `### 今週の確認\n\n${lightWeeklyPrompt(chapterIndex, identity.focus)}`,
           ...(productId === "saju-light" && lightFacts ? [
-            `### 実際の時期データ — ${identity.focus}\n\n${lightEngineReading(lightFacts, chapterIndex, domain, identity.focus)}`,
-            `### 専門家の見立て — ${identity.focus}\n\n${lightCounselorReading(domain, chapterIndex, identity.focus, evidence)}`,
+            `### 実際の時期データ\n\n${lightEngineReading(lightFacts, chapterIndex, domain, identity.focus)}`,
+            `### 専門家の見立て\n\n${lightCounselorReading(domain, chapterIndex, identity.focus, evidence)}`,
           ] : productId !== "saju-light" ? [
-            `### 専門家の見立て — ${identity.focus}\n\n${productEditorialReading(productId, chapterIndex, identity.focus, evidence)}`,
+            `### 専門家の見立て\n\n${productEditorialReading(productId, chapterIndex, identity.focus, evidence)}`,
           ] : []),
         ] : [
-          `### 専門家の見立て — ${identity.focus}\n\n${productEditorialReading(productId, chapterIndex, identity.focus, evidence)}`,
+          `### 専門家の見立て\n\n${productEditorialReading(productId, chapterIndex, identity.focus, evidence)}`,
         ]),
         `${actionIntroFor(chapterIndex)}${action}`,
         conclusionFor(identity.focus, chapterIndex, chapters[chapterIndex + 1]?.chapterTitle),

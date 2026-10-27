@@ -6,6 +6,7 @@ import { sanitizeForPDF } from "../lib/report-pipeline-sanitize";
 import { enrichZeroApiChapters, type ZeroApiChapter } from "../lib/zero-api-content";
 import { removeRepeatedReportProse } from "../lib/report-content-dedupe";
 import { calculateSaju, calcYearlyLuckRange } from "../engine/saju-engine";
+import { selectYongSin } from "../engine/yong-sin-calculator";
 import productQuestions from "../lib/prompts/product-question-coverage.json";
 
 type ProductId = "saju-light" | "saju-standard" | "saju-premium" | "saju-full" | "saju-compat" | "saju-wealth" | "saju-monthly" | "saju-yearly";
@@ -47,10 +48,53 @@ async function render(product: typeof products[number], chapters: ZeroApiChapter
     productName: product.title,
     templatePngPath: `/templates/${product.template}`,
     chapters: chapters.map((c) => ({ id: c.chapterId, title: sanitizeForPDF(c.chapterTitle), content: sanitizeForPDF(c.content) })),
+    meishiki: buildMeishiki(calculateSaju(1990, 6, 15, 14, "여")),
     pillarsText: "年柱: 庚午\n月柱: 壬午\n日柱: 辛亥\n時柱: 乙未",
     birthText: isCompat ? "Aさん：1990年6月15日 14時／Bさん：1992年3月8日 9時" : "1990年6月15日生まれ女性",
     orderId: `zero-api-${product.id}`,
   });
+}
+
+function buildMeishiki(saju: ReturnType<typeof calculateSaju>) {
+  const elementHan: Record<string, string> = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+  const tenGodJa: Record<string, string> = {
+    비견: "比肩", 겁재: "劫財", 식신: "食神", 상관: "傷官", 편재: "偏財", 정재: "正財",
+    편관: "偏官", 정관: "正官", 편인: "偏印", 정인: "印綬",
+  };
+  const yongSin = selectYongSin({
+    yearPillar: saju.yearPillar, monthPillar: saju.monthPillar, dayPillar: saju.dayPillar,
+    hourPillar: saju.hourPillar, gender: "여",
+  });
+  const ageNow = new Date().getFullYear() - 1990;
+  const currentLuck = saju.majorLuck.find((d) => d.startAge <= ageNow && ageNow <= d.endAge) ?? null;
+  const rows = [
+    { label: "年柱", p: saju.yearPillar, tg: saju.tenGods.yearStem, stage: saju.twelveStages.year, nayin: saju.nayin.year },
+    { label: "月柱", p: saju.monthPillar, tg: saju.tenGods.monthStem, stage: saju.twelveStages.month, nayin: saju.nayin.month },
+    { label: "日柱", p: saju.dayPillar, tg: null, stage: saju.twelveStages.day, nayin: saju.nayin.day },
+    ...(saju.hourPillar && saju.tenGods.hourStem && saju.twelveStages.hour && saju.nayin.hour
+      ? [{ label: "時柱", p: saju.hourPillar, tg: saju.tenGods.hourStem, stage: saju.twelveStages.hour, nayin: saju.nayin.hour }]
+      : []),
+  ];
+  return {
+    dayMaster: `${saju.dayMaster.han}（${elementHan[saju.dayMaster.element] ?? saju.dayMaster.element}）`,
+    // 用神은 한자만 — 엔진의 method 문자열은 한글이라 일본어 폰트에서 □로 깨진다.
+    usefulGod: elementHan[yongSin.yongSin] ?? "木",
+    pillars: rows.map((x) => ({
+      label: x.label,
+      pair: `${x.p.stem.han}${x.p.branch.han}`,
+      tenGod: x.tg ? (tenGodJa[x.tg.name] ?? x.tg.name) : "日主",
+      stage: x.stage.stage,
+      nayin: x.nayin.label,
+    })),
+    elements: (["목", "화", "토", "금", "수"] as const).map((k) => ({ kanji: elementHan[k], count: saju.elementCount[k] })),
+    currentDaeyun: currentLuck
+      ? {
+          ageRange: `${currentLuck.startAge}〜${currentLuck.endAge}歳`,
+          pillarHan: `${currentLuck.pillar.stem.han}${currentLuck.pillar.branch.han}`,
+          tenGod: tenGodJa[currentLuck.tenGod.name] ?? currentLuck.tenGod.name,
+        }
+      : null,
+  };
 }
 
 function buildLightEngineFacts() {

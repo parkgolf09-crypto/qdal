@@ -7,6 +7,7 @@ import { PDFDocument } from "pdf-lib";
 import { generateReportPdf } from "../lib/report-pdf";
 import { sanitizeForPDF } from "../lib/report-pipeline-sanitize";
 import { calculateSaju, calcYearlyLuckRange } from "../engine/saju-engine";
+import { selectYongSin } from "../engine/yong-sin-calculator";
 import type { ZeroApiChapter } from "../lib/zero-api-content";
 
 const productId = process.argv[2] ?? "saju-light";
@@ -28,9 +29,15 @@ async function main() {
   };
   const ageNow = new Date().getFullYear() - 1990;
   const currentLuck = saju.majorLuck.find((d) => d.startAge <= ageNow && ageNow <= d.endAge) ?? null;
+  // 用神은 하드코딩하지 않고 엔진이 계산한 값을 그대로 쓴다(이전에는 "—"로 비어 있었다).
+  const yongSinHan: Record<string, string> = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+  const yongSin = selectYongSin({
+    yearPillar: saju.yearPillar, monthPillar: saju.monthPillar, dayPillar: saju.dayPillar,
+    hourPillar: saju.hourPillar, gender: "여",
+  });
   const meishiki = {
     dayMaster: `${saju.dayMaster.han}（${elementHan[saju.dayMaster.element] ?? ""}）`,
-    usefulGod: "—",
+    usefulGod: yongSinHan[yongSin.yongSin] ?? "木",
     pillars: [
       { label: "年柱", p: saju.yearPillar, tg: saju.tenGods.yearStem, stage: saju.twelveStages.year, nayin: saju.nayin.year },
       { label: "月柱", p: saju.monthPillar, tg: saju.tenGods.monthStem, stage: saju.twelveStages.month, nayin: saju.nayin.month },
