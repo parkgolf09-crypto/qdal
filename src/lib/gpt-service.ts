@@ -66,6 +66,26 @@ function countAshitaKara(text: string): number {
 }
 
 /**
+ * QC: 忌神（用神を剋す五行）を増やさせる逆効果の助言を検出する。
+ *
+ * 実生成で「金が最も少ない五行 → 金色・白色・西の方角で補いましょう」という、
+ * 用神（木）の取り入れ方と正反対の開運助言が出た。データ側で禁止を明記しても
+ * GPTが従わなかったため、該当章を書き直させる（2026-10-27）。
+ */
+function unfavorableElementAdvice(text: string, giSin: string[]): string[] {
+  const verbs = "(補う|補い|取り入れ|取り入れる|増やす|増やし|引き寄せ|身につけ|高める)";
+  const hits: string[] = [];
+  for (const raw of giSin) {
+    const el = String(raw ?? "").replace(/[（(].*$/u, "").trim();
+    if (!el) continue;
+    // 金運・水分・土地・木曜のように別の語の一部である場合は助言とみなさない。
+    const re = new RegExp(`${el}(?!運|分|曜|地|造)[^。\\n]{0,24}${verbs}`, "g");
+    if (re.test(text)) hits.push(`${el}を補う助言`);
+  }
+  return hits;
+}
+
+/**
  * QC(차단) — 발행을 중단해야 하는 "사실·무결성" 오류만 담는다.
  * 고객에게 잘못된 내용/깨진 텍스트를 보내지 않기 위한 최소선.
  */
@@ -320,6 +340,11 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
       : formatSajuDataForGPT(data as SajuDataBlock)
   );
 
+  // 忌神（用神を剋す五行）— これを補わせる逆向きの開運助言を章単位で検出する。
+  const unfavorableElements: string[] = isCompat
+    ? []
+    : ((data as SajuDataBlock).yongSin?.giSin ?? []);
+
   // 챕터 결과 슬롯 — 병렬 생성 후 원래 순서로 모은다.
   const slots: (ChapterResult | null)[] = new Array(planDef.chapters.length).fill(null);
   const warnings: string[] = [];
@@ -354,11 +379,16 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
         if (tooShort(content, minChars)) reasons.push("分量不足");
         const dupes = duplicatedSentences(content);
         if (dupes.length) reasons.push(`同一文の重複（${dupes.slice(0, 2).join("・")}等）`);
+        const reverseAdvice = unfavorableElementAdvice(content, unfavorableElements);
+        if (reverseAdvice.length) {
+          reasons.push(`忌神（${unfavorableElements.join("・")}）を増やす逆効果の開運助言（${reverseAdvice.join("・")}）`);
+        }
         retryNote = normalizeSajuNotation(`【重要】前回の出力には品質問題がありました（${reasons.join("、") || "品質基準未達"}）。
 命式データの該当する干支・十神・数値・名称を本文に必ず引用し、日本語のみで、分量の目安（${chapter.wordCount}）を満たすように本章を書き直してください。
 同じ文を2回書かないこと。各段落に計算根拠1つと生活の具体例1つを入れ、章の最後に読者が次に取るべき行動を1つ書いてください。
 「固定された性格の証明ではなく」「本文に示された」「〜として照らし合わせます」を使わず、計算値から生活上の意味へ直接つないでください。
-同じ結論を言い換えて繰り返さず、この章の質問に最初の段落で答えてください。`);
+同じ結論を言い換えて繰り返さず、この章の質問に最初の段落で答えてください。${unfavorableElements.length ? `
+【開運助言の制限】補う対象は用神・喜神だけです。忌神（${unfavorableElements.join("・")}）を増やす助言（その五行の色・方角・食べ物・習慣を勧めること）は絶対に書かないでください。忌神が「最も少ない五行」でも、欠けている＝補うと解釈せず、「用神を剋す五行なので増やさず整える対象」と説明してください。` : ""}`);
       }
 
       // 章末行動提案の文型を章ごとに強制変換 — 「明日から」の濫用を構造的に防ぐ (2026-09-15)

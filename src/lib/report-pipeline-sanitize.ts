@@ -8,11 +8,98 @@ const SIMPLIFIED_TO_JP: Record<string, string> = {
 };
 
 /**
+ * 사람이 쓴 감정서처럼 읽히게 하는 후처리.
+ *
+ * GPT는 규칙으로 지시해도 같은 말버릇을 반복한다(실측: 20장에서 「でしょう」 99회,
+ * 「例えば」 57회, 「このように」 21회 — 11개 장이 자체 상한을 초과).
+ * 그래서 장마다 상한까지만 남기고, 넘은 것만 뜻이 같은 다른 표현으로 바꾼다.
+ * 문장은 삭제하지 않는다(근거·생활예시는 상품 계약상 각 장에 필요).
+ */
+
+/** 「〜でしょう」= 추측 종결. 장당 3회까지. 앞이 언어정리형이라 「と」로 이어지는 결구가 자연스럽다. */
+const HEDGE_LIMIT = 3;
+const HEDGE_ALTERNATIVES = ["と読み取れます", "ということです", "と考えられます"];
+
+/** 「例えば、」= 생활예시 도입. 장당 2회까지. 뒤에 「、」가 이미 있으므로 문구만 교체한다. */
+const EXAMPLE_LIMIT = 2;
+const EXAMPLE_ALTERNATIVES = ["具体的には", "実際の場面では", "身近なところでは"];
+
+/**
+ * 문장 첫머리(문장부호·개행 직후)에 나타나는 특정 표현의 등장 횟수를 제한하고,
+ * 상한을 넘은 것만 대체 표현으로 바꾼다.
+ */
+function capSentenceInitialPhrase(
+  text: string,
+  phrase: string,
+  limit: number,
+  alternatives: string[]
+): string {
+  let out = "";
+  let i = 0;
+  let count = 0;
+  for (;;) {
+    const at = text.indexOf(phrase, i);
+    if (at < 0) {
+      out += text.slice(i);
+      break;
+    }
+    // 문장 첫머리가 아닌 경우(예: 「〜。例えば」는 첫머리, 「〜例えばの話」는 아님)는 그대로 둔다.
+    const prev = at === 0 ? "\n" : text[at - 1];
+    const isOpener = /[。！？\n\-•・「『\s]/.test(prev);
+    count += 1;
+    if (isOpener && count > limit) {
+      const alt = alternatives[(count - limit - 1) % alternatives.length];
+      out += text.slice(i, at) + alt;
+    } else {
+      out += text.slice(i, at + phrase.length);
+    }
+    i = at + phrase.length;
+  }
+  return out;
+}
+
+/**
+ * 「〜でしょう。」の推測終止を上限までに抑える（「でしょうか」の疑問文は触らない）。
+ */
+function capHedgingEndings(text: string): string {
+  let out = "";
+  let i = 0;
+  let count = 0;
+  for (;;) {
+    const at = text.indexOf("でしょう", i);
+    if (at < 0) {
+      out += text.slice(i);
+      break;
+    }
+    const isQuestion = text[at + 4] === "か";
+    count += 1;
+    if (!isQuestion && count > HEDGE_LIMIT) {
+      const alt = HEDGE_ALTERNATIVES[(count - HEDGE_LIMIT - 1) % HEDGE_ALTERNATIVES.length];
+      out += text.slice(i, at) + alt;
+    } else {
+      out += text.slice(i, at + 4);
+    }
+    i = at + 4;
+  }
+  return out;
+}
+
+/** 사람이 쓴 글처럼 읽히게 하는 문체 후처리 묶음. */
+function soundHuman(text: string): string {
+  return capSentenceInitialPhrase(
+    capHedgingEndings(text),
+    "例えば",
+    EXAMPLE_LIMIT,
+    EXAMPLE_ALTERNATIVES
+  );
+}
+
+/**
  * Removes capture/debug leakage and normalizes typography while preserving Markdown
  * structure for the PDF renderer (headings and tables are rendered structurally later).
  */
 export function sanitizeForPDF(text: string): string {
-  return String(text ?? "")
+  return soundHuman(String(text ?? ""))
     // OS/browser capture notifications and internal tooling text.
     .replace(/스크린샤[이히]	?.*?(?:복사됨|저장됨)/g, "")
     .replace(/스크린샷[^\n]*(?:복사됨|저장됨)/g, "")

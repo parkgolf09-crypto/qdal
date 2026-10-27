@@ -204,7 +204,7 @@ function excerptForQuestion(text: string, question: string, index: number): stri
     : /仕事|職場|役割|環境/.test(question)
       ? /仕事|職場|役割|環境|用神|格局|大運|職業/
       : /恋愛|相手|人と|気持ち|連絡/.test(question)
-        ? /恋愛|相手|人間関係|気持ち|連絡|地蔵干|日支|配偶者|結婚|家族|衝突/
+        ? /恋愛|相手|人間関係|気持ち|連絡|蔵干|日支|配偶者|結婚|家族|衝突/
         : /生活|変える|健康/.test(question)
           ? /生活|健康|体質|疲れ|休息|十二運星|沐浴|病/
           : /性質|本質/.test(question)

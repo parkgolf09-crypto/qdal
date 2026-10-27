@@ -22,3 +22,6 @@ preview-pdf.html
 /preview-*.pdf
 public/preview-*.pdf
 public/zero-api-products/
+
+# PDF 검수 산출물(로컬 확인용)
+.pdfcheck/
