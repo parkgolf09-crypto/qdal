@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createKomojuSession, komojuConfigured } from "@/lib/komoju";
+import { createKomojuSession, komojuLive } from "@/lib/komoju";
 import { findProduct, isSellableProduct } from "@/lib/catalog";
 import { createOrder, generateOrderId } from "@/lib/orders";
 import { saveCustomerEmail } from "@/lib/supabase";
+import { hasPurchaseConsent } from "@/lib/consent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,9 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    if (!hasPurchaseConsent(body)) {
+      return NextResponse.json({ error: "利用規約・個人情報処理方針・返金ポリシーへの同意と、18歳以上の確認が必要です。" }, { status: 400 });
+    }
     const product = findProduct(String(body.productId ?? ""));
     if (!product || !isSellableProduct(product.id))
       return NextResponse.json({ error: "商品が見つかりません" }, { status: 404 });
@@ -30,17 +34,18 @@ export async function POST(req: NextRequest) {
 
     const origin = new URL(req.url).origin;
 
-    // ── 실결제: KOMOJU session 생성 (PayPay + 카드) ──
-    if (komojuConfigured()) {
+    // ── 실결제: KOMOJU session 생성 (컨비니·은행송금·Pay-easy·Paidy) ──
+    // sk_test 키(테스트 모드)로는 고객 결제를 열지 않는다 — live 키 전용.
+    if (komojuLive()) {
       const res = await createKomojuSession({
         amount: product.price,
         returnUrls: {
-          success: `${origin}/payment/komoju-return?order=${orderId}`,
-          cancel: `${origin}/payment/komoju-return?order=${orderId}&cancelled=1`,
+          success: `${origin}/payment/komoju-return?order=${orderId}&product=${product.id}`,
+          cancel: `${origin}/payment/komoju-return?order=${orderId}&cancelled=1&product=${product.id}`,
         },
         customerEmail: email || undefined,
         externalOrderNum: orderId,
-        // KOMOJU_PAYMENT_TYPES 미설정 시 PayPay + 카드 (lib 기본값 사용)
+        // KOMOJU_PAYMENT_TYPES 미설정 시 컨비니·은행송금·Pay-easy·Paidy (lib 기본값 사용)
         paymentTypes: process.env.KOMOJU_PAYMENT_TYPES?.split(",").map((s) => s.trim()).filter(Boolean),
       });
       if (!res.ok) {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import OpenAI from "openai";
+import { createOpenAI } from "@/lib/openai-client";
 import { OPENAI_MODEL } from "@/lib/config";
 
 export const runtime = "nodejs";
@@ -13,10 +13,16 @@ function err(msg: string, status = 400) {
 const LEVEL_TEXT: Record<string, string> = {
   free: "無料ライト — 四柱の基本構造と日干の性格を、やさしい日本語で要約（500字程度）",
   standard: "スタンダード — 四柱・十星・用神・五行を総合し、恋愛/仕事/金運の観点で詳解（1000字程度）",
-  premium: "プレミアム — 大運・歳運・神殺・格局まで含めた完全解説と、実践的な行動指針（2000字程度）",
+  premium: "プレミアム — 大運・歳運・神殺・格局まで含めた詳細解説と、実践的な行動指針（2000字程度）",
 };
 
 export async function POST(req: NextRequest) {
+  // 무료 해석 엔드포인트 — 현재 프론트에서 호출하지 않는 dead code이며,
+  // 결제 없이 GPT 토큰을 소모할 수 있는 유일한 무인증 경로라 비활성화한다.
+  // (해석문은 결제 후 /api/report-step → /api/report-finish 에서만 생성)
+  if (process.env.ENABLE_FREE_INTERPRET !== "1") {
+    return err("この機能は現在ご利用いただけません。", 403);
+  }
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return err(
@@ -39,7 +45,7 @@ export async function POST(req: NextRequest) {
       yongSin?: { summary?: string; finalSelection?: { element?: string; tenGod?: string } };
     };
 
-    const openai = new OpenAI({ apiKey });
+    const openai = createOpenAI(apiKey);
     const systemPrompt =
       "あなたは韓国伝統・四柱推命の専門鑑定士です。与えられた命式データを正確に解釈し、" +
       "希望に満ちた実用的なアドバイスを日本語で提供してください。断定しすぎず、" +

@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
 
 /**
- * robots.ts — 검색엔진 + AI 답변 엔진(AEO/GEO) 크롤러를 명시적으로 허용한다.
+ * robots.ts — 검색엔진(AEO/GEO) 크롤러를 명시적으로 허용한다.
  *
- * 2026-10-12: 생성형 검색(ChatGPT Search·Perplexity·Google AI Overview)에서
- * 사주/占い 질의에 인용되려면 AI 크롤러의 접근이 필요하다. 기본적으로 모두 허용하고,
+ * 2026-10-12: 생성형 검색(ChatGPT Search·Perplexity·Google 검색)에서
+ * 사주/占い 질의에 인용되려면 검색 크롤러의 접근이 필요하다. 기본적으로 모두 허용하고,
  * 개인정보·결제 흐름(API·result·payment)만 차단한다.
  */
 import { siteUrl } from "@/lib/site-url";

@@ -1,0 +1,17 @@
+# 로컬 검수물·샘플 산출물은 배포하지 않는다 (public/ 에 있어도 업로드 제외)
+public/preview-*.pdf
+public/preview-*.html
+public/zero-api-products
+e2e-out
+preview-*.html
+preview-*.png
+view01-*
+hangul-test.pdf
+dev.log
+*.log
+*.ps1
+public/media/*.gif
+# 전량 webp 변환(38/38, 23/23) 후 원본은 배포하지 않는다 — media-map.js 는 webp 만 노출
+public/media/*.png
+public/media/*.jpeg
+public/media/*.jpg

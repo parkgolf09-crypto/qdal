@@ -13,6 +13,7 @@ import {
 import { generateFullReport } from "@/lib/gpt-service";
 import type { CompatibilityResult } from "@/engine/compatibility-calculator";
 import { calculateFullCompatibility } from "@/engine/compatibility-calculator";
+import { isValidHour, isValidYmd } from "@/lib/date-validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,11 @@ function err(msg: string, status = 400) {
  *         targetYear?, targetMonth?, personB? }
  */
 export async function POST(req: NextRequest) {
+  // 레거시 동기 생성 라우트 — 결제 게이트가 없고 Workers CPU 제한으로 어차피 완주 불가.
+  // 무료 플랜 악용(토큰 소모·무결제 리포트) 방지를 위해 비활성화. 로컬 테스트 시에만 ENABLE_LEGACY_REPORT_API=1.
+  if (process.env.ENABLE_LEGACY_REPORT_API !== "1") {
+    return err("このエンドポイントは現在ご利用いただけません。", 403);
+  }
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return err("OPENAI_API_KEY が設定されていません。.env.local にキーを入れてください。", 503);
@@ -46,10 +52,8 @@ export async function POST(req: NextRequest) {
     const targetYear = body.targetYear ? Number(body.targetYear) : new Date().getFullYear();
     const targetMonth = body.targetMonth ? Number(body.targetMonth) : new Date().getMonth() + 1;
 
-    if (!Number.isInteger(year) || year < 1900 || year > 2100) return err("year は 1900〜2100 の整数で入力してください");
-    if (!Number.isInteger(month) || month < 1 || month > 12) return err("month は 1〜12 の整数で入力してください");
-    if (!Number.isInteger(day) || day < 1 || day > 31) return err("day は 1〜31 の整数で入力してください");
-    if (hour !== null && (!Number.isInteger(hour) || hour < 0 || hour > 23)) return err("hour は 0〜23 または null");
+    if (!isValidYmd(year, month, day)) return err("実在する生年月日を入力してください");
+    if (!isValidHour(hour)) return err("hour は 0〜23 または null");
 
     // ── 1) 사주 + 용신 + 강약 계산 ──
     const saju = calculateSaju(year, month, day, hour, gender);
@@ -87,6 +91,8 @@ export async function POST(req: NextRequest) {
       // 궁합: 두 사람 입력 필요
       const pb = body.personB as { year: number; month: number; day: number; hour: number | null; gender: "남" | "여"; userName?: string } | undefined;
       if (!pb) return err("相性鑑定には personB（相手の生年月日）が必要です");
+      if (!isValidYmd(Number(pb.year), Number(pb.month), Number(pb.day))) return err("相手の生年月日が正しくありません");
+      if (!isValidHour(pb.hour === null || pb.hour === undefined || (pb.hour as unknown) === "" ? null : Number(pb.hour))) return err("相手の出生時間が正しくありません");
       const sajuB = calculateSaju(pb.year, pb.month, pb.day, pb.hour ?? null, pb.gender === "여" ? "여" : "남");
       const genderB = pb.gender === "여" ? "여" as const : "남" as const;
       const inputA = { yearPillar: saju.yearPillar, monthPillar: saju.monthPillar, dayPillar: saju.dayPillar, hourPillar: saju.hourPillar, gender };

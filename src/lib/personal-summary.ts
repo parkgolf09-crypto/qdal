@@ -226,7 +226,7 @@ const SINSAL_GUIDE_JA: Record<string, { strength: string; caution: string; cauti
   "도화살": {
     strength: "人を惹きつける魅力と、愛される力を持つ星といわれています。",
     caution: "魅力が強い分、誤解やうわさ話がつきまといやすい面も。",
-    cautionMinor: "人気と表現力として、クラスや仲間の中で好かれる力になります。",
+    cautionMinor: "好感と表現力として、クラスや仲間の中で好かれる力になります。",
     action: "第一印象（あいさつ・身だしなみ）を整えるだけで、この星は活きやすくなります。",
   },
   "역마살": {
@@ -254,7 +254,7 @@ const SINSAL_GUIDE_JA: Record<string, { strength: string; caution: string; cauti
     action: "「まず聞く」を意識するだけで、指導力が信頼に変わります。",
   },
   "천을귀인": {
-    strength: "どん底のときに必ず助けが現れるといわれる、最大の貴人運の星です。",
+    strength: "困難なときに助けが現れやすいといわれる、貴人運の星です。",
     caution: "助けを当てにしすぎて、自分の行動を後回しにしないこと。",
     cautionMinor: "困ったときに助けてくれる大人がいる、安心の星です。",
     action: "困ったら早めに相談。人に頼ることを覚えると、この星はさらに強く働きます。",
@@ -284,9 +284,9 @@ const SINSAL_GUIDE_JA: Record<string, { strength: string; caution: string; cauti
     action: "生活環境（部屋・持ち物・移動手段）を少しずつ整えると、運が安定していきます。",
   },
   "홍염살": {
-    strength: "華やかな魅力と人気を呼ぶ星で、表現の場面で輝きやすいです。",
+    strength: "華やかな魅力を発揮しやすい星で、表現の場面で輝きやすいです。",
     caution: "魅力が人間関係のもつれにつながることも。",
-    cautionMinor: "人気と表現力として、趣味や発表の場で輝きます。",
+    cautionMinor: "好感と表現力として、趣味や発表の場で輝きます。",
     action: "魅力を「仕事・趣味・発信」に活かすと、恋愛以外の面でも開きます。",
   },
 };

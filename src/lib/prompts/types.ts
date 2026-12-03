@@ -198,6 +198,30 @@ export interface ReportResult {
    * 사실·정합성 오류가 아니면 리포트를 중단하지 않고 경고만 기록한다.
    */
   warnings?: string[];
+  /** 슬라이스 모드: 이번 호출에서 생성된 챕터 범위와 다음 슬라이스 상태 */
+  sliceResult?: ReportSliceResult;
+}
+
+/** 분할 생성 입력 상태 — 클라이언트가 다음 슬라이스 요청에 그대로 돌려보낸다 */
+export interface ReportSliceState {
+  /** 다음에 생성할 챕터 인덱스 (0-based) */
+  startIndex: number;
+  /** 직전 배치의 요약 — 챕터 간 연속성 유지용 */
+  priorSummary: string;
+  /** 「明日から」사용 횟수 누적 (전체 리포트 3회 제한) */
+  ashitaKaraUsed: number;
+  /** 이번 호출에서 생성할 최대 챕터 수 */
+  maxChapters: number;
+}
+
+/** 분할 생성 결과 상태 */
+export interface ReportSliceResult {
+  /** 다음에 생성할 챕터 인덱스 */
+  startIndex: number;
+  /** 전체 챕터 생성 완료 여부 */
+  done: boolean;
+  priorSummary: string;
+  ashitaKaraUsed: number;
 }
 
 /** gpt-service 입력 */
@@ -209,4 +233,6 @@ export interface GenerateReportInput {
   data: SajuDataBlock | CompatDataBlock;
   userName?: string;
   onProgress?: (done: number, total: number, title: string) => void;
+  /** 분할 생성 모드 — 지정 시 startIndex부터 maxChapters개만 생성하고 sliceResult 반환 */
+  slice?: ReportSliceState;
 }

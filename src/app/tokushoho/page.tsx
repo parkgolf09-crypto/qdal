@@ -6,6 +6,8 @@ export const metadata = {
   description: "特定商取引法に基づく表記",
 };
 
+export const dynamic = "force-dynamic";
+
 export default function TokushohoPage() {
   return <LegalPage title="特定商取引法に基づく表記" sections={TOKUSHOHO} />;
 }

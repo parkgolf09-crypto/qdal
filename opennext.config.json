@@ -1,0 +1,7 @@
+{
+  "projectName": "sajujp-site",
+  "framework": "nextjs",
+  "openNext": {
+    "configPath": "./next.config.mjs"
+  }
+}

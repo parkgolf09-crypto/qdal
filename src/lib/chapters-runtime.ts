@@ -8,7 +8,7 @@
  *  3) 누락 시 "데이터를 인용하세요" 지시를 붙여 1회 재요청 (best-of-2)
  *  4) 한국어(한글)가 섞이면 일본어 재요청 1회 — 일본 고객 서비스이므로 일본어만 노출
  */
-import OpenAI from "openai";
+import { createOpenAI } from "@/lib/openai-client";
 import { SYSTEM_PROMPT, PRODUCT_CONTEXT, type ChapterDef, type ProductTier } from "./chapters";
 
 export interface GeneratedChapter {
@@ -24,7 +24,7 @@ export interface SajuJsonInput {
   tier: ProductTier;
 }
 
-const openaiClient = (apiKey: string) => new OpenAI({ apiKey });
+const openaiClient = (apiKey: string) => createOpenAI(apiKey);
 
 function model(): string {
   return process.env.OPENAI_MODEL || "gpt-4o-mini";

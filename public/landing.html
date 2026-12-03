@@ -3,176 +3,227 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>四柱推命◆ほしよみ堂の占い - 四柱推命、タロット、相性</title>
-<meta name="description" content="韓国伝統・四柱推命の本格鑑定。生年月日から命式を計算し、恋愛・相性・仕事・金運・一生運を日本語レポート（PDF）で完全解説。四柱推命エンジンの命式計算と鑑定文を、決済後すぐにメールでお届けします。">
+<title>四柱推命◆ほしよみ堂の占い - 四柱推命、相性、運勢</title>
+<meta name="description" content="韓国伝統・四柱推命の本格鑑定。生年月日から命式を計算し、恋愛・相性・仕事・金運・人生の流れを日本語レポート（PDF）で詳しく解説。四柱推命エンジンの命式計算と鑑定文を、決済後すぐにメールでお届けします。">
 <meta name="keywords" content="四柱推命,占い,鑑定,相性診断,恋愛占い,金運,大運,神殺,命式,韓国占い,サジュ">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <link rel="canonical" href="/">
+<link rel="preload" as="image" href="/media/mi12065.sm.webp" fetchpriority="high">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:site_name" content="四柱推命◆ほしよみ堂の占い">
-<meta property="og:title" content="四柱推命◆ほしよみ堂の占い - 四柱推命、タロット、相性">
-<meta property="og:description" content="韓国伝統・四柱推命の本格鑑定。恋愛・相性・仕事・金運・一生運を日本語レポート（PDF）で完全解説。">
+<meta property="og:title" content="四柱推命◆ほしよみ堂の占い - 四柱推命、相性、運勢">
+<meta property="og:description" content="韓国伝統・四柱推命の本格鑑定。恋愛・相性・仕事・金運・人生の流れを日本語レポート（PDF）で詳しく解説。">
 <meta property="og:url" content="/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="四柱推命◆ほしよみ堂の占い">
-<meta name="twitter:description" content="韓国伝統・四柱推命の本格鑑定。恋愛・相性・仕事・金運・一生運を日本語レポートで完全解説。">
-<link rel="preconnect" href="https://cdn.jsdelivr.net">
-<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+<meta name="twitter:description" content="韓国伝統・四柱推命の本格鑑定。恋愛・相性・仕事・金運・人生の流れを日本語レポートで詳しく解説。">
+<meta name="theme-color" content="#F7F4EE">
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif;background:#fff;color:#111;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;max-width:480px;margin:0 auto;min-height:100dvh;overflow-x:hidden}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+
+/* 和紙・墨・朱印だけで組む。色は朱印 1 色に集約する。 */
+:root{
+  --paper:#F7F4EE;
+  --paper-2:#EFE9DF;
+  --surface:#FDFBF7;
+  --raise:#F1EBE1;
+  --ink:#1F1B16;
+  --ink-2:#5E554A;
+  --ink-3:#7B7266;
+  --line:rgba(31,27,22,.10);
+  --line-strong:rgba(31,27,22,.18);
+  --seal:#A6372C;
+  --ok:#2F6B45;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --sans:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",Meiryo,system-ui,-apple-system,sans-serif;
+  --serif:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;
+}
+html{background:var(--paper-2);-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);font-size:14px;line-height:1.65;-webkit-font-smoothing:antialiased;max-width:480px;margin:0 auto;min-height:100dvh;overflow-x:hidden}
+@media (min-width:560px){body{box-shadow:0 0 0 1px var(--line)}}
 a{color:inherit;text-decoration:none}
-button{border:none;background:none;cursor:pointer;font-family:inherit}
-.hdr{position:fixed;top:0;left:0;right:0;z-index:50;height:60px;background:#fff;max-width:480px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
-.hdr-logo{font-size:16px;font-weight:800;letter-spacing:-0.03em;color:#111;cursor:pointer}
-.hdr-back{width:28px;height:28px;display:none;align-items:center;justify-content:center;color:#111;cursor:pointer}
+button{border:none;background:none;cursor:pointer;font-family:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--seal);outline-offset:2px}
+
+/* ── ヘッダー ── */
+.hdr{position:fixed;top:0;left:0;right:0;z-index:50;height:60px;background:var(--paper);border-bottom:1px solid var(--line);max-width:480px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.hdr-logo{font-family:var(--serif);font-size:14px;font-weight:500;letter-spacing:.02em;color:var(--ink);cursor:pointer}
+.hdr-back{width:28px;height:28px;display:none;align-items:center;justify-content:center;color:var(--ink);cursor:pointer}
 .hdr-back.on{display:flex}
 .hdr-acts{display:flex;gap:12px}
-.hdr-ic{width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:#111}
-.dm{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.4);opacity:0;pointer-events:none;transition:opacity .3s}
+.hdr-ic{width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
+
+/* ── ドロワー ── */
+.dm{position:fixed;inset:0;z-index:70;background:rgba(24,20,16,.42);opacity:0;pointer-events:none;transition:opacity .18s var(--ease)}
 .dm.on{opacity:1;pointer-events:auto}
-.dw{position:fixed;top:0;bottom:0;left:0;z-index:80;width:300px;max-width:80vw;background:#fff;transform:translateX(-100%);transition:transform .3s ease;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dw{position:fixed;top:0;bottom:0;left:0;z-index:80;width:300px;max-width:80vw;background:var(--paper);border-right:1px solid var(--line);transform:translateX(-100%);transition:transform .22s var(--ease);overflow-y:auto;-webkit-overflow-scrolling:touch}
 .dw.on{transform:translateX(0)}
-.dw-hd{display:flex;align-items:center;justify-content:space-between;padding:20px;border-bottom:1px solid #F0F0F0}
-.dw-brand{font-size:15px;font-weight:800}
+.dw-hd{display:flex;align-items:center;justify-content:space-between;padding:20px;border-bottom:1px solid var(--line)}
+.dw-brand{font-family:var(--serif);font-size:14px;letter-spacing:.02em}
 .dw-close{width:28px;height:28px;display:flex;align-items:center;justify-content:center}
-.dw-close svg{width:20px;height:20px}
+.dw-close svg{width:18px;height:18px}
 .dw-list{padding:8px 0}
-.dw-item{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;font-size:15px;font-weight:600;color:#111;cursor:pointer;transition:background .15s}
-.dw-item:hover{background:#F7F7F7}
-.dw-item .arr{width:16px;height:16px;transition:transform .2s;color:#A1A1A1}
+.dw-item{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:12px 20px;font-size:14px;font-weight:500;color:var(--ink);cursor:pointer;transition:background .16s var(--ease)}
+.dw-item:hover{background:var(--paper-2)}
+.dw-item .arr{width:16px;height:16px;transition:transform .16s var(--ease);color:var(--ink-3)}
 .dw-item.open .arr{transform:rotate(90deg)}
-.dw-sub{display:none;padding:0;background:#FAFAFA}
+.dw-sub{display:none;padding:0;background:var(--paper-2)}
 .dw-sub.on{display:block}
-.dw-si{padding:12px 20px 12px 40px;font-size:14px;font-weight:500;color:#555;cursor:pointer;transition:background .15s}
-.dw-si:hover{background:#F0F0F0}
-.dw-div{height:1px;background:#F0F0F0;margin:4px 0}
-.mtabs{position:sticky;top:60px;z-index:40;background:#fff;box-shadow:0 8px 8px rgba(0,0,0,0.08);display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 16px}
+.dw-si{padding:12px 20px 12px 40px;font-size:13.5px;color:var(--ink-2);cursor:pointer;transition:background .16s var(--ease)}
+.dw-si:hover{background:var(--raise)}
+.dw-div{height:1px;background:var(--line);margin:4px 0}
+
+/* ── タブ ── */
+.mtabs{position:sticky;top:60px;z-index:40;background:var(--paper);border-bottom:1px solid var(--line);display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 16px}
 .mtabs::-webkit-scrollbar{display:none}
-.mtab{flex-shrink:0;padding:14px 14px 16px;font-size:15px;font-weight:500;color:#A1A1A1;position:relative;white-space:nowrap;cursor:pointer;transition:color .2s}
-.mtab.on{color:#111;font-weight:700}
-.mtab.on::after{content:'';position:absolute;bottom:0;left:14px;right:14px;height:2px;background:#111}
-.stabs{display:none;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:12px 20px;gap:8px;border-bottom:1px solid #F0F0F0;background:#fff}
+.mtab{flex-shrink:0;padding:14px 14px 16px;font-size:14px;color:var(--ink-3);position:relative;white-space:nowrap;cursor:pointer;transition:color .16s var(--ease)}
+.mtab.on{color:var(--ink)}
+.mtab.on::after{content:'';position:absolute;bottom:0;left:14px;right:14px;height:1px;background:var(--ink)}
+.stabs{display:none;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:12px 20px;gap:8px;border-bottom:1px solid var(--line);background:var(--paper)}
 .stabs.on{display:flex}
 .stabs::-webkit-scrollbar{display:none}
-.stab{flex-shrink:0;padding:8px 14px;font-size:13px;font-weight:500;border:1px solid #E1E1E1;border-radius:20px;color:#666;cursor:pointer;transition:all .2s;white-space:nowrap}
-.stab.on{background:#111;color:#fff;border-color:#111}
+.stab{flex-shrink:0;padding:7px 13px;font-size:12.5px;border:1px solid var(--line-strong);border-radius:6px;color:var(--ink-2);cursor:pointer;transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease);white-space:nowrap}
+.stab.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .bdy{margin-top:60px;margin-bottom:80px;padding-top:24px}
+
+/* ── ヒーロー ── */
 .sw-box{position:relative;overflow:hidden}
-.sw-track{display:flex;transition:transform .55s cubic-bezier(.22,.61,.36,1);will-change:transform}
-.sw-item{flex-shrink:0;width:calc(100% - 32px);margin:0 16px;border-radius:16px;overflow:hidden;transition:transform .5s,opacity .5s;transform:scale(0.9);opacity:0.4;position:relative;background:#111}
+.sw-track{display:flex;transition:transform .45s var(--ease);will-change:transform}
+.sw-item{flex-shrink:0;width:calc(100% - 32px);margin:0 16px;border-radius:14px;overflow:hidden;border:1px solid var(--line);transition:transform .4s var(--ease),opacity .4s var(--ease);transform:scale(.94);opacity:.5;position:relative;background:var(--raise)}
 .sw-item.on{transform:scale(1);opacity:1;z-index:2}
-.sw-item.pr{transform:translateX(-15%) scale(0.88);opacity:0.5;z-index:1}
-.sw-item.nx{transform:translateX(15%) scale(0.88);opacity:0.5;z-index:1}
-.sw-media{width:100%;height:541px;object-fit:cover;display:block}
-.sw-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.45),transparent 45%);pointer-events:none}
-.sw-cap{position:absolute;left:18px;bottom:14px;color:#fff;font-size:15px;font-weight:700;letter-spacing:-0.02em;text-shadow:0 1px 6px rgba(0,0,0,0.5);z-index:4}
-.sw-item::after{content:"";position:absolute;inset:0;background:rgba(10,10,14,0);transition:background .5s;pointer-events:none;z-index:3}
-.sw-item:not(.on)::after{background:rgba(10,10,14,0.52)}
-.sw-dots{display:flex;justify-content:center;gap:6px;padding:14px 0}
-.sw-dot{width:10px;height:10px;border-radius:50%;background:#E1E1E1;border:none;cursor:pointer;transition:all .3s}
-.sw-dot.on{background:#111;width:22px;border-radius:5px}
-.s-hd{display:flex;align-items:flex-end;justify-content:space-between;padding:0 20px;margin-bottom:14px}
-.s-tt{font-size:20px;font-weight:700;letter-spacing:-0.025em}
-.s-more{font-size:13px;color:#A1A1A1;cursor:pointer}
-.rv-wrap{overflow:hidden;padding:0 20px;position:relative}
-.rv-wrap::before,.rv-wrap::after{content:'';position:absolute;top:0;bottom:0;width:40px;z-index:2;pointer-events:none}
-.rv-wrap::before{left:0;background:linear-gradient(to right,#fff,transparent)}
-.rv-wrap::after{right:0;background:linear-gradient(to left,#fff,transparent)}
-.rv-track{display:flex;gap:12px;animation:rvScroll 100s linear infinite;width:max-content}
-.rv-track:hover{animation-play-state:paused}
-@keyframes rvScroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
-.rv-card{flex-shrink:0;width:260px;padding:16px;background:#FAFAFA;border-radius:12px;border:1px solid #F0F0F0}
-.rv-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.rv-av{width:36px;height:36px;border-radius:50%;background:#F0F0F0;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#888}
-.rv-name{font-size:13px;font-weight:600}
-.rv-date{font-size:11px;color:#A1A1A1}
-.rv-stars{font-size:11px;color:#F5C518;letter-spacing:1px;margin-bottom:8px}
-.rv-text{font-size:12px;color:#555;line-height:1.6}
+.sw-item.pr{transform:translateX(-12%) scale(.92);opacity:.6;z-index:1}
+.sw-item.nx{transform:translateX(12%) scale(.92);opacity:.6;z-index:1}
+.sw-media{width:100%;height:520px;object-fit:cover;display:block}
+.sw-shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(23,19,15,.72),rgba(23,19,15,0) 52%);pointer-events:none}
+.sw-cap{position:absolute;left:18px;right:18px;bottom:16px;color:#FFFDF7;font-family:var(--serif);font-size:16px;line-height:1.55;letter-spacing:.01em;z-index:4}
+.sw-item::after{content:"";position:absolute;inset:0;background:rgba(23,19,15,0);transition:background .4s var(--ease);pointer-events:none;z-index:3}
+.sw-item:not(.on)::after{background:rgba(23,19,15,.42)}
+.sw-dots{display:flex;justify-content:center;align-items:center;gap:6px;padding:14px 0}
+.sw-dot{width:6px;height:6px;border-radius:3px;background:var(--line-strong);border:none;cursor:pointer;transition:width .2s var(--ease),background .2s var(--ease)}
+.sw-dot.on{background:var(--ink);width:18px}
+
+/* ── セクション見出し ── */
+.s-hd{display:flex;align-items:baseline;justify-content:space-between;padding:0 20px;margin-bottom:12px}
+.s-tt{font-family:var(--serif);font-size:18px;font-weight:500;letter-spacing:.01em;line-height:1.5}
+.s-more{font-size:12px;color:var(--ink-3);cursor:pointer}
+
+.rv-text{font-size:12px;color:var(--ink-2);line-height:1.75}
+
+/* ── カードグリッド ── */
 .pg-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 20px}
 .pg-scroll::-webkit-scrollbar{display:none}
 .pg{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);gap:12px;width:max-content;padding-right:20px}
-.pc{width:180px;padding:4px;cursor:pointer}
-.pc-img{width:180px;height:100px;border-radius:8px;overflow:hidden;position:relative;background:#111}
+.pc{width:180px;cursor:pointer}
+.pc-img{width:180px;height:100px;border-radius:8px;overflow:hidden;position:relative;background:var(--raise);border:1px solid var(--line)}
 .pc-img .pc-bg{width:100%;height:100%;object-fit:cover;display:block;position:absolute;inset:0}
-.pc-img .pc-b{position:absolute;top:6px;left:6px;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:rgba(0,0,0,0.55);color:#fff;z-index:2}
-.pc-t{margin-top:6px;font-size:13px;font-weight:600;letter-spacing:-0.025em;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pc-img .pc-b{position:absolute;top:6px;left:6px;font-size:10px;font-weight:500;letter-spacing:.03em;padding:2px 6px;border-radius:3px;background:rgba(247,244,238,.94);color:var(--ink);border:1px solid var(--line);z-index:2}
+.pc-t{margin-top:8px;font-size:12.5px;font-weight:500;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px}
 .fc{cursor:pointer}
-.fc-img{width:100%;aspect-ratio:1.8;border-radius:10px;overflow:hidden;position:relative;background:#111}
+.fc-img{width:100%;aspect-ratio:1.8;border-radius:8px;overflow:hidden;position:relative;background:var(--raise);border:1px solid var(--line)}
 .fc-img .fc-bg{width:100%;height:100%;object-fit:cover;display:block;position:absolute;inset:0}
-.fc-img .fc-b{position:absolute;top:6px;left:6px;font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:rgba(0,0,0,0.55);color:#fff;z-index:2}
-.fc-t{margin-top:8px;font-size:13px;font-weight:600;letter-spacing:-0.025em;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.fc-d{margin-top:4px;font-size:11px;color:#888;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fc-img .fc-b{position:absolute;top:6px;left:6px;font-size:10px;font-weight:500;letter-spacing:.03em;padding:2px 6px;border-radius:3px;background:rgba(247,244,238,.94);color:var(--ink);border:1px solid var(--line);z-index:2}
+.fc-t{margin-top:8px;font-size:12.5px;font-weight:500;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fc-d{margin-top:4px;font-size:11px;color:var(--ink-3);line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ── 無料お試し ── */
 .sv-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 20px}
 .sv-scroll::-webkit-scrollbar{display:none}
 .sv-g{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);gap:12px;width:max-content;padding-right:20px}
-.sv{display:flex;align-items:center;width:288px;height:64px;cursor:pointer}
-.sv-ic{width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;margin-right:6px;flex-shrink:0;background:#F0F0F0;border-radius:6px;color:#666}
-.sv-nm{font-size:14px;font-weight:500}
-.mg{display:flex;flex-direction:column;gap:12px;padding:0 20px}
+.sv{display:flex;align-items:center;width:288px;height:56px;cursor:pointer}
+.sv-ic{width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:12px;margin-right:10px;flex-shrink:0;border:1px solid var(--line);border-radius:4px;color:var(--ink-2)}
+.sv-nm{font-size:13.5px}
+
+/* ── マガジン ── */
+.mg{display:flex;flex-direction:column;gap:14px;padding:0 20px}
 .mg-it{display:flex;align-items:center;gap:12px}
-.mg-th{width:72px;height:48px;border-radius:6px;background:#F0F0F0;flex-shrink:0;overflow:hidden;position:relative}
+.mg-th{width:72px;height:48px;border-radius:6px;background:var(--raise);flex-shrink:0;overflow:hidden;position:relative;border:1px solid var(--line)}
 .mg-th img,.mg-th video{width:100%;height:100%;object-fit:cover;display:block}
-.mg-tt{font-size:13px;font-weight:500;line-height:1.4}
-.bn{position:fixed;bottom:0;left:0;right:0;z-index:50;max-width:480px;margin:0 auto;background:rgba(255,255,255,0.92);backdrop-filter:blur(8px);box-shadow:0 -4px 8px rgba(0,0,0,0.05)}
-.bn-in{display:flex;padding:10px 20px 14px}
-.bn-i{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:#A1A1A1;font-size:10px;font-weight:500;padding:6px 0}
-.bn-i.on{color:#111}
-.bn-i svg{width:22px;height:22px}
+.mg-tt{font-size:13px;line-height:1.6}
+
+/* ── ボトムナビ ── */
+.bn{position:fixed;bottom:0;left:0;right:0;z-index:50;max-width:480px;margin:0 auto;background:var(--paper);border-top:1px solid var(--line)}
+.bn-in{display:flex;padding:8px 16px 12px}
+.bn-i{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink-3);font-size:10px;padding:6px 0}
+.bn-i.on{color:var(--ink)}
+.bn-i svg{width:20px;height:20px}
+
+/* ── モーダル ── */
 .ad{position:fixed;inset:0;z-index:60;max-width:480px;margin:0 auto;display:none}
 .ad.on{display:flex;align-items:flex-end;justify-content:center}
-.ad-mask{position:absolute;inset:0;background:rgba(0,0,0,0.5)}
-.ad-box{position:relative;z-index:1;width:100%;background:#fff;border-radius:16px 16px 0 0;overflow:hidden;animation:slideUp .3s ease}
-.ad-sl{width:100%;aspect-ratio:16/9;display:none;align-items:center;justify-content:center;position:relative;overflow:hidden;background:#111}
+.ad-mask{position:absolute;inset:0;background:rgba(24,20,16,.5)}
+.ad-box{position:relative;z-index:1;width:100%;background:var(--paper);border-top:1px solid var(--line);border-radius:16px 16px 0 0;overflow:hidden;animation:slideUp .24s var(--ease)}
+.ad-sl{width:100%;aspect-ratio:16/9;display:none;align-items:center;justify-content:center;position:relative;overflow:hidden;background:var(--raise)}
 .ad-sl.on{display:flex}
 .ad-sl video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ad-sl span{position:relative;z-index:1;color:rgba(255,255,255,0.95);font-size:16px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,0.6)}
-.ad-ft{display:flex;align-items:center;justify-content:space-between;padding:8px 20px 14px}
-.ad-n{font-size:14px;color:#111}
+.ad-sl span{position:relative;z-index:1;color:#FFFDF7;font-family:var(--serif);font-size:15px;padding:0 16px;text-align:center}
+.ad-ft{display:flex;align-items:center;justify-content:space-between;padding:10px 20px 16px}
+.ad-n{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .ad-btns{display:flex;gap:12px}
-.ad-btn{padding:12px;font-size:14px;font-weight:600}
-.ad-btn.g{color:#A1A1A1}
-.ad-btn.d{color:#111}
-.ft{background:#F7F9FA;padding:40px 16px 96px;max-width:480px;margin:0 auto}
-.ft-b{text-align:center;font-size:16px;font-weight:800;margin-bottom:28px}
-.ft-i{display:flex;flex-direction:column;align-items:center;gap:12px;font-size:10px;color:#A1A1A1;line-height:1}
-.ft-i strong{font-weight:600}
-.ft-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
-.ft-d{width:1px;height:12px;border-left:1px solid #E1E1E1}
-.ft-l{display:flex;justify-content:center;gap:12px;margin-top:32px;font-size:12px;font-weight:600;color:#757575}
+.ad-btn{padding:10px;font-size:13px}
+.ad-btn.g{color:var(--ink-3)}
+.ad-btn.d{color:var(--ink)}
+
+/* ── フッター ── */
+.ft{background:var(--paper);border-top:1px solid var(--line);padding:36px 20px 96px;max-width:480px;margin:0 auto}
+.ft-b{text-align:center;font-family:var(--serif);font-size:15px;letter-spacing:.02em;margin-bottom:24px}
+.ft-i{display:flex;flex-direction:column;align-items:center;gap:10px;font-size:11px;color:var(--ink-3);line-height:1.7}
+.ft-i strong{font-weight:500;color:var(--ink-2)}
+.ft-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.ft-d{width:1px;height:12px;border-left:1px solid var(--line)}
+.ft-l{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-2)}
 .ft-l a{cursor:pointer}
-.ft-c{text-align:center;font-size:12px;color:#757575;margin-top:8px}
+.ft-c{text-align:center;font-size:11px;color:var(--ink-3);margin-top:10px}
 .pnl{display:none}
 .pnl.on{display:block}
-.sd{margin-top:28px}
-.sub-page{display:none;padding:20px;max-width:480px;margin:0 auto}
+.sd{margin-top:32px}
+
+/* ── 下層ページ（料金・規約） ── */
+.sub-page{display:none;padding:28px 20px 64px;max-width:480px;margin:0 auto}
 .sub-page.on{display:block}
-.sub-page h1{font-size:24px;font-weight:800;margin-bottom:32px}
-.sub-page h2{font-size:16px;font-weight:700;margin:28px 0 8px}
-.sub-page p,.sub-page li{font-size:14px;color:#333;line-height:1.8}
+.sub-page h1{font-family:var(--serif);font-size:24px;font-weight:500;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.sub-page h2{font-family:var(--serif);font-size:16px;font-weight:500;margin:24px 0 6px}
+.sub-page p,.sub-page li{font-size:13px;color:var(--ink-2);line-height:1.95}
 .sub-page ul{padding-left:18px;margin:8px 0}
-.sub-page .updated{margin-top:40px;color:#888;font-size:13px}
-.price-banner{background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:14px;padding:20px;margin-bottom:24px;color:#fff;text-align:center}
-.price-banner h2{font-size:17px;font-weight:700;line-height:1.5;margin-bottom:8px}
-.price-banner p{font-size:12px;color:rgba(255,255,255,0.7);line-height:1.6}
-.price-banner .highlight{color:#FFD700;font-weight:700}
-.price-card{border:1px solid #E1E1E1;border-radius:14px;padding:20px;margin-bottom:16px;position:relative;overflow:hidden}
-.price-card .pcv{position:absolute;top:0;left:0;right:0;height:110px;object-fit:cover;width:100%;opacity:0.9}
-.price-card .pshade{position:absolute;top:0;left:0;right:0;height:110px;background:linear-gradient(to bottom,rgba(0,0,0,0.15),#fff)}
-.price-card .pbody{position:relative;padding-top:96px}
-.price-card .badge{position:absolute;top:-10px;right:16px;background:#E53935;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:10px;z-index:2}
-.price-card h3{font-size:18px;font-weight:700;margin:0}
-.price-card .desc{font-size:13px;color:#666;margin:6px 0 4px}
-.price-card .hook{font-size:12px;color:#E53935;font-weight:600;margin-bottom:12px}
-.price-card .old-price{font-size:14px;color:#bbb;text-decoration:line-through}
-.price-card .new-price{font-size:28px;font-weight:800;margin-left:10px}
-.price-card .discount{font-size:13px;color:#E53935;margin-left:8px;font-weight:600}
-.price-card .usd{font-size:12px;color:#888;margin-top:4px}
-.price-card ul{margin:12px 0 0;padding-left:18px;font-size:13px;color:#555;line-height:2}
-.price-card .select-btn{display:block;text-align:center;margin-top:16px;padding:14px;background:#111;color:#fff;border-radius:10px;font-weight:600;font-size:14px;cursor:pointer}
+.sub-page .updated{margin-top:36px;color:var(--ink-3);font-size:12px}
+.price-banner{background:var(--surface);border:1px solid var(--line-strong);border-radius:14px;padding:20px;margin-bottom:24px}
+.price-banner h2{font-family:var(--serif);font-size:18px;font-weight:500;line-height:1.6;margin:0 0 10px}
+.price-banner p{font-size:12.5px;color:var(--ink-2);line-height:1.95;margin:0}
+.price-banner .highlight{color:var(--seal)}
+.price-card{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;position:relative;overflow:hidden;background:var(--surface)}
+.price-card .pcv{position:absolute;top:0;left:0;right:0;height:96px;object-fit:cover;width:100%}
+.price-card .pshade{position:absolute;top:0;left:0;right:0;height:96px;background:linear-gradient(to bottom,rgba(253,251,247,0),var(--surface) 78%)}
+.price-card .pbody{position:relative;padding-top:84px}
+.price-card .badge{display:inline-block;background:var(--paper-2);color:var(--ink-2);border:1px solid var(--line);font-size:10px;letter-spacing:.03em;padding:2px 7px;border-radius:3px;margin-bottom:8px}
+.price-card h3{font-family:var(--serif);font-size:18px;font-weight:500;margin:0;line-height:1.5}
+.price-card .desc{font-size:12.5px;color:var(--ink-3);margin:4px 0 2px}
+.price-card .hook{font-size:12px;color:var(--ink-2);line-height:1.75;margin:6px 0 10px}
+.price-card .old-price{font-size:12.5px;color:var(--ink-3);text-decoration:line-through}
+.price-card .new-price{font-family:var(--serif);font-size:26px;font-variant-numeric:tabular-nums;margin-left:10px}
+.price-card .discount{font-size:11.5px;color:var(--seal);margin-left:8px}
+.price-card .usd{font-size:11px;color:var(--ink-3);margin-top:2px}
+.price-card ul{margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--line);list-style:none}
+.price-card li{position:relative;padding-left:14px;font-size:12.5px;color:var(--ink-2);line-height:1.85}
+.price-card li::before{content:"";position:absolute;left:0;top:.82em;width:4px;height:1px;background:var(--ink-3)}
+.price-card .select-btn{display:block;text-align:center;margin-top:14px;padding:13px;background:var(--ink);color:var(--paper);border-radius:10px;font-size:13.5px;font-weight:500;cursor:pointer}
+
+/* ── FAQ ── */
+.faq{padding:28px 20px 8px;margin-top:28px;border-top:1px solid var(--line)}
+.faq-h{font-family:var(--serif);font-size:18px;font-weight:500;margin-bottom:10px}
+.faq details{border-bottom:1px solid var(--line);padding:12px 0}
+.faq summary{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:500;color:var(--ink);cursor:pointer;list-style:none;line-height:1.7}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";color:var(--ink-3);font-size:13px;line-height:1.6}
+.faq details[open] summary::after{content:"−"}
+.faq p{font-size:13px;color:var(--ink-2);line-height:1.95;margin-top:8px}
+.faq a{text-decoration:underline}
+
 @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){
+  .sw-track,.sw-item,.sw-dot,.dm,.dw{transition-duration:0s}
+  .ad-box{animation:none}
+}
 </style>
 </head>
 <body>
@@ -192,24 +243,18 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
       <div class="dw-si" onclick="dwN('saju','sl')">恋愛</div>
       <div class="dw-si" onclick="dwN('saju','sg')">相性</div>
       <div class="dw-si" onclick="dwN('saju','sm')">金運</div>
-      <div class="dw-si" onclick="dwN('saju','sp')">一生</div>
+      <div class="dw-si" onclick="dwN('saju','sp')">人生</div>
       <div class="dw-si" onclick="dwN('saju','sy')">今年</div>
     </div>
     <div class="dw-div"></div>
-    <div class="dw-item" onclick="dwT('dt',this)"><span>タロット</span><svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
-    <div class="dw-sub" id="dt">
-      <div class="dw-si" onclick="dwN('tarot','ta')">すべて</div>
-      <div class="dw-si" onclick="dwN('tarot','td')">今日のタロ</div>
-      <div class="dw-si" onclick="dwN('tarot','tl')">恋愛タロ</div>
-      <div class="dw-si" onclick="dwN('tarot','ts')">神占</div>
-    </div>
+    <div class="dw-item" onclick="dwN('free')">簡易チェック</div>
     <div class="dw-div"></div>
-    <div class="dw-item" onclick="dwN('free')">無料お試し</div>
-    <div class="dw-div"></div>
-    <div class="dw-item" onclick="goPage('pricing')" style="font-weight:500;font-size:13px;color:#888">料金プラン</div>
-    <div class="dw-item" onclick="goPage('terms')" style="font-weight:500;font-size:13px;color:#888">利用規約</div>
-    <div class="dw-item" onclick="goPage('privacy')" style="font-weight:500;font-size:13px;color:#888">個人情報処理方針</div>
-    <div class="dw-item" onclick="goPage('refunds')" style="font-weight:500;font-size:13px;color:#888">返金ポリシー</div>
+    <div class="dw-item" onclick="goPage('pricing')" style="font-weight:400;font-size:12.5px;color:var(--ink-3)">料金プラン</div>
+    <div class="dw-item" onclick="goPage('terms')" style="font-weight:400;font-size:12.5px;color:var(--ink-3)">利用規約</div>
+    <div class="dw-item" onclick="goPage('privacy')" style="font-weight:400;font-size:12.5px;color:var(--ink-3)">個人情報処理方針</div>
+    <div class="dw-item" onclick="goPage('refunds')" style="font-weight:400;font-size:12.5px;color:var(--ink-3)">返金ポリシー</div>
+    <div class="dw-item" onclick="goPage('tokushoho')" style="font-weight:400;font-size:12.5px;color:var(--ink-3)">特定商取引法表記</div>
+    <div class="dw-item" onclick="goPage('support')" style="font-weight:400;font-size:12.5px;color:var(--ink-3)">カスタマーセンター</div>
   </div>
 </div>
 
@@ -225,8 +270,7 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
 <nav class="mtabs" id="mainTabs">
   <a class="mtab on" data-m="all" onclick="mg('all',this)">すべて</a>
   <a class="mtab" data-m="saju" onclick="mg('saju',this)">四柱推命</a>
-  <a class="mtab" data-m="tarot" onclick="mg('tarot',this)">タロット</a>
-  <a class="mtab" data-m="free" onclick="mg('free',this)">無料</a>
+  <a class="mtab" data-m="free" onclick="mg('free',this)">簡易</a>
 </nav>
 
 <div class="stabs" id="ss-saju">
@@ -234,25 +278,19 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
   <a class="stab" onclick="sg('sl',this)">恋愛</a>
   <a class="stab" onclick="sg('sg',this)">相性</a>
   <a class="stab" onclick="sg('sm',this)">金運</a>
-  <a class="stab" onclick="sg('sp',this)">一生</a>
+  <a class="stab" onclick="sg('sp',this)">人生</a>
   <a class="stab" onclick="sg('sy',this)">今年</a>
 </div>
-<div class="stabs" id="ss-tarot">
-  <a class="stab on" onclick="sg('ta',this)">すべて</a>
-  <a class="stab" onclick="sg('td',this)">今日のタロ</a>
-  <a class="stab" onclick="sg('tl',this)">恋愛タロ</a>
-  <a class="stab" onclick="sg('ts',this)">神占</a>
-</div>
+
 
 <div class="bdy" id="mainBody">
   <div class="pnl on" id="p-all">
     <section class="sw-box"><div class="sw-track" id="sw"></div><div class="sw-dots" id="dots"></div></section>
-    <section class="sd"><div class="s-hd"><h3 class="s-tt">リアルタイム ユーザーレビュー</h3></div><div class="rv-wrap"><div class="rv-track" id="rvTrack"></div></div></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">恋愛、相性、復縁</h3><a class="s-more" onclick="mg('saju',document.querySelector('[data-m=saju]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gL"></div></div></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">四柱推命 本格鑑定</h3><a class="s-more" onclick="mg('saju',document.querySelector('[data-m=saju]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gT"></div></div></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">金運とキャリア</h3><a class="s-more" onclick="mg('saju',document.querySelector('[data-m=saju]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gM"></div></div></section>
-    <section class="sd"><div class="s-hd"><h3 class="s-tt">タロットと神占</h3><a class="s-more" onclick="mg('tarot',document.querySelector('[data-m=tarot]'))">もっと見る</a></div><div class="pg-scroll"><div class="pg" id="gR"></div></div></section>
-    <section class="sd"><div class="s-hd"><h3 class="s-tt">無料お試し</h3><a class="s-more" onclick="mg('free',document.querySelector('[data-m=free]'))">もっと見る</a></div><div class="sv-scroll"><div class="sv-g" id="gF"></div></div></section>
+    <section class="sd"><div class="s-hd"><h3 class="s-tt">無料チェック</h3><a class="s-more" onclick="mg('free',document.querySelector('[data-m=free]'))">もっと見る</a></div><div class="sv-scroll"><div class="sv-g" id="gF2"></div></div></section>
+    <section class="sd"><div class="s-hd"><h3 class="s-tt">簡易チェック</h3><a class="s-more" onclick="mg('free',document.querySelector('[data-m=free]'))">もっと見る</a></div><div class="sv-scroll"><div class="sv-g" id="gF"></div></div><p class="meta" style="padding:0 20px;margin-top:8px;text-align:left">※ 各項目は有料プランのご案内ページへ移動します（無料鑑定ではありません）。</p></section>
     <section class="sd"><div class="s-hd"><h3 class="s-tt">占いマガジン</h3></div><div class="mg" id="mgList"></div></section>
   </div>
   <div class="pnl" id="p-saju">
@@ -263,101 +301,20 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
     <div class="pnl" id="sp-sp"><div class="fg" id="fSp"></div></div>
     <div class="pnl" id="sp-sy"><div class="fg" id="fSy"></div></div>
   </div>
-  <div class="pnl" id="p-tarot">
-    <div class="pnl on" id="sp-ta"><div class="fg" id="fTa"></div></div>
-    <div class="pnl" id="sp-td"><div class="fg" id="fTd"></div></div>
-    <div class="pnl" id="sp-tl"><div class="fg" id="fTl"></div></div>
-    <div class="pnl" id="sp-ts"><div class="fg" id="fTs"></div></div>
-  </div>
-  <div class="pnl" id="p-free"><div class="sv-scroll" style="padding:0 20px"><div class="sv-g" id="gFA"></div></div></div>
+  <div class="pnl" id="p-free"><div class="sv-scroll" style="padding:0 20px"><div class="sv-g" id="gFA"></div></div><p class="meta" style="padding:0 20px;margin-top:8px;text-align:left">※ 各項目は有料プランのご案内ページへ移動します（無料鑑定ではありません）。</p></div>
 </div>
 
 <div class="sub-page" id="page-pricing">
   <h1>料金プラン</h1>
   <div class="price-banner">
-    <h2>あなたの「運命の転機」を逃していませんか？</h2>
-    <p><strong>韓国伝統・四柱推命</strong>で、恋愛・仕事・金運・相性を深く読み解きます。<br>2500年の歴史に基づく四柱推命を、命式計算エンジンで読み解く本格派。<br><strong>生年月日を入れるだけ。20〜30章のあなた専用鑑定書が、決済後すぐにPDFで届きます。</strong><br>今だけ全プラン <span class="highlight">最大54% OFF</span></p>
+    <h2>生年月日を入れるだけ。20〜36章のあなた専用鑑定書</h2>
+    <p>韓国伝統・四柱推命の命式計算にもとづき、恋愛・仕事・金運・相性を読み解きます。<br>東アジアで受け継がれてきた四柱推命を、命式計算エンジンで読み解く本格鑑定。<br>決済完了後、日本語のPDFレポートをメールでお届けします（通常1〜5分／混雑時は最大24時間）。<br>表示価格は税込・追加料金なし。</p>
   </div>
   <div id="pricingCards"></div>
+  <p style="margin-top:18px;font-size:12px;line-height:1.9;color:var(--ink-3)">表示価格はすべて税込・追加料金なし。決済方法は購入ページおよび<a href="/tokushoho" style="text-decoration:underline">特定商取引法に基づく表記</a>をご確認ください。</p>
 </div>
 
-<div class="sub-page" id="page-terms">
-  <h1>利用規約</h1>
-  <h2>第1条（適用）</h2>
-  <p>本規約は、四柱推命◆ほしよみ堂の占い（以下「当サービス」）が提供する四柱推命鑑定サービスの利用条件を定めるものです。ユーザーは本サービスの利用を開始した時点で、本規約に同意したものとみなされます。</p>
-  <h2>第2条（サービス内容）</h2>
-  <p>当サービスは、ユーザーが入力した生年月日情報に基づき、韓国式四柱推命による鑑定結果をデジタルレポートとして提供します。鑑定結果は参考情報であり、医学的・法的助言を提供するものではありません。</p>
-  <h2>第3条（料金と支払い）</h2>
-  <p>サービスの料金は各プランページに表示された金額です。支払いはクレジットカード（Paddle決済）、PayPal、または銀行振込（Wise）にて行います。表示価格には消費税が含まれています。</p>
-  <h2>第4条（デジタルコンテンツの性質）</h2>
-  <p>鑑定結果はデジタルコンテンツであり、支払い完了後すぐに閲覧可能となります。デジタルコンテンツの性質上、内容の閲覧後の返金は原則として行いません。</p>
-  <h2>第5条（免責事項）</h2>
-  <p>鑑定結果は、2500年の韓国伝統命理学（万世暦・四柱原局）の命式計算に基づく参考情報です。人生の重大な決定における唯一の判断基準として使用すべきではありません。当サービスの利用により生じた損害について、運営者は責任を負いません。</p>
-  <h2>第6条（個人情報）</h2>
-  <p>当サービスは個人情報を収集しません。ユーザーの入力データは鑑定結果の生成のみに使用され、保存されません。詳細については、別途定める「個人情報処理方針」をご参照ください。</p>
-  <h2>第7条（規約の変更）</h2>
-  <p>当サービスは、ユーザーに通知することなく本規約を変更できるものとします。変更後の規約は、サイト上に掲示した時点で効力を生じます。</p>
-  <p class="updated">最終更新日: 2026年1月1日</p>
-</div>
 
-<div class="sub-page" id="page-privacy">
-  <h1>個人情報処理方針</h1>
-  <h2>1. 基本方針</h2>
-  <p>四柱推命◆ほしよみ堂の占い（以下「当サービス」）は、ユーザーのプライバシーを尊重し、個人情報の保護に努めます。当サービスは個人情報を収集しません。ユーザーの入力データは鑑定結果の生成のみに使用され、保存されません。</p>
-  <h2>2. 収集するデータ</h2>
-  <p>当サービスは以下のデータを鑑定結果の生成にのみ使用します：</p>
-  <ul>
-    <li>生年月日、出生時間、性別（鑑定に必要）</li>
-  </ul>
-  <p>上記データは鑑定結果の生成後、直ちに破棄されます。サーバーに保存されることはありません。</p>
-  <h2>3. 決済情報</h2>
-  <p>決済情報（クレジットカード番号等）は、決済代行サービス（Paddle Inc.、PayPal Inc.）が処理し、当サービスでは一切保存しません。</p>
-  <h2>4. Cookie</h2>
-  <p>当サービスはサービス向上のためにCookieを使用する場合があります。ブラウザの設定でCookieを無効にできます。</p>
-  <h2>5. お問い合わせ</h2>
-  <p>個人情報に関するお問い合わせは、unmeisaju@gmail.comまでご連絡ください。</p>
-  <p class="updated">最終更新日: 2026年1月1日</p>
-</div>
-
-<div class="sub-page" id="page-refunds">
-  <h1>返金ポリシー</h1>
-  <h2>1. 基本方針</h2>
-  <p>当サービスはデジタルコンテンツ（四柱推命鑑定レポート）を提供するサービスです。鑑定結果の閲覧後は原則として返金対応いたしかねます。</p>
-  <h2>2. 返金対応する場合</h2>
-  <p>以下の場合は返金対応いたします：</p>
-  <ul>
-    <li>技術的な問題により鑑定結果が表示されなかった場合</li>
-    <li>決済は完了したがサービスが提供されなかった場合</li>
-    <li>二重決済が発生した場合</li>
-  </ul>
-  <h2>3. 返金対応しない場合</h2>
-  <p>以下の場合は返金対応いたしかねます：</p>
-  <ul>
-    <li>鑑定結果の内容に満足されなかった場合</li>
-    <li>鑑定結果を既に閲覧した場合</li>
-    <li>入力情報の誤りによる鑑定結果の不正確さ</li>
-    <li>お客様都合によるキャンセル</li>
-  </ul>
-  <h2>4. 返金手続き</h2>
-  <p>返金をご希望の場合は、注文番号とともにunmeisaju@gmail.comまでご連絡ください。5営業日以内に対応いたします。返金は原則として同じ決済方法で行われます。</p>
-  <h2>5. 返金期間</h2>
-  <p>返金申請は購入日から14日以内にお願いいたします。14日を過ぎた返金申請には対応いたしかねます。</p>
-  <p class="updated">最終更新日: 2026年1月1日</p>
-</div>
-
-<div class="ad" id="adM">
-  <button class="ad-mask" onclick="adC()"></button>
-  <div class="ad-box">
-    <div id="adS"></div>
-    <div class="ad-ft">
-      <span class="ad-n" id="adN">1 / 4</span>
-      <div class="ad-btns">
-        <button class="ad-btn g" onclick="adT()">今日は見ない</button>
-        <button class="ad-btn d" onclick="adC()">閉じる</button>
-      </div>
-    </div>
-  </div>
-</div>
 
 <nav class="bn"><div class="bn-in">
   <a class="bn-i on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>ホーム</span></a>
@@ -366,7 +323,7 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
   <a class="bn-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>保存</span></a>
 </div></nav>
 
-<!-- SEO/AEO: 검색엔진·AI 답변엔진이 사이트를 이해하도록 구조화 데이터 + 실제 FAQ를 노출한다. -->
+<!-- SEO/AEO: 검색엔진이 사이트를 이해하도록 구조화 데이터 + 실제 FAQ를 노출한다. -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -376,8 +333,10 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
       "name": "四柱推命◆ほしよみ堂の占い",
       "legalName": "seoul star",
       "email": "unmeisaju@gmail.com",
-      "address": { "@type": "PostalAddress", "addressCountry": "KR", "streetAddress": "オッケブンノ 1 ギル 4-3" },
-      "contactPoint": { "@type": "ContactPoint", "contactType": "customer support", "email": "unmeisaju@gmail.com", "availableLanguage": ["ja", "ko"] }
+      "url": "https://sajujp.vercel.app",
+      "telephone": "+82-70-7779-7879",
+      "address": { "@type": "PostalAddress", "addressCountry": "KR", "postalCode": "39181", "addressRegion": "경상북도", "addressLocality": "구미시", "streetAddress": "옥계북로1길 4-3" },
+      "contactPoint": { "@type": "ContactPoint", "contactType": "customer support", "email": "unmeisaju@gmail.com", "telephone": "+82-70-7779-7879", "availableLanguage": ["ja", "ko"] }
     },
     {
       "@type": "WebSite",
@@ -396,23 +355,23 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
       "@type": "FAQPage",
       "mainEntity": [
         { "@type": "Question", "name": "四柱推命とは何ですか？", "acceptedAnswer": { "@type": "Answer", "text": "生まれた年・月・日・時の四つの柱（干支）から命式を出し、性格・相性・仕事・金運・人生の流れを読み解く韓国伝統の命理学です。当サービスは日本語で鑑定文を作成しております。" } },
-        { "@type": "Question", "name": "鑑定結果はいつ、どうやって受け取れますか？", "acceptedAnswer": { "@type": "Answer", "text": "決済完了後、自動的に鑑定レポート（PDF）を生成し、ご登録のメールアドレスへお送りします。通常1〜5分でお届けします。" } },
+        { "@type": "Question", "name": "鑑定結果はいつ、どうやって受け取れますか？", "acceptedAnswer": { "@type": "Answer", "text": "決済完了後、自動的に鑑定レポート（PDF）を生成し、ご登録のメールアドレスへお送りします。通常1〜5分、混雑時は最大24時間以内にお届けします。" } },
         { "@type": "Question", "name": "生まれた時間がわからなくても鑑定できますか？", "acceptedAnswer": { "@type": "Answer", "text": "はい。出生時刻が不明な場合は「時間不明」を選べば、年柱・月柱・日柱の三柱で鑑定いたします。" } },
-        { "@type": "Question", "name": "どのような支払い方法がありますか？", "acceptedAnswer": { "@type": "Answer", "text": "クレジットカード、PayPay、コンビニ決済、あと払い（Paidy）に対応しています。表示価格はすべて税込です。" } },
-        { "@type": "Question", "name": "返金はできますか？", "acceptedAnswer": { "@type": "Answer", "text": "デジタルコンテンツのため、発行後の返金は原則お受けできません。ただしシステム欠陥（未提供・二重決済・文字化けなど）の場合は、購入日から14日以内のご連絡で返金いたします。" } }
+        { "@type": "Question", "name": "どのような支払い方法がありますか？", "acceptedAnswer": { "@type": "Answer", "text": "PayPal（クレジットカード）でお支払いいただけます。その他の決済方法は順次追加予定です。表示価格はすべて税込です。" } },
+        { "@type": "Question", "name": "返金はできますか？", "acceptedAnswer": { "@type": "Answer", "text": "デジタルコンテンツのため、発行後の返金・キャンセルは原則お受けできません。ただし、システム障害で結果が提供されなかった場合・二重決済・重大な生成エラー（全面的な文字化け・白紙）・ご注文と異なる結果の誤発送の場合は、購入日から14日以内のご連絡で全額返金いたします。結果の内容への満足・既閲覧・入力情報のお誤りによる場合は返金対応いたしかねます。" } }
       ]
     }
   ]
 }
 </script>
 
-<section id="faq" style="max-width:480px;margin:0 auto;padding:28px 20px 8px;font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Yu Gothic',Meiryo,sans-serif">
-  <h2 style="font-size:18px;font-weight:800;margin-bottom:14px">よくあるご質問</h2>
-  <details style="border-top:1px solid #EEE;padding:12px 0"><summary style="font-size:14px;font-weight:700;cursor:pointer">四柱推命とは何ですか？</summary><p style="font-size:13.5px;color:#444;line-height:1.8;margin-top:8px">生まれた年・月・日・時の四つの柱（干支）から命式を出し、性格・相性・仕事・金運・人生の流れを読み解く韓国伝統の命理学です。当サービスは日本語で鑑定文を作成しております。</p></details>
-  <details style="border-top:1px solid #EEE;padding:12px 0"><summary style="font-size:14px;font-weight:700;cursor:pointer">鑑定結果はいつ、どうやって受け取れますか？</summary><p style="font-size:13.5px;color:#444;line-height:1.8;margin-top:8px">決済完了後、自動的に鑑定レポート（PDF）を生成し、ご登録のメールアドレスへお送りします。通常1〜5分でお届けします。生成完了後はサイト上でもすぐにご覧いただけます。</p></details>
-  <details style="border-top:1px solid #EEE;padding:12px 0"><summary style="font-size:14px;font-weight:700;cursor:pointer">生まれた時間がわからなくても鑑定できますか？</summary><p style="font-size:13.5px;color:#444;line-height:1.8;margin-top:8px">はい。出生時刻が不明な場合は「時間不明」を選べば、年柱・月柱・日柱の三柱で鑑定いたします。</p></details>
-  <details style="border-top:1px solid #EEE;padding:12px 0"><summary style="font-size:14px;font-weight:700;cursor:pointer">どのような支払い方法がありますか？</summary><p style="font-size:13.5px;color:#444;line-height:1.8;margin-top:8px">クレジットカード、PayPay、コンビニ決済、あと払い（Paidy）に対応しています。表示価格はすべて税込です。決済は決済代行サービスを通じて処理され、カード情報は当サービスでは保存しません。</p></details>
-  <details style="border-top:1px solid #EEE;border-bottom:1px solid #EEE;padding:12px 0"><summary style="font-size:14px;font-weight:700;cursor:pointer">返金はできますか？</summary><p style="font-size:13.5px;color:#444;line-height:1.8;margin-top:8px">デジタルコンテンツのため、発行後の返金は原則お受けできません。ただしシステム欠陥（未提供・二重決済・文字化けなど）の場合は、購入日から14日以内のご連絡で返金いたします。詳しくは<a href="/refunds" style="text-decoration:underline">返金ポリシー</a>をご覧ください。</p></details>
+<section id="faq" class="faq">
+  <h2 class="faq-h">よくあるご質問</h2>
+  <details><summary>四柱推命とは何ですか？</summary><p>生まれた年・月・日・時の四つの柱（干支）から命式を出し、性格・相性・仕事・金運・人生の流れを読み解く韓国伝統の命理学です。当サービスは日本語で鑑定文を作成しております。</p></details>
+  <details><summary>鑑定結果はいつ、どうやって受け取れますか？</summary><p>決済完了後、自動的に鑑定レポート（PDF）を生成し、ご登録のメールアドレスへお送りします。通常1〜5分、混雑時は最大24時間以内にお届けします。生成完了後はサイト上でもすぐにご覧いただけます。</p></details>
+  <details><summary>生まれた時間がわからなくても鑑定できますか？</summary><p>はい。出生時刻が不明な場合は「時間不明」を選べば、年柱・月柱・日柱の三柱で鑑定いたします。</p></details>
+  <details><summary>どのような支払い方法がありますか？</summary><p>PayPal（クレジットカード）でお支払いいただけます。その他の決済方法は順次追加予定です。表示価格はすべて税込です。決済は決済代行サービスを通じて処理され、カード情報は当サービスでは保存しません。</p></details>
+  <details><summary>返金はできますか？</summary><p>デジタルコンテンツのため、発行後の返金・キャンセルは原則お受けできません。ただし、システム障害で結果が提供されなかった場合・二重決済・重大な生成エラー（全面的な文字化け・白紙）・ご注文と異なる結果の誤発送の場合は、購入日から14日以内のご連絡で全額返金いたします。結果の内容への満足・既閲覧・入力情報のお誤りによる場合は返金対応いたしかねます。詳しくは<a href="/refunds" style="text-decoration:underline">返金ポリシー</a>をご覧ください。</p></details>
 </section>
 
 <footer class="ft">
@@ -424,12 +383,12 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
       <div><strong>代表者</strong> キム・テグァン</div>
     </div>
     <div class="ft-r">
-      <div><strong>所在地</strong> オッケブンノ 1 ギル 4-3</div>
+      <div><strong>所在地</strong> 郵便番号 39181（韓国） 大韓民国 慶尚北道 亀尾市 玉啓北路1キル 4-3</div>
       <div class="ft-d"></div>
       <div><strong>事業者番号</strong> 515-37-83718</div>
     </div>
-    <div><strong>韓国伝統・四柱推命・タロット 運勢分析サービス</strong></div>
-    <div>2500年の歴史に基づく四柱推命を、命式計算エンジンで読み解く本格派</div>
+    <div><strong>韓国伝統・四柱推命 鑑定レポートサービス</strong></div>
+    <div>東アジアで受け継がれてきた四柱推命を、命式計算エンジンで読み解く本格派</div>
     <div><strong>生年月日を入れるだけ。あなた専用の鑑定書をPDFでお届けします。</strong></div>
     <div style="margin-top:8px"><strong>カスタマーセンター</strong></div>
     <div class="ft-r">
@@ -438,9 +397,10 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
       <div><strong>MAIL</strong> <a href="mailto:unmeisaju@gmail.com" style="text-decoration:underline">unmeisaju@gmail.com</a></div>
     </div>
     <div class="ft-r">
-      <div><strong>代表電話</strong> 070-7779-7879</div>
+      <div><strong>代表電話</strong> +82-70-7779-7879（韓国）</div>
     </div>
-    <div style="text-align:center;margin-top:4px;font-size:11px;color:#999">※ 電話相談は対応しておりません。チャットでお問い合わせください。</div>
+    <div class="meta" style="text-align:center;margin-top:4px">※ お問い合わせはメール・カカオトークを優先してお願いいたします。鑑定はシステムが自動で作成するため、対面・電話での鑑定は行いません。</div>
+    <div class="meta" style="text-align:center;margin-top:4px">※ 鑑定結果は参考情報であり、結果を保証するものではありません。医療・法律・投資の助言ではありません。</div>
   </div>
   <div class="ft-l">
     <a href="/pricing">料金プラン</a>
@@ -448,6 +408,7 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
     <a href="/privacy">個人情報処理方針</a>
     <a href="/refunds">返金ポリシー</a>
     <a href="/tokushoho">特定商取引法表記</a>
+    <a href="/support">カスタマーセンター</a>
   </div>
   <div class="ft-c">Copyright © 2025 seoul star - All rights reserved.</div>
 </footer>
@@ -455,18 +416,6 @@ button{border:none;background:none;cursor:pointer;font-family:inherit}
 <script src="/media-map.js"></script>
 <script>
 var API = "";
-var RV=[
-  {a:"sa",n:"sakura",d:"2日前",s:5,t:"すごく当たってます！また利用したいです。友達にもおすすめしました。"},
-  {a:"ta",n:"tarou",d:"3日前",s:5,t:"信じられないくらい正確でした。先生の解説もわかりやすくて感謝です。"},
-  {a:"ha",n:"hana",d:"5日前",s:5,t:"友達にすぐおすすめしました。大満足です！"},
-  {a:"yu",n:"yuki",d:"1週間前",s:4,t:"四柱推命の原局分析がとても詳しくて驚きました。"},
-  {a:"mi",n:"miki",d:"1週間前",s:5,t:"四柱推命の命式を見てびっくり。本当に正確ですね。"},
-  {a:"ke",n:"kenji",d:"2週間前",s:5,t:"占い結果が実際の生活とぴったり合っていました。"},
-  {a:"ay",n:"ayaka",d:"2週間前",s:4,t:"恋愛運の鑑定がとても参考になりました。"},
-  {a:"ry",n:"ryou",d:"3週間前",s:5,t:"金運の時期を教えてもらえて、本当に助かりました。"},
-  {a:"ma",n:"mari",d:"3週間前",s:5,t:"相性鑑定で彼との関係がもっと深まりました。"},
-  {a:"si",n:"shinji",d:"1ヶ月前",s:4,t:"仕事運のアドバイスが的確で、転職のタイミングを見極められました。"}
-];
 var D={
   sl:[
     {t:"恋愛タイミング予言 - 来る3ヶ月のラブライン",d:"来る3ヶ月間の恋愛可能時期を精密分析します。",m:"연애운사주",p:"saju-standard"},
@@ -479,97 +428,103 @@ var D={
     {t:"非婚運四柱 - 一人が楽な理由",d:"非婚性向の四柱的原因とこれからの恋愛運を分析します。",m:"연애운없는사주",p:"saju-standard"}
   ],
   sg:[
-    {t:"相性精密分析 - 二人の縁指数",d:"二人の四柱を比較して相性点数と関係アドバイスを提供します。",b:"人気",m:"커플궁합2",p:"saju-compat"},
-    {t:"クロス相性 - 二人の運命結び目",d:"十星関係と五行配合で見る精密相性分析です。",b:"人気",m:"연인궁합",p:"saju-compat"},
+    {t:"相性精密分析 - 二人の縁指数",d:"二人の四柱を比較して相性点数と関係アドバイスを提供します。",b:"おすすめ",m:"커플궁합2",p:"saju-compat"},
+    {t:"クロス相性 - 二人のバランス",d:"十星関係と五行配合で見る相性分析です。",b:"おすすめ",m:"연인궁합",p:"saju-compat"},
     {t:"結婚適齢期鑑定 - 最適な結婚時期",d:"四柱で見る結婚最も良い時期と相手タイプを分析します。",m:"결혼운사주",p:"saju-compat"},
-    {t:"別れ悩み相談 - 別れるべきか否か",d:"別れ岐路での四柱アドバイスと関係維持可能性を分析します。",m:"이별사주",p:"saju-compat"},
-    {t:"別れ運鑑定 - この縁の終わりはどこか",d:"現在関係の流れと別れ可能性を四柱で分析します。",m:"이혼사주",p:"saju-compat"},
-    {t:"再会確率鑑定 - 戻るタイミングは？",d:"再会可能性と相手の心状態を四柱で分析します。",b:"人気",m:"재회운이",p:"saju-compat"},
+    {t:"関係の悩み - どう向き合うか",d:"関係の岐路で、四柱から向き合い方を整理します。",m:"이별사주",p:"saju-compat"},
+    {t:"関係の転機 - この縁のこれから",d:"現在の関係の流れと今後の方向を四柱で分析します。",m:"이혼사주",p:"saju-compat"},
+    {t:"再会の流れ鑑定 - 戻るタイミングは？",d:"再会の可能性と相手の心の状態を四柱で分析します。",b:"おすすめ",m:"재회운이",p:"saju-compat"},
     {t:"再会秘策 - 再び始めるための方法",d:"再会のためのタイミングと行動戦略を四柱で提案します。",m:"월간재회운타로",p:"saju-compat"}
   ],
   sm:[
-    {t:"金運精密鑑定 - 金が入ってくる時期",d:"金運の流れと金銭的に豊かな時期を分析します。",b:"人気",m:"재물운사주",p:"saju-wealth"},
-    {t:"事業運勢分析 - 創業適合度",d:"事業成功可能性と創業良い時期を四柱で分析します。",m:"재테크",p:"saju-wealth"},
-    {t:"職場運勢鑑定 - 昇進と転職タイミング",d:"昇進可能性と転職適合時期を四柱で分析します。",m:"커리어이직사주",p:"saju-wealth"},
-    {t:"投資タイミング四柱 - 財テク方向",d:"投資に有利な時期と財テク方向を四柱で提案します。",m:"재테크",p:"saju-wealth"},
+    {t:"金運精密鑑定 - お金の流れを読む",d:"金運の流れとお金を見直しやすい時期を分析します。",b:"おすすめ",m:"재물운사주",p:"saju-wealth"},
+    {t:"事業運勢分析 - 創業との相性",d:"事業との相性と創業の時期を四柱で分析します。",m:"재테크",p:"saju-wealth"},
+    {t:"職場運勢鑑定 - 昇進と転職の流れ",d:"昇進・転職の流れと時期を四柱で分析します。",m:"커리어이직사주",p:"saju-wealth"},
+    {t:"資産計画四柱 - お金の見直し",d:"お金の見直しに役立つ時期と方向性を四柱で提案します。",m:"재테크",p:"saju-wealth"},
     {t:"キャリアロードマップ - 5年計画四柱",d:"今後5年間のキャリア流れと転換点を分析します。",m:"사회생활운",p:"saju-wealth"},
-    {t:"副業適性分析 - サイドジョブ運",d:"副業で適合分野と開始タイミングを四柱で分析します。",m:"커리어이직지아이",p:"saju-wealth"}
+    {t:"副業適性分析 - サイドジョブの相性",d:"副業との相性と始めやすい時期を四柱で分析します。",m:"커리어이직지아이",p:"saju-wealth"}
   ],
   sp:[
-    {t:"一生四柱 - 生まれた瞬間に刻まれた運命",d:"四柱原局全体を分析して一生の運命流れを読みます。",b:"推奨",m:"사주종합",p:"saju-premium"},
+    {t:"四柱原局 - 生まれた瞬間の命式",d:"四柱原局全体を分析して人生の流れを読みます。",b:"推奨",m:"사주종합",p:"saju-premium"},
     {t:"生まれ持った性格分析 - 四柱で見る本質",d:"日干と十星構造で見る生まれ持った性格核心を分析します。",m:"전통사주월간",p:"saju-standard"},
     {t:"人生ロードマップ - 転換期と機会",d:"大運の流れで人生転換期と機会時期を分析します。",m:"길흉화복",p:"saju-premium"},
     {t:"貴人運鑑定 - 私を助ける人は誰か",d:"四柱中貴人のタイプと現れる時期を分析します。",m:"귀인사주",p:"saju-premium"},
-    {t:"前世物語 - 前世での縁",d:"四柱で推定する前世姿と前世縁を分析します。",m:"흉살막고 복마놀",p:"saju-standard"},
-    {t:"上位パーセント四柱 - 私の四柱等級は？",d:"全四柱中私の四柱が上位何パーセントか分析します。",b:"人気",m:"사주종합관계",p:"saju-standard"},
+    {t:"宿縁 - 繰り返しやすい縁",d:"四柱から、人生で繰り返しやすい縁の傾向を整理します。",m:"흉살막고 복마놀",p:"saju-standard"},
+    {t:"四柱の強みと課題 - 私の傾向",d:"四柱の強みと課題を整理します。",b:"おすすめ",m:"사주종합관계",p:"saju-standard"},
     {t:"性格タイプ四柱 - MBTIと四柱の出会い",d:"MBTI性格タイプと四柱十星相関関係を分析します。",m:"전통사주신점",p:"saju-standard"},
-    {t:"吉凶禍福四柱 - 残り人生大きな流れ",d:"これから残り人生で訪れる吉凶大きな流れを分析します。",m:"길흉화복",p:"saju-premium"},
-    {t:"健康運勢鑑定 - 注意すべき時期",d:"五行不均衡で見る健康注意時期を分析します。",m:"악연피하는사주",p:"saju-standard"}
+    {t:"人生の節目 - 今後の大きな流れ",d:"今後の人生で訪れやすい大きな流れを整理します。",m:"길흉화복",p:"saju-premium"},
+    {t:"生活リズム鑑定 - 整えたい時期",d:"五行バランスから生活リズムを整えるヒントを分析します。",m:"악연피하는사주",p:"saju-standard"}
   ],
   sy:[
-    {t:"今年運勢総整理 - 万歳力基盤分析",d:"2026年歳運と大運影響を総合分析します。",b:"NEW",m:"길흉화복",p:"saju-yearly"},
+    {t:"2027年運勢総整理 - 万世暦基盤分析",d:"2027年歳運と大運影響を総合分析します。",b:"NEW",m:"길흉화복",p:"saju-yearly"},
     {t:"今年大運歳運総合鑑定",d:"今年大運と歳運が与える影響を詳細分析します。",m:"전통사주월간",p:"saju-yearly"},
-    {t:"試験合格四柱 - 合格タイミング",d:"試験合格可能性と最も良い試験時期を分析します。",m:"수능시험운",p:"saju-yearly"},
-    {t:"引越し運鑑定 - 引越し良い時期",d:"引越し良い時期と方位を四柱で分析します。",m:"주거운",p:"saju-yearly"},
-    {t:"移民運鑑定 - 海外移住適合度",d:"海外移住可能性と適合時期を四柱で分析します。",m:"해외이민2",p:"saju-yearly"},
-    {t:"子宝運鑑定 - 妊娠と出産時期",d:"子宝運強い時期と妊娠出産タイミングを分析します。",m:"임신자녀운",p:"saju-yearly"},
-    {t:"神殺精密分析 - 今年吉凶判断",d:"今年作用する神殺影響を精密分析します。",m:"흉살막고 복마놀",p:"saju-premium"}
+    {t:"試験四柱 - 取り組みやすい時期",d:"試験の流れと取り組みやすい時期を四柱で分析します。",m:"수능시험운",p:"saju-yearly"},
+    {t:"引っ越し - 時期と方位",d:"引っ越しの時期と方位の目安を四柱で整理します。",m:"주거운",p:"saju-yearly"},
+    {t:"海外移住 - 適性と時期",d:"海外移住との相性と時期の目安を四柱で整理します。",m:"해외이민2",p:"saju-yearly"},
+    {t:"神殺分析 - 今年の傾向",d:"今年作用する神殺の傾向を整理します。",m:"흉살막고 복마놀",p:"saju-premium"}
   ],
   td:[
-    {t:"今日タロ - 今日一日運勢",d:"今日一日運勢タロカード案内。",m:"월간재회운타로",p:"saju-monthly"},
-    {t:"今週タロ - 週間運勢",d:"今週流れタロカード分析。",m:"월간재회운타로",p:"saju-monthly"},
-    {t:"今月タロ - 月間運勢",d:"今月全体運勢タロカード分析。",b:"NEW",m:"월간재회운타로",p:"saju-monthly"}
+    {t:"今日の運勢 - 今日の流れ",d:"今日の干支と十神から、過ごしやすい時間帯を整理します。",m:"월간재회운타로",p:"saju-monthly"},
+    {t:"今週の運勢 - 一週間の流れ",d:"今週の干支と十神から、一週間の流れを整理します。",m:"월간재회운타로",p:"saju-monthly"},
+    {t:"今月の運勢 - 月間の流れ",d:"今月の干支と十神から、月間の流れを整理します。",b:"NEW",m:"월간재회운타로",p:"saju-monthly"}
   ],
   tl:[
-    {t:"恋愛タロ - 相手本心と未来",d:"恋愛相手本心関係未来タロ分析。",b:"人気",m:"연애비법사주2",p:"saju-compat"},
-    {t:"相性タロ - 二人カード組合",d:"二人カード組合相性アドバイス提供。",m:"커플궁합",p:"saju-compat"},
-    {t:"再会タロ - 再び会えるか",d:"再会可能性タイミングタロ分析。",m:"재회운이",p:"saju-compat"},
-    {t:"別れタロ - この関係結末",d:"現在関係結末今後方向タロ分析。",m:"이별사주",p:"saju-compat"}
+    {t:"恋愛運 - 相手の本心と縁",d:"四柱の相性から、相手との縁の流れを読み解きます。",b:"おすすめ",m:"연애비법사주2",p:"saju-compat"},
+    {t:"相性 - 二人のバランス",d:"二人の四柱から相性のバランスを整理します。",m:"커플궁합",p:"saju-compat"},
+    {t:"再会の流れ - 再び会えるか",d:"再会の可能性とタイミングを四柱で分析します。",m:"재회운이",p:"saju-compat"},
+    {t:"関係の節目 - この縁のこれから",d:"現在の関係の流れと今後の方向を四柱で分析します。",m:"이별사주",p:"saju-compat"}
   ],
   ts:[
-    {t:"神占四柱 - 霊的鑑定",d:"神占四柱結合総合霊的鑑定。",m:"전통사주신점",p:"saju-standard"},
-    {t:"タロ神占総合 - カード霊出会い",d:"タロ神占結合精密総合鑑定。",m:"길흉화복",p:"saju-standard"},
-    {t:"決定タロ - 選択必要時",d:"決断岐路タロカード方向提示。",m:"짝사랑",p:"saju-standard"},
-    {t:"キャリアタロ - 職業方向提示",d:"職業キャリア方向タロカード提示。",m:"커리어이직사주",p:"saju-wealth"}
+    {t:"四柱総合 - 命式の全体像",d:"四柱の命式を総合して、人生の流れを整理します。",m:"전통사주신점",p:"saju-standard"},
+    {t:"大運と年運 - 時期の重なり",d:"大運と年運の重なりから、時期ごとのテーマを整理します。",m:"길흉화복",p:"saju-standard"},
+    {t:"決断のヒント - 選択の前に",d:"命式の傾向から、選択肢を整理する視点を提示します。",m:"짝사랑",p:"saju-standard"},
+    {t:"キャリアの流れ - 仕事の方向性",d:"命式から仕事の相性とキャリアの流れを整理します。",m:"커리어이직사주",p:"saju-wealth"}
   ],
   fr:[
     {ic:"夢",nm:"今日の夢占い",m:"재회운이"},
     {ic:"恋",nm:"今日の恋愛運勢",m:"연애운사주"},
-    {ic:"四",nm:"無料四柱簡易分析",m:"사주종합"},
-    {ic:"タ",nm:"今日のタロ一枚",m:"월간재회운타로"},
+    {ic:"四",nm:"四柱簡易分析",m:"사주종합"},
+    {ic:"運",nm:"今日の運勢",m:"월간재회운타로"},
     {ic:"辞",nm:"四柱用語辞典",m:"전통사주"},
     {ic:"色",nm:"今日の幸運色",m:"도화살"},
     {ic:"干",nm:"干支今日運勢",m:"길흉화복"}
   ]
 };
-var MG=["四柱で見る金運上位1%の特徴","桃花殺とは？生まれ持った魅力の秘密","大運が変わる年起こる出来事","十星で読む私の職業適性"];
+var MG=["四柱で見る金運が整いやすい人の特徴","桃花殺とは？生まれ持った魅力の秘密","大運が変わる年に起こりやすいこと","十星で読む私の職業適性"];
 var MG_THUMBS=["재테크카리나","도화살","전통사주","커리어사주"];
 var HERO=[
-  {v:"전통사주월간",g:"전통사주월간운지아이",cap:"韓国伝統・四柱推命 本格鑑定",p:"saju-premium"},
+  {v:"전통사주월간",g:"전통사주월간운지아이",cap:"四柱推命 - 生まれ持った「性格」と「縁」を読む",p:"saju-premium"},
   {v:"연애운사주",g:"연애운없는사주지아이",cap:"恋愛運 - あの人の本心がわかる",p:"saju-light"},
   {v:"귀인사주",g:"귀인사주지아이",cap:"貴人運 - あなたを助ける人は誰？",p:"saju-standard"},
-  {v:"커플궁합2",g:"커플궁합지아이2",cap:"相性鑑定 - 二人の運命の絆",p:"saju-compat"},
-  {v:"전통사주 월간",g:"길흉화복지아이",cap:"吉凶禍福 - 残り人生の大きな流れ",p:"saju-yearly"},
-  {v:"재물운사주",g:"재물운사주지아이",cap:"金運 - 2026年お金の流れ",p:"saju-wealth"},
+  {v:"커플궁합2",g:"커플궁합지아이2",cap:"相性鑑定 - 「この人と結婚できる？」を読む",p:"saju-compat"},
+  {v:"전통사주 월간",g:"길흉화복지아이",cap:"人生の節目 - 今後の大きな流れ",p:"saju-yearly"},
+  {v:"재물운사주",g:"재물운사주지아이",cap:"金運 - 2027年お金の流れ",p:"saju-wealth"},
   {v:"수능시험운",g:"수능시험운 지아이",cap:"試験運 - 合格タイミング",p:"saju-monthly"},
-  {v:"사주종합최상위",g:"사주종합지아이",cap:"一生四柱 - 生まれた瞬間の運命",p:"saju-full"},
-  {v:"임신자녀운",g:"자녀운세지아이",cap:"子宝運 - 妊娠と出産の時期",p:"saju-light"}
+  {v:"사주종합최상위",g:"사주종합지아이",cap:"四柱原局 - 生まれた瞬間の命式",p:"saju-full"},
 ];
-var AD_M=["재테크","도화살","커플궁합2","전통사주월간"];
-
-var si=0,st=9;
+var si=0,st=8;
 function A(name){var hit=window.ASSETS&&window.ASSETS.media[name];if(hit){if(hit.mp4)return hit.mp4;if(hit.gif)return hit.gif;if(hit.png)return hit.png;if(hit.jpeg)return hit.jpeg;if(hit.webp)return hit.webp;}return "/media/mi00000.png";}
 function AV(name){var hit=window.ASSETS&&window.ASSETS.media[name];return (hit&&hit.mp4)||"";}
-function posterOf(name){var hit=window.ASSETS&&window.ASSETS.media[name];return (hit&&(hit.png||hit.jpeg||hit.webp||hit.gif))||"";}
+function posterOf(name,big){var hit=window.ASSETS&&window.ASSETS.media[name];if(!hit)return "";return (big?(hit.webp||hit.webpsm):(hit.webpsm||hit.webp))||hit.png||hit.jpeg||hit.gif||"";}
 
 function mediaHTML(name,cls,videoAttrs){
   var v=AV(name);
-  var preload=(videoAttrs&&videoAttrs.indexOf('hero')>-1)?'metadata':'none';
-  if(v)return '<video class="'+cls+'" src="'+v+'" muted loop playsinline preload="'+preload+'"'+(videoAttrs&&videoAttrs.indexOf('hero')>-1?' poster="'+posterOf(name)+'"':'')+' onerror="this.style.display=\'none\'"></video>';
+  var isHero=!!(videoAttrs&&videoAttrs.indexOf('hero')>-1);
+  // preload=none + 가벼운 webp 포스터: 첫 화면에서 영상 본문을 받지 않는다.
+  // 모든 카드에 webp 포스터를 붙인다 — 포스터가 없으면 브라우저가 비디오 첫 프레임을
+  // 기다리며 레이아웃을 비워두고, 실측 LCP 가 10초까지 밀렸다(모바일).
+  // 포스터는 즉시 지정한다. 지연 지정(data-poster)으로 바꾼 실험에서는 큰 카드가
+  // 늦게 그려져 LCP 가 오히려 16초까지 밀렸다(실측) — 즉시 지정이 더 빠르다.
+  if(v){var po=posterOf(name,isHero);
+    // 카드 영상은 정지 포스터만 사용한다. LCP 를 영상 프레임이 늦게 덮는 문제를 막고,
+    // 첫 화면에서 mp4 를 전혀 받지 않도록 하기 위함이다.
+    if(!isHero&&po)return '<img class="'+cls+'" src="'+po+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">';
+    var attr=(po?' poster="'+po+'"':'')+(isHero?' fetchpriority="high" data-hero="1"':'');
+    return '<video class="'+cls+'" src="'+v+'" muted loop playsinline preload="none"'+attr+' onerror="this.style.display=\'none\'"></video>';}
   var hit=window.ASSETS&&window.ASSETS.media[name];
-  var src=hit?(hit.gif||hit.png||hit.jpeg||hit.webp||""):"";
-  if(src)return '<img class="'+cls+'" src="'+src+'" alt="" onerror="this.style.display=\'none\'">';
-  return '<div class="'+cls+'" style="background:linear-gradient(135deg,#E8D5C4,#D4B896)"></div>';
+  var src=hit?(hit.webp||hit.gif||hit.png||hit.jpeg||""):"";
+  if(src)return '<img class="'+cls+'" src="'+src+'" alt="" loading="'+(isHero?'eager':'lazy')+'" decoding="async" onerror="this.style.display=\'none\'">';
+  return '<div class="'+cls+'" style="background:var(--raise)"></div>';
 }
 
 function initSw(){
@@ -583,7 +538,10 @@ function initSw(){
   document.getElementById("sw").innerHTML=h;
   var d="";for(var j=0;j<HERO.length;j++)d+='<button class="sw-dot'+(j===0?" on":"")+'" onclick="swG('+j+')"></button>';
   document.getElementById("dots").innerHTML=d;
-  setInterval(function(){swG((si+1)%st)},3500);
+  // LCP 후보(첫 슬라이드 포스터)만 즉시 가져온다.
+  var fp=posterOf(HERO[0].v,true);
+  if(fp){var pl=document.createElement("link");pl.rel="preload";pl.as="image";pl.href=fp;document.head.appendChild(pl);}
+  setInterval(function(){swG((si+1)%st)},6000);
   autoplayVideos(document.getElementById("sw"));
   updateSw();
   window.addEventListener("resize",updateSw);
@@ -604,34 +562,69 @@ function swG(n){si=n;var it=document.querySelectorAll(".sw-item");for(var i=0;i<
 
 function autoplayVideos(root){
   if(!root)return;
-  var vs=root.querySelectorAll("video");
-  for(var i=0;i<vs.length;i++){
-    var v=vs[i];
-    if(v.dataset.ap)return;
-    v.dataset.ap="1";
-  }
   if(!("IntersectionObserver" in window))return;
   requestAnimationFrame(function(){observeVideos();});
 }
 var _io=null;
+// 동시에 재생하는 카드 영상 수를 제한한다. 영상은 LCP 후보가 되기 쉬워
+// 한 화면에서 여러 개를 autoplay 하면 모바일 LCP 가 수십 초까지 밀린다.
+var _activeVideos=[];
+var _videoUnlocked=false;
+function _videoCap(){return window.innerWidth<700?1:2;}
+function _unlockVideos(){
+  if(_videoUnlocked)return;
+  _videoUnlocked=true;
+  var vs=document.querySelectorAll("video:not([data-hero])");
+  for(var i=0;i<vs.length;i++){
+    var r=vs[i].getBoundingClientRect();
+    if(r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth)_playVideo(vs[i]);
+  }
+}
+["pointerdown","touchstart","keydown"].forEach(function(ev){
+  window.addEventListener(ev,_unlockVideos,{once:true,passive:true});
+});
+function _playVideo(v){
+  if(!v||!_videoUnlocked)return;
+  var i=_activeVideos.indexOf(v);
+  if(i<0)_activeVideos.push(v);
+  while(_activeVideos.length>_videoCap()){
+    var old=_activeVideos.shift();
+    if(old&&old!==v)old.pause();
+  }
+  var p=v.play();if(p&&p.catch)p.catch(function(){});
+}
+function _pauseVideo(v){
+  if(!v)return;
+  v.pause();
+  var i=_activeVideos.indexOf(v);
+  if(i>-1)_activeVideos.splice(i,1);
+}
 function observeVideos(){
-  if(_io)return;
-  _io=new IntersectionObserver(function(entries){
-    for(var i=0;i<entries.length;i++){
-      var v=entries[i].target;
-      if(entries[i].isIntersecting){
-        var p=v.play();if(p&&p.catch)p.catch(function(){});
-      }else{v.pause();}
-    }
-  },{threshold:0.15});
+  if(!("IntersectionObserver" in window))return;
+  // 옵저버는 한 번만 만들고, 카드가 추가될 때마다 새 <video> 만 등록한다.
+  // (예전 코드는 _io 가 있으면 즉시 return 해서 뒤에 추가된 카드가 관찰되지 않았다)
+  if(!_io){
+    _io=new IntersectionObserver(function(entries){
+      for(var i=0;i<entries.length;i++){
+        var v=entries[i].target;
+        if(entries[i].isIntersecting)_playVideo(v);
+        else _pauseVideo(v);
+      }
+    },{threshold:0.35});
+  }
   var all=document.querySelectorAll("video");
-  for(var j=0;j<all.length;j++)_io.observe(all[j]);
+  for(var j=0;j<all.length;j++){
+    // 히어로 영상은 포스터만 먼저 보여준다. 첫 화면에서 영상 본문을 받으면
+    // LCP 가 영상 프레임로 늦게 바뀌어 모바일 체감이 크게 나빠진다.
+    if(all[j].dataset.hero)continue;
+    if(all[j].dataset.io)continue;
+    all[j].dataset.io="1";
+    _io.observe(all[j]);
+  }
 }
 
-function mkRV(){var h="";for(var r=0;r<2;r++){for(var i=0;i<RV.length;i++){var v=RV[i];var s="";for(var a=0;a<v.s;a++)s+="\u2605";for(var b=v.s;b<5;b++)s+="\u2606";h+='<div class="rv-card"><div class="rv-top"><div class="rv-av">'+v.a+'</div><div><div class="rv-name">'+v.n+'</div><div class="rv-date">'+v.d+'</div></div></div><div class="rv-stars">'+s+'</div><div class="rv-text">'+v.t+'</div></div>';}}document.getElementById("rvTrack").innerHTML=h;}
-
 function mkG(id,arr){var el=document.getElementById(id);if(!el)return;var h="";for(var i=0;i<arr.length;i++){var p=arr[i];h+='<div class="pc" onclick="goProductCard(this)" data-p="'+(p.p||"")+'" data-m="'+(p.m||"사주종합")+'"><div class="pc-img">'+mediaHTML(p.m||"사주종합","pc-bg")+(p.b?'<span class="pc-b">'+p.b+'</span>':'')+'</div><div class="pc-t">'+p.t+'</div></div>';}el.innerHTML=h;autoplayVideos(el);}
-function mkF(id,arr){var el=document.getElementById(id);if(!el)return;var h="";for(var i=0;i<arr.length;i++){var p=arr[i];h+='<div class="fc" onclick="goProductCard(this)" data-p="'+(p.p||"")+'" data-m="'+(p.m||"사주종합")+'"><div class="fc-img">'+mediaHTML(p.m||"사주종합","fc-bg")+(p.b?'<span class="pc-b">'+p.b+'</span>':'')+'</div><div class="fc-t">'+p.t+'</div>'+(p.d?'<div class="fc-d">'+p.d+'</div>':'')+'</div>';}el.innerHTML=h;autoplayVideos(el);}
+function mkF(id,arr){var el=document.getElementById(id);if(!el)return;if(el.dataset.rendered)return;el.dataset.rendered="1";var h="";for(var i=0;i<arr.length;i++){var p=arr[i];h+='<div class="fc" onclick="goProductCard(this)" data-p="'+(p.p||"")+'" data-m="'+(p.m||"사주종합")+'"><div class="fc-img">'+mediaHTML(p.m||"사주종합","fc-bg")+(p.b?'<span class="pc-b">'+p.b+'</span>':'')+'</div><div class="fc-t">'+p.t+'</div>'+(p.d?'<div class="fc-d">'+p.d+'</div>':'')+'</div>';}el.innerHTML=h;autoplayVideos(el);}
 function mkS(id,arr){var el=document.getElementById(id);if(!el)return;var h="";for(var i=0;i<arr.length;i++){var s=arr[i];h+='<div class="sv" onclick="goFreeItem(\''+s.nm+'\',\''+(s.m||"")+'\')"><span class="sv-ic">'+s.ic+'</span><span class="sv-nm">'+s.nm+'</span></div>';}el.innerHTML=h;}
 function mkMG(){var el=document.getElementById("mgList");if(!el)return;var h="";for(var i=0;i<MG.length;i++){h+='<div class="mg-it"><div class="mg-th">'+mediaHTML(MG_THUMBS[i]||"전통사주","mg-th-img")+'</div><div class="mg-tt">'+MG[i]+'</div></div>';}el.innerHTML=h;}
 
@@ -654,34 +647,32 @@ function dwO(){document.getElementById("dm").className="dm on";document.getEleme
 function dwC(){document.getElementById("dm").className="dm";document.getElementById("dw").className="dw";var s=document.querySelectorAll(".dw-sub");for(var i=0;i<s.length;i++)s[i].className="dw-sub";var it=document.querySelectorAll(".dw-item");for(var j=0;j<it.length;j++)it[j].className="dw-item";}
 function dwT(id,el){var sub=document.getElementById(id);var open=sub.className.indexOf("on")>-1;var all=document.querySelectorAll(".dw-sub");for(var i=0;i<all.length;i++)all[i].className="dw-sub";var items=document.querySelectorAll(".dw-item");for(var j=0;j<items.length;j++){if(items[j].querySelector(".arr"))items[j].className="dw-item";}if(!open){sub.className="dw-sub on";el.className="dw-item open";}}
 function dwN(m,s){dwC();goHome();setTimeout(function(){var tab=document.querySelector('[data-m="'+m+'"]');mg(m,tab);if(s){setTimeout(function(){var all=document.querySelectorAll('#ss-'+m+' .stab');for(var i=0;i<all.length;i++){var oc=all[i].getAttribute("onclick");if(oc&&oc.indexOf("'"+s+"'")>-1){sg(s,all[i]);break;}}},50);}},50);}
-function mg(m,tab){var mt=document.querySelectorAll(".mtab");for(var i=0;i<mt.length;i++)mt[i].className="mtab";if(tab)tab.className="mtab on";document.getElementById("ss-saju").className="stabs"+(m==="saju"?" on":"");document.getElementById("ss-tarot").className="stabs"+(m==="tarot"?" on":"");var pn=document.querySelectorAll(".bdy > .pnl");for(var p=0;p<pn.length;p++)pn[p].className="pnl";var tg=document.getElementById("p-"+m);if(tg)tg.className="pnl on";rs(m);window.scrollTo({top:0,behavior:"smooth"});autoplayVideos(document.getElementById("p-"+m));}
-function sg(s,tab){var pa=tab.parentElement;var tabs=pa.querySelectorAll(".stab");for(var i=0;i<tabs.length;i++)tabs[i].className="stab";tab.className="stab on";var pr;if(s.charAt(0)==="s")pr="p-saju";else if(s.charAt(0)==="z")pr="p-ziwei";else pr="p-tarot";var pn=document.querySelectorAll("#"+pr+" > .pnl");for(var j=0;j<pn.length;j++)pn[j].className="pnl";var tg=document.getElementById("sp-"+s);if(tg)tg.className="pnl on";}
-function rs(m){var sm={saju:"ss-saju",ziwei:"ss-ziwei",tarot:"ss-tarot"};var pm={saju:"p-saju",ziwei:"p-ziwei",tarot:"p-tarot"};var fm={saju:"sa",ziwei:"za",tarot:"ta"};if(!sm[m])return;var tabs=document.querySelectorAll("#"+sm[m]+" .stab");for(var i=0;i<tabs.length;i++)tabs[i].className="stab";if(tabs[0])tabs[0].className="stab on";var pn=document.querySelectorAll("#"+pm[m]+" > .pnl");for(var j=0;j<pn.length;j++)pn[j].className="pnl";var f=document.getElementById("sp-"+fm[m]);if(f)f.className="pnl on";}
+function mg(m,tab){var mt=document.querySelectorAll(".mtab");for(var i=0;i<mt.length;i++)mt[i].className="mtab";if(tab)tab.className="mtab on";document.getElementById("ss-saju").className="stabs"+(m==="saju"?" on":"");var pn=document.querySelectorAll(".bdy > .pnl");for(var p=0;p<pn.length;p++)pn[p].className="pnl";var tg=document.getElementById("p-"+m);if(tg)tg.className="pnl on";rs(m);
+  // 숨겨진 패널은 처음 열 때만 렌더링한다 — 첫 로드에서 수십 장의 이미지를 받지 않도록.
+  if(m==="saju")mkF("fSa",D.sl.concat(D.sg,D.sm,D.sp,D.sy));
+  
+  window.scrollTo({top:0,behavior:"smooth"});autoplayVideos(document.getElementById("p-"+m));}
+function sg(s,tab){var pa=tab.parentElement;var tabs=pa.querySelectorAll(".stab");for(var i=0;i<tabs.length;i++)tabs[i].className="stab";tab.className="stab on";var pr;if(s.charAt(0)==="s")pr="p-saju";else pr="p-free";var pn=document.querySelectorAll("#"+pr+" > .pnl");for(var j=0;j<pn.length;j++)pn[j].className="pnl";var tg=document.getElementById("sp-"+s);if(tg)tg.className="pnl on";
+  if(s==="sa")mkF("fSa",D.sl.concat(D.sg,D.sm,D.sp,D.sy));else if(s==="sl")mkF("fSl",D.sl);else if(s==="sg")mkF("fSg",D.sg);else if(s==="sm")mkF("fSm",D.sm);else if(s==="sp")mkF("fSp",D.sp);else if(s==="sy")mkF("fSy",D.sy);autoplayVideos(tg);}
+function rs(m){var sm={saju:"ss-saju"};var pm={saju:"p-saju"};var fm={saju:"sa"};if(!sm[m])return;var tabs=document.querySelectorAll("#"+sm[m]+" .stab");for(var i=0;i<tabs.length;i++)tabs[i].className="stab";if(tabs[0])tabs[0].className="stab on";var pn=document.querySelectorAll("#"+pm[m]+" > .pnl");for(var j=0;j<pn.length;j++)pn[j].className="pnl";var f=document.getElementById("sp-"+fm[m]);if(f)f.className="pnl on";}
 var ai=0,at=4;
-function initAd(){
-  if(localStorage.getItem("adOff")===new Date().toDateString())return;
-  var h="";
-  for(var i=0;i<AD_M.length;i++){
-    h+='<div class="ad-sl'+(i===0?" on":"")+'">'+mediaHTML(AD_M[i],"ad-vid",' autoplay')+'<span>'+["ほしよみ堂 新規オープン記念","プレミアム四柱鑑定体験","金運特化鑑定","加入ボーナスイベント"][i]+'</span></div>';
-  }
-  document.getElementById("adS").innerHTML=h;
-  document.getElementById("adM").className="ad on";
-  setInterval(function(){ai=(ai+1)%at;var sl=document.querySelectorAll("#adS .ad-sl");for(var s=0;s<sl.length;s++)sl[s].className="ad-sl"+(s===ai?" on":"");document.getElementById("adN").textContent=(ai+1)+" / "+at;},3000);
-}
-function adC(){document.getElementById("adM").className="ad";}
-function adT(){localStorage.setItem("adOff",new Date().toDateString());adC();}
-function goPage(name){dwC();var pages=document.querySelectorAll('.sub-page');for(var i=0;i<pages.length;i++)pages[i].className='sub-page';document.getElementById('mainBody').style.display='none';document.getElementById('mainTabs').style.display='none';var stabs=document.querySelectorAll('.stabs');for(var j=0;j<stabs.length;j++)stabs[j].className='stabs';var target=document.getElementById('page-'+name);if(target)target.className='sub-page on';document.getElementById('hdrBack').className='hdr-back on';document.getElementById('hdrLogo').style.display='none';window.scrollTo({top:0,behavior:'smooth'});}
+function goPage(name){
+  // 規約・個人情報・返金は静的ページ(/terms・/privacy・/refunds)を単一の正とし、
+  // ここに写しを置かない（内容の食い違いが審査で問題になるため）。
+  if(name==='terms'||name==='privacy'||name==='refunds'||name==='tokushoho'||name==='support'){location.href='/'+name;return;}
+  if(name==='pricing')renderPricing();
+  dwC();var pages=document.querySelectorAll('.sub-page');for(var i=0;i<pages.length;i++)pages[i].className='sub-page';document.getElementById('mainBody').style.display='none';document.getElementById('mainTabs').style.display='none';var stabs=document.querySelectorAll('.stabs');for(var j=0;j<stabs.length;j++)stabs[j].className='stabs';var target=document.getElementById('page-'+name);if(target)target.className='sub-page on';document.getElementById('hdrBack').className='hdr-back on';document.getElementById('hdrLogo').style.display='none';window.scrollTo({top:0,behavior:'smooth'});}
 function goHome(){var pages=document.querySelectorAll('.sub-page');for(var i=0;i<pages.length;i++)pages[i].className='sub-page';document.getElementById('mainBody').style.display='';document.getElementById('mainTabs').style.display='';document.getElementById('hdrBack').className='hdr-back';document.getElementById('hdrLogo').style.display='';window.scrollTo({top:0,behavior:'smooth'});}
 
 var PRICING=[
-  {id:'saju-light',name:'ライト四柱鑑定',desc:'基本から始める、あなたの運勢診断',hook:'まずは気軽に試してみませんか？',orig:9800,price:4480,usd:'$22.99',discount:54,btn:'今すぐ基本運勢をチェック（54% OFF）',m:'사주종합최상위1',features:['四柱計算（年柱・月柱・日柱・時柱）','十星分析で「あなたの本音」を解明','十二運星で「今のエネルギー状態」を判定','五行分布チャートで「足りない運気」を可視化','基本性格分析レポート（20章・約40〜50ページ・PDF保存版）']},
-  {id:'saju-standard',name:'スタンダード四柱鑑定',desc:'総合解釈 + 用神分析',hook:'一番人気！恋愛・仕事・金運の「最大のチャンス時期」がわかる',orig:9800,price:6800,usd:'$44.99',discount:31,badge:'人気No.1',btn:'今すぐ総合運勢を解明（31% OFF）',m:'사주종합관계',features:['ライト全内容を含む','用神5法で「あなたの最強の運気」を選定','喜神・忌神で「吉方・凶方」を判定','総合運勢レポート（20章・約100〜120ページ・完全分析・生涯保存版）','納音五行で「隠れた才能」を分析','蔵干で「内なる課題」を解明','韓国伝統・四柱原局（サジュウォングク）完全解析']},
-  {id:'saju-premium',name:'プレミアム四柱鑑定',desc:'大運・神殺・格局＋紫微斗数の完全分析',hook:'人生の転換期を見逃すな！10年ごとの運気変動を完全予測',orig:19800,price:13800,usd:'$89.99',discount:30,badge:'高評価',btn:'今すぐ人生の転機を特定（30% OFF）',m:'길흉화복',features:['スタンダード全内容を含む','大運10年ごと詳細分析（次の転機は〇〇年！）','神殺10種で「吉星・凶星」を精密判定',  '格局で「あなたの人生パターン」を完全解釈','天干・地支の関係（合・沖・刑・破・害）で「人間関係の相性」を分析','用神活用ガイド（吉方位・ラッキーカラー・天職）','空亡で「注意すべき時期」を警告','一生運勢マップ（生涯の転機を完全可視化・詳細分析）','紫微斗数4章（命宮・主星・生年四化・統合運勢マップ）','あなただけの運勢アドバイス（専門家による個別解説）']},
-  {id:'saju-full',name:'フルパッケージ四柱鑑定',desc:'全分析 + 5年歳運 + カスタム',hook:'最高峰の鑑定体験。5年分の歳運 + 生涯マップ + あなただけのアドバイス',orig:29800,price:19800,usd:'$129.99',discount:34,badge:'最上位',btn:'今すぐ究極の鑑定をゲット（34% OFF）',m:'재물운사주1',features:['プレミアム全内容を含む','歳運分析5年分（対象年から5年分の詳細運勢）','三大転機と分岐点の戦略（人生の節目の読み方）','PDFダウンロード対応（永久保存・いつでも見返せる）','あなただけのカスタム運勢アドバイス（専門家による個別解説・完全解釈）','大運ごとの用神変化分析','天干・地支の全関係詳細分析','韓国伝統・万世暦（マンセリョク）基準の命式計算','生涯運勢完全マップ（誕生から最期までの全転機・完全分析）','生業運勢レポート（永久保存版・詳細分析・精密集約）']},
-  {id:'saju-compat',name:'四柱相性鑑定',desc:'恋人・配偶者との運命の絆',hook:'この人との相性は？結婚・別れ・復縁の運命を完全解明',orig:12800,price:7800,usd:'$51.99',discount:39,badge:'相性',btn:'今すぐ相性をチェック',m:'커플궁합',features:['二人の四柱を完全比較（天干・地支・十星・十二運星）','相性スコア100点満点で表示','復縁運・再会運の時期を特定','結婚適齢期・別れ注意期を警告','相性レポート（24章・再会編付き・永久保存版）','相手の気持ち・連絡方法・結婚生活・衝突・復縁を質問別に分析','総合スコア・強み・課題・助言の4点で二人を判定','あなただけの相性アドバイス（専門家による個別解説）']},
-  {id:'saju-wealth',name:'金運特化鑑定',desc:'副業・投資・転職の最佳期',hook:'2026年の「金運ピーク」はいつ？お金の流れを完全予測',orig:9800,price:5800,usd:'$38.99',discount:41,badge:'金運',btn:'今すぐ金運をアップ',m:'재테크',features:['五行分布で「金運の強弱」を詳細分析','用神で「儲かる方位・業界・色」を特定','副業・投資・転職の最佳期を3つ提示','財庫分析で「貯まる体質」を判定','金運レポート（20章・約15〜20ページ・生涯活用版）','財星・財庫と大運から読む金運サイクル分析','あなただけの金運アドバイス（専門家による個別解説）']},
-  {id:'saju-monthly',name:'月間運勢鑑定',desc:'今月の吉日・凶日を完全ガイド',hook:'今月いつがチャンス？恋愛・仕事・金運のバイオリズムを完全把握',orig:3800,price:2480,usd:'$15.99',discount:35,badge:'月額',btn:'今月の運勢をチェック',m:'올해운세',features:['日運カレンダー（毎日の干支・十神）で月の運気を判定','吉日・凶日カレンダー（恋愛・仕事・金運別）','十神別に「動く日・整える日」を日付で表示','月間レポート（20章・約12〜17ページ・詳細分析）']},
-  {id:'saju-yearly',name:'新年運勢鑑定',desc:'2027年の運命を先取り',hook:'2027年は「決断」の年！恋愛・仕事・金運の転機を完全予測',orig:8800,price:4800,usd:'$31.99',discount:45,badge:'2027',btn:'2027年の運勢を先取り',m:'악연피하는사주',features:['歳運干支と12ヶ月の月柱で1年間の運勢を鑑定','恋愛・仕事・金運・健康の4分野を詳細分析','引っ越し・転職・結婚の吉方・吉時期を提示','新年レポート（20章・約13〜19ページ・完全分析・生涯保存版）','あなただけの新年アドバイス（専門家による個別解説）']}
+  {id:'saju-light',name:'ライト四柱鑑定',desc:'基本から始める、あなたの運勢診断',hook:'「自分の性格、実はこうだったのか」——まず基本から読む',orig:4480,price:4480,usd:'$22.99',discount:0,btn:'今すぐ基本運勢をチェック',m:'사주종합최상위1',features:['四柱計算（年柱・月柱・日柱・時柱）','十星分析で「あなたの本音」を解明','十二運星で「今のエネルギー状態」を判定','五行分布チャートで「足りない運気」を可視化','基本性格分析レポート（20章・約72ページ・PDF保存版）']},
+  {id:'saju-standard',name:'スタンダード四柱鑑定',desc:'総合解釈 + 用神分析',hook:'「仕事も恋愛も、動きやすい時期はいつ？」——流れを先に読む',orig:6800,price:6800,usd:'$44.99',discount:0,badge:'標準',btn:'今すぐ総合運勢を読み解く',m:'사주종합관계',features:['ライト全内容を含む','用神5法で「あなたの軸となる運気」を整理','喜神・忌神から「取り入れたい方位・控えたい方位」を整理','総合運勢レポート（20章・約75ページ・詳細分析・PDF保存版）','納音五行で「隠れた才能」を分析','蔵干で「内なる課題」を解明','韓国伝統・四柱原局（サジュウォングク）詳細解析']},
+  {id:'saju-premium',name:'プレミアム四柱鑑定',desc:'大運・神殺・格局＋紫微斗数の詳細分析',hook:'「10年後の自分はどうなってる？」——大運で転機を年齢で読む',orig:13800,price:13800,usd:'$89.99',discount:0,badge:'詳細',btn:'今すぐ人生の転機を読む',m:'길흉화복',features:['スタンダード全内容を含む','プレミアム鑑定レポート（30章・約251ページ・PDF保存版）','大運10年ごとの流れ（転機の目安を年齢で整理）','神殺10種の傾向を整理','格局で「あなたの人生パターン」を読み解く','天干・地支の関係（合・沖・刑・破・害）で「人間関係の相性」を分析','用神活用ガイド（方位の目安・ラッキーカラー・天職の傾向）','空亡から「整えたい時期」を提示','大運・年運マップ（時期ごとの転機を整理）','紫微斗数4章（命宮・主星・生年四化・統合運勢マップ）','命式計算に基づく個別アドバイス']},
+  {id:'saju-full',name:'フルパッケージ四柱鑑定',desc:'転職・結婚・金運、5年分の流れを全部読む',hook:'「転職はいつ？」「結婚は？」——動くべき年が5年分わかる',orig:19800,price:19800,usd:'$129.99',discount:0,badge:'全部入り',btn:'今すぐフル鑑定を申し込む',m:'재물운사주1',features:['プレミアム全内容を含む','フルパッケージ鑑定レポート（36章・約276ページ・5年歳運＋生業＋カスタム総合）','歳運分析5年分（対象年から5年分の詳細運勢）','三大転機と分岐点の戦略（人生の節目の読み方）','PDFダウンロード対応（保存版・いつでも見返せる）','カスタム運勢アドバイス（命式計算に基づく個別解説）','大運ごとの用神変化分析','天干・地支の全関係詳細分析','韓国伝統・万世暦（マンセリョク）基準の命式計算','大運・年運マップ（時期ごとの転機を詳細分析）','生業運勢レポート（PDF保存版・詳細分析）']},
+  {id:'saju-compat',name:'四柱相性鑑定',desc:'恋人・配偶者との相性を読む',hook:'「この人と、結婚できる？別れる？」——縁の時期を読み解く',orig:7800,price:7800,usd:'$51.99',discount:0,badge:'相性',btn:'今すぐ相性をチェック',m:'커플궁합',features:['二人の四柱を詳細比較（天干・地支・十星・十二運星）','相性スコア100点満点で表示','復縁・再会の縁の流れを整理','結婚・別れの節目の目安を提示','相性レポート（24章・約63ページ・再会編付き・PDF保存版）','相手の気持ち・連絡方法・結婚生活・衝突・復縁を質問別に分析','総合スコア・強み・課題・助言の4点で二人を判定','命式計算に基づく相性アドバイス']},
+  {id:'saju-wealth',name:'金運特化鑑定',desc:'副業・転職・お金の見直しの時期を読む',hook:'2027年の「金運の流れ」はいつ？お金の巡りを読む',orig:5800,price:5800,usd:'$38.99',discount:0,badge:'金運',btn:'今すぐ金運をチェック',m:'재테크',features:['五行分布で「金運の強弱」を詳細分析','用神から「相性のよい方位・業界・色」の目安を整理','副業・転職・お金の見直しの時期を3つ提示','財庫分析で「蓄えの傾向」を整理','金運レポート（20章・約62ページ・PDF保存版）','財星・財庫と大運から読む金運サイクル分析','命式計算に基づく金運アドバイス']},
+  {id:'saju-monthly',name:'月間運勢鑑定',desc:'今月の吉日・凶日をガイド',hook:'「今月、動いていい？我慢？」——吉日・凶日を先に確認',orig:2480,price:2480,usd:'$15.99',discount:0,badge:'単発',btn:'今月の運勢をチェック',m:'올해운세',features:['日運カレンダー（毎日の干支・十神）で月の運気を判定','吉日・凶日カレンダー（恋愛・仕事・金運別）','十神別に「動く日・整える日」を日付で表示','月間レポート（20章・約62ページ・詳細分析）']},
+  {id:'saju-yearly',name:'新年運勢鑑定',desc:'2027年の流れを読む',hook:'「2027年はどんな年？」——恋愛・転職・金運の転機を先に読む',orig:4800,price:4800,usd:'$31.99',discount:0,badge:'2027',btn:'2027年の運勢を確認',m:'악연피하는사주',features:['歳運干支と12ヶ月の月柱で1年間の運勢を鑑定','恋愛・仕事・金運・生活リズムの4分野を詳細分析','引っ越し・転職・結婚の吉方・吉時期を提示','新年レポート（20章・約40ページ・2027年の実データ・詳細分析）','命式計算に基づく新年アドバイス']}
 ];
 
 function renderPricing(){
@@ -690,16 +681,14 @@ function renderPricing(){
     var p=PRICING[i];
     h+='<div class="price-card">';
     var vid=AV(p.m);
-    if(vid)h+='<video class="pcv" src="'+vid+'" muted loop playsinline preload="metadata"></video><div class="pshade"></div>';
-    else{var hit=window.ASSETS&&window.ASSETS.media[p.m];var src=hit?(hit.gif||hit.png||hit.jpeg||""):"";if(src)h+='<img class="pcv" src="'+src+'" alt=""><div class="pshade"></div>';}
+    if(vid){var pcPo=posterOf(p.m);if(pcPo)h+='<img class="pcv" src="'+pcPo+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\'"><div class="pshade"></div>';}
+    else{var hit=window.ASSETS&&window.ASSETS.media[p.m];var src=hit?(hit.webp||hit.gif||hit.png||hit.jpeg||""):"";if(src)h+='<img class="pcv" src="'+src+'" alt="" loading="lazy" decoding="async"><div class="pshade"></div>';}
     h+='<div class="pbody">';
     if(p.badge)h+='<span class="badge">'+p.badge+'</span>';
     h+='<h3>'+p.name+'</h3>';
     h+='<p class="desc">'+p.desc+'</p>';
     h+='<p class="hook">'+p.hook+'</p>';
-    h+='<div><span class="old-price">\u00A5'+p.orig.toLocaleString()+'</span>';
-    h+='<span class="new-price">\u00A5'+p.price.toLocaleString()+'</span>';
-    h+='<span class="discount">'+p.discount+'% OFF</span></div>';
+    h+='<div><span class="new-price">\u00A5'+p.price.toLocaleString()+'</span><span style="font-size:11px;color:var(--ink-3);margin-left:6px">税込</span></div>';
     h+='<div class="usd">'+p.usd+'</div>';
     h+='<ul>';
     for(var j=0;j<p.features.length;j++)h+='<li>'+p.features[j]+'</li>';
@@ -711,11 +700,9 @@ function renderPricing(){
   autoplayVideos(document.getElementById('pricingCards'));
 }
 
-initSw();mkRV();
-mkG("gL",D.sl.slice(0,6));mkG("gT",D.sp.slice(0,6));mkG("gM",D.sm.slice(0,6));mkG("gR",D.tl.slice(0,4));mkS("gF",D.fr);
-var saAll=D.sl.concat(D.sg,D.sm,D.sp,D.sy);mkF("fSa",saAll);mkF("fSl",D.sl);mkF("fSg",D.sg);mkF("fSm",D.sm);mkF("fSp",D.sp);mkF("fSy",D.sy);
-var taAll=D.td.concat(D.tl,D.ts);mkF("fTa",taAll);mkF("fTd",D.td);mkF("fTl",D.tl);mkF("fTs",D.ts);
-mkS("gFA",D.fr);mkMG();renderPricing();initAd();
+initSw();
+mkG("gL",D.sl.slice(0,6));mkG("gT",D.sp.slice(0,6));mkG("gM",D.sm.slice(0,6));mkG("gR",D.sl.slice(0,4));mkS("gF",D.fr);
+mkS("gFA",D.fr);mkMG();
 </script>
 </body>
 </html>

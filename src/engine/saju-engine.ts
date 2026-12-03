@@ -307,7 +307,7 @@ const NAYIN_LABELS: string[] = [
   "산두화","산두화","감하수","감하수","성두토","성두토","백랍금","백랍금","양류목","양류목",
   "천하수","천하수","옥상토","옥상토","벽력화","벽력화","송백목","송백목","장류수","장류수",
   "사석금","사석금","산하화","산하화","평지목","평지목","벽상토","벽상토","금박금","금박금",
-  "복등화","복등화","천상수","천상수","대역토","대역토","채환금","채환금","상자목","상자목",
+  "복등화","복등화","천하수","천하수","대역토","대역토","채환금","채환금","상자목","상자목",
   "대계수","대계수","사중토","사중토","천상화","천상화","석류목","석류목","대해수","대해수",
 ];
 
@@ -345,8 +345,13 @@ const CHEONEUL_TABLE: number[][] = [
 ];
 const MUNCHANG_TABLE: number[] = [5,6,8,9,8,9,11,0,2,3];
 const YANGIN_TABLE: number[] = [3,2,6,5,6,5,9,8,0,11];
-const GEUMYEO_TABLE: number[] = [1,2,5,6,4,5,9,10,1,2,10,11];
-const HONGEOM_TABLE: number[] = [9,8,2,1,2,1,9,8,6,5];
+// 금여록(金輿祿) — 일간(日干) 기준: 건록 앞 두 번째 지지 (삼명통회 논금여)
+// 갑辰(4) 을巳(5) 丙·戊未(7) 丁·己申(8) 庚戌(10) 辛亥(11) 壬丑(1) 癸寅(2)
+// ※ 이전 [1,2,5,6,...] 12개 표는 일지 기준의 잘못된 표였음 — 일간 기준 10개로 교체
+const GEUMYEO_TABLE: number[] = [4,5,7,8,7,8,10,11,1,2];
+// 홍염살(紅艷殺) — 일간 기준 표준표: 갑·을→午(6) 병→寅(2) 정→未(7) 무·기→辰(4) 경→戌(10) 신→酉(9) 임→子(0) 계→申(8)
+// ※ 이전 [9,8,2,1,2,1,9,8,6,5]는 거의 전 항목이 표준과 불일치 — 정정
+const HONGEOM_TABLE: number[] = [6,6,2,7,4,4,10,9,0,8];
 
 const SEASON_WEIGHT: Record<Element, Record<Element, number>> = {
   목: { 목:30, 화:15, 토:5,  금:10, 수:20 },
@@ -924,7 +929,7 @@ export function calcSinsal(
   addIf(yeokma[samhapGroup(yearBranchIdx)], "역마살", "驛馬殺", "흉살", "이동·변화·활동성", ["이동","변화","해외"]);
   addIf(yeokma[samhapGroup(dayBranchIdx)], "역마살", "驛馬殺", "흉살", "이동·변화·활동성", ["이동","변화","해외"]);
 
-  const hwagae = [10,4,1,7];
+  const hwagae = [4,10,1,7]; // 寅午戌→辰(4) 申子辰→戌(10) 巳酉丑→丑(1) 亥卯未→未(7) — 이전 [10,4]는 인오술·자진신 그룹이 뒤바뀐 오류
   addIf(hwagae[samhapGroup(yearBranchIdx)], "화개살", "華蓋殺", "길신", "학문·예술·종교·고독", ["학문","종교","예술"]);
   addIf(hwagae[samhapGroup(dayBranchIdx)], "화개살", "華蓋殺", "길신", "학문·예술·종교·고독", ["학문","종교","예술"]);
 
@@ -975,7 +980,7 @@ export function calcSinsal(
   }
 
   {
-    const gy = GEUMYEO_TABLE[dayBranchIdx];
+    const gy = GEUMYEO_TABLE[dayStemIdx];
     const found: string[] = [];
     allBranchIdxs.forEach((b, i) => { if (b === gy) found.push(labels[i]); });
     if (found.length > 0) {

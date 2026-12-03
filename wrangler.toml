@@ -1,0 +1,28 @@
+name = "sajujp-site"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+main = ".open-next/worker.js"
+
+# OpenNext가 생성하는 정적 자산(public/ 전체 — media/templates/fonts/landing.html)
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+# Workers 관측성(로그) 활성화
+[observability]
+enabled = true
+
+# 유료 Workers 플랜에서만 cpu_ms 상향 가능 — GPT+PDF 생성이 무거우므로 필요 시:
+# [limits]
+# cpu_ms = 300000
+
+# 시크릿(API 키 등)은 wrangler.toml에 넣지 않는다.
+# 배포 후 아래 명령으로 등록하거나 Cloudflare Dashboard → Workers → Settings → Variables:
+#   wrangler secret put OPENAI_API_KEY
+#   wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+#   wrangler secret put RESEND_API_KEY
+#   wrangler secret put KOMOJU_SECRET_KEY
+#   wrangler secret put VOICEVOX_PROXY_URL   # TTS(任意): Oracle VOICEVOX 프록시 — 미설정 시 「音声で聞く」버튼 숨김
+#   wrangler secret put TTS_TOKEN            # TTS(任意): Workers→Oracle 내부 호출 키
+#   ... (.env.example 참조)
+# NEXT_PUBLIC_* 변수는 빌드 시점에 필요하므로 .env.production 또는 대시보드 빌드 env에 등록.

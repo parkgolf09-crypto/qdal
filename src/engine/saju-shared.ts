@@ -245,8 +245,10 @@ export const CHEONEUL_TABLE: number[][] = [
 
 export const MUNCHANG_TABLE: number[] = [5, 6, 8, 9, 8, 9, 11, 0, 2, 3];
 export const YANGIN_TABLE: number[] = [3, 2, 6, 5, 6, 5, 9, 8, 0, 11];
-export const GEUMYEO_TABLE: number[] = [1, 2, 5, 6, 4, 5, 9, 10, 1, 2, 10, 11];
-export const HONGEOM_TABLE: number[] = [9, 8, 2, 1, 2, 1, 9, 8, 6, 5];
+// 금여록 — 일간 기준(건록 앞 두 번째 지지). saju-engine.ts와 동일 표.
+export const GEUMYEO_TABLE: number[] = [4, 5, 7, 8, 7, 8, 10, 11, 1, 2];
+// 홍염살 — 일간 기준 표준표. saju-engine.ts와 동일.
+export const HONGEOM_TABLE: number[] = [6, 6, 2, 7, 4, 4, 10, 9, 0, 8];
 
 // ================================================================
 // 납음오행 (수정된 데이터)

@@ -4,7 +4,7 @@
  *
  * ※ 이 스크립트와 산출물은 운영자만 확인하는 내부 자료입니다.
  *   고객 화면·API 응답에는 어떤 비용·토큰 정보도 노출되지 않습니다 (report-pdf 응답 필드에서 제거됨).
- * ※ OpenAI 토큰 단가 비교 열은 요청에 따라 제거 — 실제 AI 비용은 Supabase orders.estimated_ai_cost로만 집계합니다.
+ * ※ OpenAI 토큰 단가 비교 열은 요청에 따라 제거 — 실제 해석 비용은 Supabase orders.estimated_ai_cost로만 집계합니다.
  * ※ 표의 OpenAI 열 = Supabase에 기록된 estimated_ai_cost 합산 예상치 (단가 비교 아님).
  */
 import { readFileSync, existsSync } from "node:fs";

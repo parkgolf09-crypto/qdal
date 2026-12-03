@@ -49,21 +49,21 @@ function DemoInner() {
         </button>
       </div>
       <style jsx global>{`
-        .wrap { max-width: 480px; margin: 0 auto; padding: 40px 20px; min-height: 100dvh; display: flex; align-items: center; }
-        .dlg { width: 100%; border: 1px solid #E1E1E1; border-radius: 16px; padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,0.08); }
-        .paddle-badge { display: inline-block; font-size: 10px; font-weight: 700; color: #9E25C7; background: #F6E8FB; padding: 3px 10px; border-radius: 8px; margin-bottom: 12px; }
-        h1 { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
-        .ord { font-size: 12px; color: #888; margin-bottom: 18px; }
-        .field { margin-bottom: 12px; }
-        .field label { display: block; font-size: 11px; color: #666; margin-bottom: 4px; }
-        .field input { width: 100%; padding: 12px; border: 1px solid #E1E1E1; border-radius: 8px; font-size: 14px; background: #FAFAFA; }
-        .row { display: flex; gap: 10px; }
-        .row .field { flex: 1; }
-        .note { font-size: 11px; color: #999; margin-top: 8px; }
-        .err { color: #C62828; font-size: 12px; margin-top: 8px; }
-        .pay { display: block; width: 100%; margin-top: 16px; padding: 15px; background: #111; color: #fff; font-size: 15px; font-weight: 700; border-radius: 10px; }
-        .pay:disabled { opacity: 0.5; }
-      `}</style>
+.wrap { max-width: 520px; margin: 0 auto; padding: 40px 20px; min-height: 100dvh; display: flex; align-items: center; }
+.dlg { width: 100%; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); padding: 24px; }
+.paddle-badge { display: inline-block; font-size: 10px; font-weight: 500; letter-spacing: 0.04em; color: var(--ink-3); border: 1px solid var(--line); background: var(--paper-2); padding: 3px 8px; border-radius: 4px; margin-bottom: 14px; }
+h1 { font-family: var(--serif); font-size: 21px; font-weight: 500; margin-bottom: 4px; }
+.ord { font-size: 11.5px; color: var(--ink-3); margin-bottom: 18px; font-variant-numeric: tabular-nums; }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 11px; color: var(--ink-2); margin-bottom: 4px; }
+.field input { width: 100%; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-s); font-size: 14px; background: var(--paper-2); color: var(--ink); font-variant-numeric: tabular-nums; }
+.row { display: flex; gap: 10px; }
+.row .field { flex: 1; }
+.note { font-size: 11px; color: var(--ink-3); margin-top: 8px; line-height: 1.7; }
+.err { color: var(--err); font-size: 12px; margin-top: 8px; }
+.pay { display: block; width: 100%; min-height: 48px; margin-top: 18px; padding: 14px; background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 500; border-radius: var(--r-m); }
+.pay:disabled { opacity: 0.5; }
+`}</style>
     </div>
   );
 }

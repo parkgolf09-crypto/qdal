@@ -4,7 +4,7 @@
  * 2) template/ 의 리포트 표지 webp 를 public/templates 로 복사
  * 3) src/lib/asset-manifest.json 생성 → catalog.ts 가 import 해서 매핑
  */
-import { readdirSync, mkdirSync, copyFileSync, writeFileSync, statSync } from 'node:fs';
+import { readdirSync, mkdirSync, copyFileSync, writeFileSync, statSync, existsSync } from 'node:fs';
 import { join, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -77,6 +77,15 @@ for (const f of readdirSync(TPL_SRC)) {
 const mapObj = {};
 for (const a of media) {
   (mapObj[a.title] ??= {})[a.ext] = `/media/${a.file}`;
+  // 경량화 산출물(scripts/optimize-media.mjs)이 이미 있으면 함께 노출한다.
+  // prepare-assets 재실행만으로 webp/mp4 참조가 사라지지 않게 한다.
+  const base = a.file.slice(0, a.file.length - extname(a.file).length);
+  for (const derived of ['webp', 'mp4']) {
+    const derivedFile = `${base}.${derived}`;
+    if (existsSync(join(MEDIA_DST, derivedFile)) && !mapObj[a.title][derived]) {
+      mapObj[a.title][derived] = `/media/${derivedFile}`;
+    }
+  }
 }
 const tplObj = {};
 for (const a of templates) tplObj[a.title] = `/templates/${a.file}`;

@@ -225,6 +225,31 @@ export async function markPaid(id: string, transactionId?: string): Promise<bool
  *  PostgREST가 400을 돌려주는데, 그때는 게이트 1(paid 검증)만으로 운영하되
  *  실패를 로그로 남겨 마이그레이션 실행을 알린다.)
  */
+/**
+ * issued_at 컬럼 존재 여부 — 프로세스 내 1회만 프로브하고 캐시한다.
+ * 컬럼이 없으면(마이그레이션 미실행) claimIssuance가 항상 실패하므로,
+ * GPT 생성·PDF 렌더링 같은 고비용 작업 "전"에 호출해 토큰 낭비를 막는다.
+ */
+let issuedAtColumnCache: boolean | null = null;
+export async function issuedAtColumnAvailable(): Promise<boolean> {
+  if (issuedAtColumnCache !== null) return issuedAtColumnCache;
+  if (!sbReady()) {
+    issuedAtColumnCache = memFallbackAllowed();
+    return issuedAtColumnCache;
+  }
+  try {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/payment_orders?select=issued_at&limit=0`,
+      { headers: sbHeaders() }
+    );
+    issuedAtColumnCache = res.ok;
+    if (!res.ok) console.error(`[orders] issued_at probe failed ${res.status} — run supabase-migration-issued-at.sql`);
+  } catch {
+    issuedAtColumnCache = false;
+  }
+  return issuedAtColumnCache;
+}
+
 export async function claimIssuance(id: string): Promise<{ claimed: boolean; degraded?: string }> {
   if (!sbReady()) {
     const o = memOrders.get(id);

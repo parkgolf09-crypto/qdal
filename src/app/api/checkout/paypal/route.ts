@@ -7,6 +7,7 @@ import {
 import { findProduct, isSellableProduct } from "@/lib/catalog";
 import { createOrder, generateOrderId } from "@/lib/orders";
 import { saveCustomerEmail } from "@/lib/supabase";
+import { hasPurchaseConsent } from "@/lib/consent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +22,9 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    if (!hasPurchaseConsent(body)) {
+      return NextResponse.json({ error: "利用規約・個人情報処理方針・返金ポリシーへの同意と、18歳以上の確認が必要です。" }, { status: 400 });
+    }
     const product = findProduct(String(body.productId ?? ""));
     if (!product || !isSellableProduct(product.id))
       return NextResponse.json({ error: "商品が見つかりません" }, { status: 404 });
@@ -56,8 +60,8 @@ export async function POST(req: NextRequest) {
       amountJpy: product.price,
       productName: `${product.name}（四柱推命鑑定レポート）`,
       orderId,
-      returnUrl: `${origin}/payment/paypal-return?order=${orderId}`,
-      cancelUrl: `${origin}/payment/paypal-return?order=${orderId}&cancelled=1`,
+      returnUrl: `${origin}/payment/paypal-return?order=${orderId}&product=${product.id}`,
+      cancelUrl: `${origin}/payment/paypal-return?order=${orderId}&cancelled=1&product=${product.id}`,
       brandName: "四柱推命◆ほしよみ堂の占い",
     });
     if (!res.ok) {

@@ -60,7 +60,7 @@ WordPress(PHP)와 리소스를 나눠 쓰게 되어 느려집니다. **분리가
 
 흐름:
 1. 고객이 카드 클릭 → 상품 페이지 → 생년월일 입력 → `/api/saju` 계산
-2. 결제 (Paddle 카드 or KOMOJU PayPay)
+2. 결제 (KOMOJU 컨비니·은행송금·Pay-easy·Paidy. PayPal은 설정 시 보조)
 3. 결제 완료 페이지 → 이름/이메일 입력 → `/api/report-pdf`
 4. 서버: 사주 JSON → 상품별 챕터 프롬프트 → GPT 해석 → 템플릿 PDF → 이메일 발송
 5. 동시에 이메일만 Supabase에 자동 저장

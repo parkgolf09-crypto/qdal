@@ -18,7 +18,7 @@ export function GET() {
   const items = PRODUCTS.filter((p) => isSellableProduct(p.id))
     .map(
       (p) =>
-        `- ${p.name} (${BASE}/product/${p.id}): ${p.desc}. 가격 ${yen(p.price)} (정가 ${yen(p.orig)}, ${p.discount}% OFF). ` +
+        `- ${p.name} (${BASE}/product/${p.id}): ${p.desc}. 가격 ${yen(p.price)}（税込）. ` +
         `포함: ${p.features.slice(0, 4).join(" / ")}`
     )
     .join("\n");
@@ -34,8 +34,8 @@ export function GET() {
 - 運営: ${COMPANY.operator}（代表 ${COMPANY.ceo}）
 - 言語: 日本語（お客様向けUI・鑑定文・PDFすべて日本語）
 - 提供内容: 四柱推命鑑定レポート（PDF、メール送付）
-- 提供方法: Web上で生年月日・出生時刻・性別を入力 → 決済 → レポート生成（通常1〜5分）
-- お支払い: クレジットカード / PayPay / コンビニ決済 / あと払い（Paidy）
+- 提供方法: Web上で生年月日・出生時刻・性別を入力 → 決済 → レポート生成（通常5〜15分、混雑時は最大24時間）
+- お支払い: PayPal（クレジットカード）。その他の決済方法は順次追加予定。
 - お問い合わせ: ${COMPANY.email}
 - 表示価格: すべて税込（JPY）
 
@@ -49,10 +49,11 @@ ${items}
 - 個人情報処理方針: ${BASE}/privacy
 - 返金ポリシー: ${BASE}/refunds
 - 特定商取引法に基づく表記: ${BASE}/tokushoho
+- カスタマーセンター（お問い合わせフォーム）: ${BASE}/support
 
 ## 注意
 - 鑑定結果は伝統命理学と統計に基づく参考情報であり、医学的・法的助言ではありません。
-- 決済カード情報は決済代行（KOMOJU 等）が処理し、当サービスは保存しません。
+- 決済情報は決済代行（KOMOJU・PayPal）が処理し、当サービスは保存しません。
 `;
 
   return new Response(body, {

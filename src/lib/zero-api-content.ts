@@ -44,7 +44,7 @@ const PROFILES: Record<string, ProductProfile> = {
     checks: ["運の強弱ではなく、何を広げ、何を整理する時期なのかで判断します。", "同じ干支の影響でも、余力のある日と疲労時では表れ方が変わる点を見ます。", "決断の根拠に実際の命式値が残っているかを最後に確認します。"],
   },
   "saju-full": {
-    name: "完全鑑定",
+    name: "総合鑑定",
     domains: ["短期の整え方", "中期の役割", "長期の人生設計", "人との協働", "運の重なり"],
     openings: ["長い流れを、今日できる準備まで分解して読み解きます。", "大運と年運が重なる場面では、勢いより順序を見たほうが判断しやすくなります。", "一人の性質だけでなく、周囲との役割分担まで含めて考えます。"],
     actions: ["一年後に残したいものを三つに絞り、今月の予定から一つだけ余白を作ってください。", "短期・中期・長期の行動をそれぞれ一行で書き、同時に始めず順番を決めましょう。", "相手に任せる仕事と自分が決める仕事を分け、次の打合せで共有してください。"],
@@ -102,7 +102,7 @@ const PRODUCT_HOOKS: Record<string, { title: string; hook: string; focuses: stri
   "saju-full": {
     title: "フルパッケージ四柱鑑定",
     hook: "短期の行動から長期の人生設計まで、運の流れを実行できる順番に落とし込みます。",
-    focuses: ["人生全体の設計図", "短期の立て直し", "中期の役割", "長期の方向", "大運と年運の重なり", "仕事の拡張", "財運の守り", "関係の役割分担", "用神の時期別活用", "五年の計画", "決断の優先順位", "変化に伴う責任", "今手放すもの", "残すべき関係", "生活の仕組み化", "実行を止める要因", "再開する時期", "短期・中期・長期の境界", "人生設計の検証", "実行を続ける仕組み", "見直しのタイミング", "完全鑑定の結論"],
+    focuses: ["人生全体の設計図", "短期の立て直し", "中期の役割", "長期の方向", "大運と年運の重なり", "仕事の拡張", "財運の守り", "関係の役割分担", "用神の時期別活用", "五年の計画", "決断の優先順位", "変化に伴う責任", "今手放すもの", "残すべき関係", "生活の仕組み化", "実行を止める要因", "再開する時期", "短期・中期・長期の境界", "人生設計の検証", "実行を続ける仕組み", "見直しのタイミング", "総合鑑定の結論"],
   },
   "saju-compat": {
     title: "四柱相性鑑定",
@@ -240,6 +240,43 @@ function domainsForChapter(profile: ProductProfile, productId: string | undefine
   return [primary];
 }
 
+/**
+ * 同じ言い回しが章ごとに繰り返されると、内容が違っても「同じ型」に読める。
+ * 章番号で語彙を切り替え、命式の引用（evidence）だけを共通の根拠として残す。
+ */
+const EVIDENCE_CLAUSES = [
+  (e: string) => `「${e}」が根拠で、`,
+  (e: string) => `命式の「${e}」を踏まえ、`,
+  (e: string) => `「${e}」という記述を根拠に、`,
+  (e: string) => `命式に「${e}」とあることから、`,
+  (e: string) => `「${e}」という特徴を前提に、`,
+  (e: string) => `「${e}」を手がかりに、`,
+  (e: string) => `「${e}」と出ている点を踏まえ、`,
+  (e: string) => `「${e}」という計算結果を背景に、`,
+  (e: string) => `「${e}」を事実として置くと、`,
+  (e: string) => `命式が示す「${e}」から、`,
+  (e: string) => `「${e}」という一文を根に、`,
+  (e: string) => `「${e}」を判断の材料にして、`,
+];
+const EVIDENCE_LEADS = [
+  (e: string) => `命式に残る「${e}」が、この読みの土台です。`,
+  (e: string) => `根拠は「${e}」という記述にあります。`,
+  (e: string) => `「${e}」——この一文を起点にします。`,
+  (e: string) => `命式には「${e}」とあります。`,
+  (e: string) => `ここで参照したいのは「${e}」です。`,
+  (e: string) => `判断の材料は「${e}」です。`,
+  (e: string) => `この章の読みを支えるのは「${e}」です。`,
+  (e: string) => `まず「${e}」を確認してください。`,
+  (e: string) => `計算表の「${e}」が、次の判断につながります。`,
+  (e: string) => `「${e}」という事実を、生活の言葉に置き換えます。`,
+];
+function evidenceClause(evidence: string, index: number): string {
+  return EVIDENCE_CLAUSES[index % EVIDENCE_CLAUSES.length](evidence);
+}
+function evidenceLead(evidence: string, index: number): string {
+  return EVIDENCE_LEADS[index % EVIDENCE_LEADS.length](evidence);
+}
+
 function naturalizeSavedProse(text: string): string {
   return text
     .replace(/ことがあるかもしれません/g, "場面があります")
@@ -265,31 +302,34 @@ function hookOpening(domain: string, question: string, index: number): string {
   return list[index % list.length];
 }
 
-function directAnswer(question: string, evidence: string, domain: string, productId?: string, focus = "この章の中心テーマ"): string {
+function directAnswer(question: string, evidence: string, domain: string, productId?: string, focus = "この章の中心テーマ", answerIndex = 0): string {
+  const ev = evidenceClause(evidence, answerIndex);
   if (productId === "saju-compat") {
-    if (/どちら|先に気持ち/.test(question)) return `この二人では、Aさんが先に言葉にして整理し、Bさんが受け止めてから反応する流れが読みやすいです。計算上の手がかりは「${evidence}」で、Bさんの沈黙を気持ちの薄さと決めつけず、返答の時間を約束することが関係を守ります。`;
-    if (/お金|家事|家族|境界/.test(question)) return `結婚後のお金・家事・家族の境界は、Aさんが提案してBさんが実行するように固定せず、金額・担当・期限を二人で先に書くことが答えです。計算上の手がかりは「${evidence}」で、曖昧な期待を役割の押し付けに変えないことが重要です。`;
-    if (/一緒に働く|誰が決め|調整/.test(question)) return `一緒に働くなら、Aさんが方向とアイデアを出し、Bさんが実行条件を確認する分担が機能しやすいです。ただし最終決定者と見直し日を共有してください。判断材料になったのは「${evidence}」です。`;
-    if (/復縁|再会|現実的な条件/.test(question)) return `復縁を望む前に、過去の問題が変わった証拠と、再会後の連絡・距離・責任の取り決めを確認することが答えです。「${evidence}」はその条件を検討する計算上の手がかりですが、気持ちの強さだけでは再会の準備が整ったとは判断しません。`;
-    if (/返事|揺れ|境界/.test(question)) return `返事がないときは追い連絡の回数と待つ期限を決め、相手の沈黙を自分の価値の判断に使わないことが境界になります。「${evidence}」を、相手を決めつける材料ではなく確認する条件として使います。`;
-    return `この二人の関係では、${focus}について、先に言葉にする側と時間を置いて受け止める側を分けて考えることが答えです。計算上の手がかりは「${evidence}」で、二人の反応を同じ速さに合わせるより、次の約束の決め方を調整します。`;
+    if (/どちら|先に気持ち/.test(question)) return `この二人では、Aさんが先に言葉にして整理し、Bさんが受け止めてから反応する流れが読みやすいです。${ev}Bさんの沈黙を気持ちの薄さと決めつけず、返答の時間を約束することが関係を守ります。`;
+    if (/お金|家事|家族|境界/.test(question)) return `結婚後のお金・家事・家族の境界は、Aさんが提案してBさんが実行するように固定せず、金額・担当・期限を二人で先に書くことが答えです。${ev}曖昧な期待を役割の押し付けに変えないことが重要です。`;
+    if (/一緒に働く|誰が決め|調整/.test(question)) return `一緒に働くなら、Aさんが方向とアイデアを出し、Bさんが実行条件を確認する分担が機能しやすいです。ただし最終決定者と見直し日を共有してください。${ev}二人の役割を固定しすぎないほうが、長く続きます。`;
+    if (/復縁|再会|現実的な条件/.test(question)) return `復縁を望む前に、過去の問題が変わった証拠と、再会後の連絡・距離・責任の取り決めを確認することが答えです。${ev}気持ちの強さだけでは再会の準備が整ったとは判断しません。`;
+    if (/返事|揺れ|境界/.test(question)) return `返事がないときは追い連絡の回数と待つ期限を決め、相手の沈黙を自分の価値の判断に使わないことが境界になります。${ev}相手を決めつける材料ではなく、確認する条件として使います。`;
+    return `この二人の関係では、${focus}について、先に言葉にする側と時間を置いて受け止める側を分けて考えることが答えです。${ev}二人の反応を同じ速さに合わせるより、次の約束の決め方を調整します。`;
   }
-  if (/配偶者|結婚|家族|衝突/.test(question)) return `この問いへの答えは、相手に求める安心を言葉にしないまま我慢を重ねないことです。配偶者との関係では、${focus}に関する期待を役割・時間・譲れない条件へ分ける必要があります。「${evidence}」を、相手を決めつける根拠ではなく、二人で確認する具体的な条件として読みます。`;
-  if (/重要な時期|いつ|転職|財運/.test(question)) return `重要な時期は、日付だけで決まるものではありません。${focus}を選ぶときに、命式の「${evidence}」と資金・責任・準備の三条件が揃った時点を動く目安にします。`;
-  if (/用神/.test(question)) return `用神を日常で活用する方法は、用語を覚えることではなく、${focus}の場面で不足しやすい条件を生活に一つ置くことです。「${evidence}」を根拠に、環境・時間・役割のどれを整えるか決めます。`;
-  if (/現在の大運|大運/.test(question)) return `現在の大運では、${focus}をすぐ広げる選択と、まだ確認を重ねる選択を分けます。「${evidence}」が示す流れを成果の保証とはせず、今の責任と使える余力を照らして判断します。`;
-  if (/核心|転換点|五年間|長期|計画/.test(question)) return `この問いの答えは、${focus}を転換点の名前で終わらせず、何を広げ、何を整理するかに分けることです。計算上の手がかりは「${evidence}」で、変化を選ぶ前に資金・時間・協力者の条件を確認します。`;
-  if (/給与|事業|成果型|収入を増やす/.test(question)) return `収入の形は、${focus}で成果がどの経路から返ってくるかで見分けます。「${evidence}」を手がかりに、固定給・成果報酬・事業収入の違いを責任と自由時間まで含めて比べます。`;
-  if (/副業|転職|拡大/.test(question)) return `副業・転職・拡大を選ぶ条件は、魅力より先に三か月続けられる時間と費用があることです。${focus}に関する「${evidence}」を、始める根拠と撤退条件の両方に使います。`;
-  if (/契約|共同事業|投資|リスク/.test(question)) return `契約・共同事業・投資では、期待する利益より先に担当・期限・中止条件を決めます。「${evidence}」は好機の保証ではなく、責任が増える箇所を確認する根拠です。`;
-  if (/今月|重要な流れ|約束|決断|休息|良い日|月末/.test(question)) return `今月は、${focus}を一つの予定表に詰め込まず、決める日・確認する日・休む日へ分けることが答えです。「${evidence}」を日付の吉凶ではなく、その日に適した行動の条件として読みます。`;
-  if (/今年|四半期|転換期|引っ越し|結婚|年末/.test(question)) return `今年の流れは、${focus}について始める・広げる・整理する時期を分けて考えることが答えです。「${evidence}」を使い、時期だけで急がず、資金・時間・協力者が揃ったかを確認します。`;
+  if (/配偶者|結婚|家族|衝突/.test(question)) return `この問いへの答えは、相手に求める安心を言葉にしないまま我慢を重ねないことです。配偶者との関係では、${focus}に関する期待を役割・時間・譲れない条件へ分ける必要があります。${ev}相手を決めつける根拠ではなく、二人で確認する具体的な条件として読みます。`;
+  if (/重要な時期|いつ|転職|財運/.test(question)) return `重要な時期は、日付だけで決まるものではありません。${focus}を選ぶときに、${ev}資金・責任・準備の三条件が揃った時点を動く目安にします。`;
+  if (/用神/.test(question)) return `用神を日常で活用する方法は、用語を覚えることではなく、${focus}の場面で不足しやすい条件を生活に一つ置くことです。${ev}環境・時間・役割のどれを整えるか決めます。`;
+  if (/現在の大運|大運/.test(question)) return `現在の大運では、${focus}をすぐ広げる選択と、まだ確認を重ねる選択を分けます。${ev}流れを成果の保証とはせず、今の責任と使える余力を照らして判断します。`;
+  if (/核心|転換点|五年間|長期|計画/.test(question)) return `この問いの答えは、${focus}を転換点の名前で終わらせず、何を広げ、何を整理するかに分けることです。${ev}変化を選ぶ前に資金・時間・協力者の条件を確認します。`;
+  if (/給与|事業|成果型|収入を増やす/.test(question)) return `収入の形は、${focus}で成果がどの経路から返ってくるかで見分けます。${ev}固定給・成果報酬・事業収入の違いを責任と自由時間まで含めて比べます。`;
+  if (/副業|転職|拡大/.test(question)) return `副業・転職・拡大を選ぶ条件は、魅力より先に三か月続けられる時間と費用があることです。${ev}始める根拠と撤退条件の両方に使います。`;
+  if (/契約|共同事業|投資|リスク/.test(question)) return `契約・共同事業・投資では、期待する利益より先に担当・期限・中止条件を決めます。${ev}好機の保証ではなく、責任が増える箇所を確認する根拠として使います。`;
+  if (/今月|重要な流れ|約束|決断|休息|良い日|月末/.test(question)) return `今月は、${focus}を一つの予定表に詰め込まず、決める日・確認する日・休む日へ分けることが答えです。${ev}日付の吉凶ではなく、その日に適した行動の条件として読みます。`;
+  if (/今年|四半期|転換期|引っ越し|結婚|年末/.test(question)) return `今年の流れは、${focus}について始める・広げる・整理する時期を分けて考えることが答えです。${ev}時期だけで急がず、資金・時間・協力者が揃ったかを確認します。`;
   if (/生まれ持った|性質|本質/.test(question) || /生まれ持った|輪郭|本質/.test(focus)) {
-    return `生まれ持った性質を一言で表すなら、「${focus}を通じて、自分の基準を静かに磨く力」です。計算上の手がかりは「${evidence}」で、これは単なる印象ではなく、選択の場面で何を優先するかに表れます。`;
+    return `生まれ持った性質を一言で表すなら、「${focus}を通じて、自分の基準を静かに磨く力」です。${ev}これは単なる印象ではなく、選択の場面で何を優先するかに表れます。`;
   }
-  if (/恋愛|相手|人間関係/.test(question) || /恋愛|関係|気持ち|距離/.test(focus)) return `恋愛で繰り返しやすい失敗は、「${focus}」の場面で一つの言葉から相手全体を判断し、確認する前に距離を置くことです。「${evidence}」が示す繊細さは弱点ではなく、事実と解釈を分ければ関係を見抜く力になります。`;    if (/仕事|職場|役割/.test(question) || /仕事|役割|契約/.test(focus)) return `この命式に合う仕事の環境は、「${focus}」を任され、成果の基準と裁量の範囲が明確な場所です。「${evidence}」を手がかりに、単調に待つだけの環境より、判断して動き、結果を確認できる役割が向いていると読みます。`;    if (/お金|財|支出|収入/.test(question) || /お金|財|支出|収入/.test(focus)) return `お金を貯めにくくする習慣は、「${focus}」の場面で人の期待や目の前の機会を優先し、支出の上限を先に決めないことです。「${evidence}」が示す動きの強さを、72時間の保留と固定額の積立に置き換えると流れを整えられます。`;
-  if (/生活/.test(question)) return `生活で最初に変えるべき一つは、「${focus}」に負担が集中する時間帯を固定して観察することです。「${evidence}」を手がかりに、全部を変えるのではなく、最も疲れが出る一場面から整えます。`;
-  return `この章の答えは、「${focus}」で自然に使える強みと、疲れたときに過剰になる反応を分けることです。「${evidence}」が、その境目を示す計算上の手がかりになります。`;
+  if (/恋愛|相手|人間関係/.test(question) || /恋愛|関係|気持ち|距離/.test(focus)) return `恋愛で繰り返しやすい失敗は、「${focus}」の場面で一つの言葉から相手全体を判断し、確認する前に距離を置くことです。${ev}繊細さは弱点ではなく、事実と解釈を分ければ関係を見抜く力になります。`;
+  if (/仕事|職場|役割/.test(question) || /仕事|役割|契約/.test(focus)) return `この命式に合う仕事の環境は、「${focus}」を任され、成果の基準と裁量の範囲が明確な場所です。${ev}単調に待つだけの環境より、判断して動き、結果を確認できる役割が向いていると読みます。`;
+  if (/お金|財|支出|収入/.test(question) || /お金|財|支出|収入/.test(focus)) return `お金を貯めにくくする習慣は、「${focus}」の場面で人の期待や目の前の機会を優先し、支出の上限を先に決めないことです。${ev}動きの強さを、72時間の保留と固定額の積立に置き換えると流れを整えられます。`;
+  if (/生活/.test(question)) return `生活で最初に変えるべき一つは、「${focus}」に負担が集中する時間帯を固定して観察することです。${ev}全部を変えるのではなく、最も疲れが出る一場面から整えます。`;
+  return `この章の答えは、「${focus}」で自然に使える強みと、疲れたときに過剰になる反応を分けることです。${ev}その境目を、選択の条件として使ってください。`;
 }
 
 function concreteAction(profile: ProductProfile, productId: string | undefined, chapterIndex: number, domain: string, focus = "この章の中心テーマ"): string {
@@ -335,23 +375,63 @@ function transitionFor(chapterIndex: number): string {
   return [
     "ここで見落としたくないのは、", "この特徴が日常で動くのは、", "読みを生活へ移すと、", "実際の選択に置き換えると、",
     "この命式の面白さは、", "判断の癖として現れるのは、", "人との関わりで差が出るのは、", "仕事や暮らしで確認したいのは、",
-  ][chapterIndex % 8];
+    "予定表の上では、", "誰かと話す場面では、", "一人で決めるときには、", "疲れが残った日には、",
+    "半年後の自分から見直すと、", "お金と時間の配分では、", "頼まれごとが重なったとき、", "習慣を変える最初の一週間は、",
+  ][chapterIndex % 16];
 }
 
 function actionIntroFor(chapterIndex: number): string {
-  return ["まず一つだけ試すなら、", "今週の記録としては、", "次に同じ場面が来たら、", "手帳に残す行動は、", "今月の実践に選ぶなら、", "具体的には、"][chapterIndex % 6];
+  return [
+    "まず一つだけ試すなら、", "今週の記録としては、", "次に同じ場面が来たら、", "手帳に残す行動は、",
+    "今月の実践に選ぶなら、", "具体的には、", "無理なく始めるなら、", "三日だけ試すなら、",
+    "家族や同僚を巻き込むなら、", "月末に振り返る前提で、", "気力があるうちに、", "次の休日に、",
+  ][chapterIndex % 12];
 }
 
 function bridgeFor(chapterIndex: number, previousTitle: string, identity: { title: string; focus: string }): string {
-  const title = clean(previousTitle, "前のテーマ");
+  const title = clean(previousTitle, "前のテーマ").replace(/^第[一二三四五六七八九十百]+章[\s\u3000]*/, "");
   return [
     `前章「${title}」で確認したことを受け、ここでは${identity.title}の「${identity.focus}」へ視点を移します。`,
     `これまでに見た「${title}」の内容を、今度は${identity.focus}という生活場面から読み直します。`,
-    `前の章で整理した命式の特徴は、${identity.focus}では別の形で表れます。ここではその違いを追います。`,
     `「${title}」で得た手がかりを、${identity.focus}の具体的な選択に置き換えて考えます。`,
     `ここからは計算表の説明を離れ、${identity.title}における${identity.focus}の扱い方を見ていきます。`,
     `同じ命式でも場面が変われば表れ方は変わります。今回は${identity.focus}に焦点を絞ります。`,
-  ][chapterIndex % 6];
+    `「${title}」の話を、${identity.focus}の場面に引き寄せると、別の判断基準が見えてきます。`,
+    `ここまでの流れを一度置き、${identity.focus}について具体的に考えます。`,
+    `${identity.focus}は、前章の「${title}」と無関係ではありません。同じ気の使い方が別の場面に出ます。`,
+    `章を改めて、${identity.focus}を生活の言葉で整理しましょう。`,
+    `前章で見た「${title}」の延長として、${identity.focus}を読むと筋が通ります。`,
+    `さて、${identity.focus}について。命式の同じ特徴が、ここでは違う顔を見せます。`,
+    `「${title}」で触れた反応の癖は、${identity.focus}でも同じように現れます。`,
+    `ここで一度、${identity.focus}を「日常でどう使うか」に絞って考えます。`,
+    `前章の内容を踏まえつつ、${identity.focus}では何を優先するかを整理します。`,
+    `${identity.title}の読みを進めます。この章の焦点は${identity.focus}です。`,
+    `「${title}」の整理を終え、次は${identity.focus}の番です。`,
+    `同じ命式を別の角度から見ます。今回は${identity.focus}を取り上げます。`,
+    `前章で確認した「${title}」の傾向を、${identity.focus}の選択に当てはめます。`,
+    `${identity.focus}で迷ったとき、前章の「${title}」の読みが助けになります。`,
+    `ここからは${identity.focus}に絞り、具体的な場面を追います。`,
+    `${identity.title}の中でも、${identity.focus}は判断が分かれやすい領域です。`,
+    `前章の「${title}」を別の場面に移すと、${identity.focus}の課題が見えます。`,
+    `視点を変えて、${identity.focus}から命式を読み直します。`,
+    `${identity.focus}について、命式の同じ値がどう働くかを見ていきます。`,
+    `「${title}」の話を踏まえ、${identity.focus}で気をつける点を整理します。`,
+    `ここでは${identity.focus}を、性格ではなく日々の段取りとして扱います。`,
+    `前章の延長にある${identity.focus}について、具体的な判断基準を作ります。`,
+    `${identity.focus}は、${identity.title}の全体像を生活に落とす入口です。`,
+    `「${title}」で見た強みを、${identity.focus}でどう使うかを考えます。`,
+    `章を移して、${identity.focus}の場面を具体的に見ます。`,
+    `${identity.focus}で起きやすい誤解を、命式の値から整理します。`,
+    `前章の内容と重なる部分はありますが、${identity.focus}では表れ方が違います。`,
+    `ここからは${identity.focus}を、実際の選択の順番として読みます。`,
+    `${identity.focus}について、最初に確認する条件を決めましょう。`,
+    `「${title}」の読みを生活に移すと、${identity.focus}の課題が見えてきます。`,
+    `${identity.focus}は、${identity.title}の中心テーマとどうつながるのか。ここを整理します。`,
+    `前章で触れた反応が、${identity.focus}では強みにも負担にもなります。`,
+    `改めて、${identity.focus}を命式の根拠から読み直します。`,
+    `${identity.focus}の場面で使う判断基準を、この章で一つに絞ります。`,
+    `「${title}」の内容を背景に、${identity.focus}の具体的な行動を考えます。`,
+  ][chapterIndex % 40];
 }
 
 function sceneMeaningFor(domain: string, chapterIndex: number): string {
@@ -362,6 +442,16 @@ function sceneMeaningFor(domain: string, chapterIndex: number): string {
     "ここでは相手の評価ではなく、選択の前後に何が変わったかを見てください。",
     "一度に全部を直すより、この場面で最初に選ぶ行動を決めるほうが命式の強みを使えます。",
     "同じ出来事でも余力のある日と疲れた日では表れ方が違うため、状態を記録に残します。",
+    "結論を出す前に、自分が守ろうとしている条件を一つだけ言葉にしてください。",
+    "相手の反応を待つ時間も、選択のうちです。期限を決めると焦りが減ります。",
+    "この場面で変えるのは相手ではなく、確認する順番と伝える長さです。",
+    "うまくいかなかった日に、能力ではなく段取りのどこがずれたかを振り返ります。",
+    "正解を探すより、やり直せる選択かどうかを先に確かめてください。",
+    "感情が強い日は、重要な決定を一日延ばすだけでも結果が変わります。",
+    "誰かに説明できる形にすると、自分の本音と周囲の期待が分かれます。",
+    "小さな違和感を記録しておくと、次の同じ場面で同じ負担を繰り返しません。",
+    "この場面の判断は、今日の気分ではなく、一週間後の自分が基準です。",
+    "確認できる事実が一つ増えたら、そこで初めて次の一歩を選びます。",
   ];
   const work = [
     "裁量の範囲と終了条件が見えると、行動力が成果へつながります。",
@@ -430,7 +520,7 @@ function deepeningFor(domain: string, chapterIndex: number, focus: string, evide
   ];
   const pool = byDomain[domain] ?? fallback;
   const line = pool[chapterIndex % pool.length].replace(/\.$/, "。");
-  return `「${evidence}」という計算上の手がかりは、${focus}を抽象的な性格ではなく、選択の条件として読むために使います。${line}`;
+  return `${evidenceLead(evidence, chapterIndex)}${focus}を抽象的な性格ではなく、選択の条件として読むために使います。${line}`;
 }
 
 function lightRecoveryGuide(domain: string, chapterIndex: number, focus: string, evidence: string): string {
@@ -531,7 +621,7 @@ function lightRecoveryGuide(domain: string, chapterIndex: number, focus: string,
   const problem = (problemByDomain[domain] ?? problemByDomain["自分の持ち味"])[chapterIndex % 8];
   const recovery = (recoveryByDomain[domain] ?? recoveryByDomain["自分の持ち味"])[chapterIndex % 8];
   const checklist = checklists[chapterIndex % checklists.length];
-  return `「${evidence}」をこの章の根拠として読むと、${focus}の強みが過剰になったときの問題は、${problem} ${recovery} 実際の選択では、${checklist}。`;
+  return `${evidenceClause(evidence, chapterIndex)}${focus}の強みが過剰になったときの問題は、${problem} ${recovery} 実際の選択では、${checklist}。`;
 }
 
 function lightChoiceChecklist(chapterIndex: number, focus: string): string {
@@ -627,7 +717,7 @@ function lightCounselorReading(domain: string, chapterIndex: number, focus: stri
   };
   const pool = readings[domain] ?? readings["自分の持ち味"];
   const reading = pool[chapterIndex % pool.length];
-  return `「${evidence}」を踏まえた${focus}の見立ては、${reading}`;
+  return `${focus}について、${evidenceClause(evidence, chapterIndex)}見立ては次の通りです。${reading}`;
 }
 
 function lightWeeklyPrompt(chapterIndex: number, focus: string): string {
@@ -695,7 +785,41 @@ function productEditorialReading(productId: string | undefined, chapterIndex: nu
     "結果を急いで決めるより、次に確認する条件を一つ残すことがこの章の読みを活かします。",
     "この特徴を短所として消すのではなく、負担が増える使い方だけを調整してください。",
   ];
-  return `「${evidence}」を根拠にした${focus}の読みとして、${pool[chapterIndex % pool.length]}`;
+  return `${focus}の読みとして、${evidenceClause(evidence, chapterIndex)}${pool[chapterIndex % pool.length]}`;
+}
+
+const STANDARD_PLANS = [
+  (f: string) => `最初の一か月は、${f}を一つの場面だけで試してください。仕事なら会議、生活なら家族との会話、一人の時間なら予定の組み方。複数の場面で同時に変えると、何が効いたのか分からなくなります。月末に「続けられたか」「負担は減ったか」の二つだけを確認し、続けるなら対象の場面を一つ増やします。`,
+  (f: string) => `${f}に使う時間と費用の上限を、先に決めてください。時間は一週間で何時間、費用は一回いくらまで。上限を決めると、選択のたびに悩む回数が減ります。上限を超えそうな依頼や誘いは、その場で断らず「一度持ち帰る」と伝え、翌日に条件を確認してから返事をします。`,
+  (f: string) => `${f}を一人で抱えないために、役割を三つに分けます。決める人、確認する人、実行する人。あなたが全部を担う必要はありません。家族や同僚に頼むときは、何を、いつまでに、どこまでやるかを一文で伝えてください。頼んだ後に「任せた」で終わらせず、確認の日だけを決めると関係が崩れません。`,
+  (f: string) => `${f}で迷ったら、記録を三行に分けます。事実、自分の解釈、次の一手。これを一週間続けると、同じ場面で同じ反応を繰り返していることに気づきます。記録は長く書く必要はありません。一行でも、日付と場面が残っていれば、次の判断に使えます。`,
+  (f: string) => `${f}を続ける前に、やめる条件を決めてください。三か月続けて変化がない、費用が上限を超える、相手との約束が守られない。この三つのどれかに当てはまったら、一度止まります。撤退は失敗ではなく、次の選択のための整理です。`,
+  (f: string) => `${f}を人に任せる練習をしてください。最初は作業の一部だけ、次に手順ごと、最後に結果の確認だけを残します。任せた後に直したくなっても、すぐ手を出さず、まず相手のやり方を聞いてください。任せる力は、仕事の量を増やすより先に身につけると、長く働けます。`,
+  (f: string) => `${f}に集中する日と、回復する日を分けてください。集中する日は予定を二つまで、回復する日は何も入れない。この組み合わせを一週間の型にすると、気力の波が小さくなります。疲れた日に重要な判断をしないことも、立派な判断基準です。`,
+  (f: string) => `${f}について学ぶなら、期間と成果の確認方法を先に決めます。三か月で一つの型を作る、月末に一回まとめる、学んだことを仕事の手順に一つ入れる。学ぶこと自体が目的になると、時間と費用だけが増えます。`,
+  (f: string) => `${f}の交渉では、最初に相手の希望を一文で確認します。その後に自分の条件を一つだけ出し、最後に代替案を用意します。一度に全部を譲ると、後で不満が残ります。譲れる条件と譲れない条件を、事前に紙へ分けておいてください。`,
+  (f: string) => `${f}が進まないときは、能力ではなく環境を疑ってください。音、席、時間帯、一緒にいる人。一つ変えるだけで集中が戻ることがあります。環境を変える前に、今の場所で試せる小さな変更を一つ選びます。`,
+  (f: string) => `${f}を家族に説明するときは、結論から話さず、何が変わってほしいのかを具体的に伝えます。「もっと協力して」ではなく、「火曜と木曜の夕食を担当してほしい」。頼み方を変えるだけで、返事が変わります。`,
+  (f: string) => `${f}を無理して続けていると、体にサインが出ます。眠りが浅い、朝の支度が遅い、好きなことに関心が持てない。この三つが続くときは、予定を一つ減らしてください。気合いで戻そうとせず、先に休む日を決めるほうが早く戻ります。`,
+];
+
+const STANDARD_MEMOS = [
+  (f: string) => `決める前に確認するのは、①金額または時間の上限、②やり直せるか、③誰と共有するか。この三つが書けないときは、まだ情報が足りません。${f}で急かされても、この三つだけは埋めてから返事をしてください。`,
+  (f: string) => `断るときは、理由を長く説明しないほうが伝わります。「今回は見送ります。理由は日程です。次回は○月なら可能です」。${f}では、断ること自体より、曖昧に保留することが関係を悪くします。`,
+  (f: string) => `頼むときは、相手の得意と時間を先に確認します。「これを手伝ってほしい」の前に、「今週どこかに余白はありますか」と聞く。${f}を一人で抱えている人は、頼み方ではなく、頼むタイミングを変えると楽になります。`,
+  (f: string) => `予定を組むときは、午前と午後で性質を分けます。午前は決めること、午後は確認と連絡。${f}の作業を夜に回すと、判断が雑になりやすい。どうしても夜しか時間がない日は、翌朝に確認する前提で置いてください。`,
+  (f: string) => `お金の線引きは、金額より先に「誰のための支出か」で決めます。自分の必要、家族の必要、付き合いの必要。${f}で迷ったら、この三つに分け、今月は一つだけ選んでください。`,
+  (f: string) => `関係の距離は、会う回数ではなく、返事の期限で整います。${f}で相手を待たせていると感じたら、いつ返すかを先に伝える。逆に待つ側なら、待つ期限を決めて、その日までは連絡を増やさない。`,
+  (f: string) => `仕事の完了条件は、成果物・確認者・期限の三つで決まります。${f}を任されたら、最初に「何があれば完了か」を一文で確認してください。完了の定義がない仕事は、修正が無限に続きます。`,
+  (f: string) => `失敗した後は、原因を性格に求めないでください。${f}で起きたことを、段取り・情報・相手の三つに分けます。段取りなら手順を変える、情報なら確認を増やす、相手なら約束の仕方を変える。`,
+  (f: string) => `${f}で人と比べてしまうときは、比べる対象を「去年の自分」に変えます。他人の成果は、条件も時間も違います。自分の記録を一つ見返し、何ができるようになったかを確認してください。`,
+  (f: string) => `一週間の終わりに、${f}で使った時間を一つだけ振り返ります。最も長く使ったこと、最も疲れたこと、来週減らすこと。三つを書けば、来週の予定を組み直せます。`,
+  (f: string) => `半年後に${f}を見直す日を、今の予定表に入れてください。見直すときに変えるのは、目標ではなく手段です。同じ目標を別の方法で試すほうが、途中でやめるより成果につながります。`,
+  (f: string) => `${f}の判断基準は、他人の正解ではなく、自分が説明できる理由です。なぜそれを選んだのかを一文で言えないなら、まだ自分の基準になっていません。`,
+];
+
+function standardDepth(focus: string, chapterIndex: number): string {
+  return `### ${focus}を三か月で整える\n\n${STANDARD_PLANS[chapterIndex % STANDARD_PLANS.length](focus)}\n\n### ${focus}の判断メモ\n\n${STANDARD_MEMOS[chapterIndex % STANDARD_MEMOS.length](focus)}`;
 }
 
 function relationshipViewFor(focus: string, chapterIndex: number): string {
@@ -710,13 +834,22 @@ function relationshipViewFor(focus: string, chapterIndex: number): string {
 }
 
 function conclusionFor(focus: string, chapterIndex: number, nextTitle?: string): string {
-  const next = nextTitle ? `次章では「${clean(nextTitle, "次のテーマ")}」へ進みます。` : "この一冊の最後に、ここで得た判断基準をもう一度つなぎ直します。";
+  const nextLabel = clean(nextTitle, "次のテーマ").replace(/^第[一二三四五六七八九十百]+章[\s\u3000]*/, "");
+  const next = nextTitle ? `次章では「${nextLabel}」へ進みます。` : "この一冊の最後に、ここで得た判断基準をもう一度つなぎ直します。";
   return [
-    `この章の要点は、${focus}を性格の決めつけではなく、選択を整える判断材料として使うことです。${next}`,
-    `冒頭の問いに戻ると、${focus}で大切なのは、反応した瞬間に結論を出さず、事実を一つ確認してから動くことです。${next}`,
-    `ここまでの読みを一言にまとめるなら、${focus}は強みと負担が同じ根から生まれる領域です。${next}`,
-    `生活に残したい結論は、${focus}について他人の評価より自分が確認できる記録を優先することです。${next}`,
-  ][chapterIndex % 4];
+    `${focus}について、今日から持てる結論は一つです。相手や環境を変える前に、自分が引き受ける範囲を言葉にしてください。`,
+    `この章で見たのは、${focus}が「できる・できない」ではなく「どの条件なら続けられるか」で決まるという点です。`,
+    `${focus}は、強みとして使うほど疲れも同じ場所に集まります。成果と負担を別々に記録すると、次の選択がぶれません。`,
+    `ここまでの話を日常に戻すなら、${focus}で迷ったときに「事実・解釈・次の一手」を一行ずつ書くだけで十分です。`,
+    `${focus}を急いで決める必要はありません。確認できる事実が一つ増えたときが、判断を進める合図です。`,
+    `この章の読みは、${focus}を通じて自分の基準を確認するためのものでした。他人の正解ではなく、続けられる形を選んでください。`,
+    `${focus}で変化を出すコツは、大きな決断より先に、毎日の小さな段取りを一つ変えることです。`,
+    `${focus}について、命式は可能性を示しますが、期限を決めるのは生活の条件です。準備が揃った順に進めてください。`,
+    `結局のところ、${focus}は「誰と、どのくらいの速度で、何を約束するか」に分解すると具体的になります。`,
+    `${focus}の答えは一つではありません。今の余力で続けられる選択を、定期的に見直すことが現実的です。`,
+    `${focus}を語るとき、結果の吉凶より、選んだ後にどう整えるかがその人らしさになります。`,
+    `${focus}は、一人で抱えるほど見えにくくなります。確認できる相手を一人決めるだけでも、判断の質は変わります。`,
+  ][chapterIndex % 12] + (chapterIndex % 3 === 0 ? next : "");
 }
 
 function sceneFor(productId: string | undefined, chapterIndex: number, round: number): string {
@@ -818,21 +951,18 @@ export function enrichZeroApiChapters(
       const relationshipView = productId === "saju-compat" ? relationshipViewFor(identity.focus, chapterIndex) : "";
       additions.push([
         `### ${identity.focus}`,
-        `${opening} ${directAnswer(question, evidence, domain, productId, identity.focus)}` ,
-        `${sceneLead} ${relationshipView} ${check} この章では、結果の吉凶よりも負担が増える条件と力を使える条件の違いを見ます。`,
-        `### 日常での読みを深める\n\n${deepeningFor(domain, chapterIndex, identity.focus, evidence)}`,
+        `${opening} ${directAnswer(question, evidence, domain, productId, identity.focus, chapterIndex + round)}` ,
+        `${sceneLead} ${relationshipView} ${check} 結果の吉凶より、負担が増える条件と力を使える条件の違いを記録してください。`,
+        `### ${identity.focus}を深く読む\n\n${deepeningFor(domain, chapterIndex, identity.focus, evidence)}`,
+        ...(productId === "saju-standard" ? [standardDepth(identity.focus, chapterIndex)] : []),
         ...(productId === "saju-light" ? [
-          `### 強みを使い過ぎたときの整え方\n\n${lightRecoveryGuide(domain, chapterIndex, identity.focus, evidence)}`,
-          `### 実際の選択チェックリスト\n\n${lightChoiceChecklist(chapterIndex, identity.focus)}`,
-          `### 今週の確認\n\n${lightWeeklyPrompt(chapterIndex, identity.focus)}`,
-          ...(productId === "saju-light" && lightFacts ? [
-            `### 実際の時期データ\n\n${lightEngineReading(lightFacts, chapterIndex, domain, identity.focus)}`,
-            `### 専門家の見立て\n\n${lightCounselorReading(domain, chapterIndex, identity.focus, evidence)}`,
-          ] : productId !== "saju-light" ? [
-            `### 専門家の見立て\n\n${productEditorialReading(productId, chapterIndex, identity.focus, evidence)}`,
+          // ライトは基本鑑定。章ごとの反復セクションを増やさず、計算値と見立てに絞る。
+          ...(lightFacts ? [
+            `### ${identity.focus}と時期データ\n\n${lightEngineReading(lightFacts, chapterIndex, domain, identity.focus)}`,
+            `### ${identity.focus}への見立て\n\n${lightCounselorReading(domain, chapterIndex, identity.focus, evidence)}`,
           ] : []),
         ] : [
-          `### 専門家の見立て\n\n${productEditorialReading(productId, chapterIndex, identity.focus, evidence)}`,
+          `### ${identity.focus}への見立て\n\n${productEditorialReading(productId, chapterIndex, identity.focus, evidence)}`,
         ]),
         `${actionIntroFor(chapterIndex)}${action}`,
         conclusionFor(identity.focus, chapterIndex, chapters[chapterIndex + 1]?.chapterTitle),
@@ -843,7 +973,7 @@ export function enrichZeroApiChapters(
       ? bridgeFor(chapterIndex, chapters[chapterIndex - 1]?.chapterTitle ?? "前のテーマ", identity)
       : `これは${identity.title}のための個別解釈です。${identity.hook}`;
     const structured = additions.join("\n\n");
-    const preservedSection = preserved ? `### 命式の根拠から読む本文\n\n${preserved}` : "";
+    const preservedSection = preserved ? `### 命式の根拠 — ${identity.focus}\n\n${preserved}` : "";
     return { ...chapter, chapterTitle: title, content: `${previous ? `${previous}\n\n` : ""}${structured}${preservedSection ? `\n\n${preservedSection}` : ""}`.trim() };
   });
 }

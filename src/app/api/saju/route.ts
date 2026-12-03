@@ -5,6 +5,7 @@ import { formatSajuJa, splitDetailForDisplay } from "@/lib/manseryeok-ja";
 import { buildMonthlySummary } from "@/lib/monthly-summary";
 import { buildPersonalSummary } from "@/lib/personal-summary";
 import { calculateZiwei } from "@/engine/ziwei-engine";
+import { isValidHour, isValidYmd } from "@/lib/date-validation";
 import {
   analyzeAllNayin,
   analyzeStemRelations as advStemRelations,
@@ -31,10 +32,8 @@ export async function POST(req: NextRequest) {
     const hour = body.hour === null || body.hour === undefined || body.hour === "" ? null : Number(body.hour);
     const gender: "남" | "여" = body.gender === "여" ? "여" : "남";
 
-    if (!Number.isInteger(year) || year < 1900 || year > 2100) return err("year는 1900~2100 정수");
-    if (!Number.isInteger(month) || month < 1 || month > 12) return err("month는 1~12 정수");
-    if (!Number.isInteger(day) || day < 1 || day > 31) return err("day는 1~31 정수");
-    if (hour !== null && (!Number.isInteger(hour) || hour < 0 || hour > 23)) return err("hour는 0~23 또는 null");
+    if (!isValidYmd(year, month, day)) return err("実在する生年月日を入力してください（例: 2026年2月28日）");
+    if (!isValidHour(hour)) return err("hour는 0~23 또는 null");
     if (!["남", "여"].includes(gender)) return err("gender는 남/여");
 
     // 1) 기본 사주 계산 (십성·운성·신살·대운·오행·격국 포함)

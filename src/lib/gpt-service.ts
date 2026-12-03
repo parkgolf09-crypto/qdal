@@ -10,6 +10,7 @@
  *  6) プランごとにモデル（mini/4o）・温度・max_tokens を切り替え
  */
 import OpenAI from "openai";
+import { createOpenAI } from "@/lib/openai-client";
 import type { ChapterResult, GenerateReportInput, PlanId, ReportResult, SajuDataBlock, CompatDataBlock } from "./prompts";
 import { getPlan, formatSajuDataForGPT, formatCompatDataForGPT, actionVariantFor, normalizeSajuNotation, customerQuestionPromptForProduct } from "./prompts";
 
@@ -25,23 +26,72 @@ function hasSimplifiedChinese(text: string): boolean {
   return SIMPLIFIED_ONLY.test(text);
 }
 
+const DEBUG_ARTIFACT_RES: RegExp[] = [
+  /（\s*）|\(\s*\)/,
+  /\b(undefined|null|NaN|kor|han|branchIndex|stemIndex)\b/,
+  /[�□]/,
+  /[\u4e2d\u6587][\u4e2d\u6587]?DEBUG/,
+  /스크린샤|캡처\s*도구|클립보드에\s*복사됨|hardt\s*도구|E2E(?:テスト|테스트)/i,
+  /ブレtnアム|30金構成|ブランチアム/,
+];
+
 /** QC: 空の括弧・内部デバッグ用語の混入 */
 function hasDebugArtifacts(text: string): boolean {
-  return (
-    /（\s*）|\(\s*\)/.test(text) ||
-    /\b(undefined|null|NaN|kor|han|branchIndex|stemIndex)\b/.test(text) ||
-    /[�□]/.test(text) ||
-    /[\u4e2d\u6587][\u4e2d\u6587]?DEBUG/.test(text) ||
-    /스크린샤|캡처\s*도구|클립보드에\s*복사됨|hardt\s*도구|E2E(?:テスト|테스트)/i.test(text) ||
-    /ブレtnアム|30金構成|ブランチアム/.test(text)
-  );
+  return DEBUG_ARTIFACT_RES.some((re) => re.test(text));
 }
 
-/** QC: 同一文（12字以上の文）の重複検出 — 章内・章間共通 */
+/** 디버그 잔재 위치 발췌 — 서버 로그 진단용 (고객에게는 노출되지 않음) */
+function debugArtifactExcerpt(text: string): string {
+  for (const re of DEBUG_ARTIFACT_RES) {
+    const m = re.exec(text);
+    if (m) {
+      const i = m.index;
+      return `…${text.slice(Math.max(0, i - 30), i + 40).replace(/\n/g, " ")}…`;
+    }
+  }
+  return "";
+}
+
+/**
+ * 디버그 잔재 자동 제거 — 재시도 3회를 다 써도 남은 "기계적으로 지울 수 있는" 잔재
+ * (빈 괄호, 필드명 토큰)를 발행 전에 정리한다. 한국어·간체자 등 내용 훼손 오류는
+ * 여기서 못 지우므로 blockingDefects가 그대로 잡아낸다.
+ */
+function sanitizeDebugArtifacts(text: string): string {
+  let out = text;
+  for (const re of DEBUG_ARTIFACT_RES) {
+    out = out.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"), "");
+  }
+  return out
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** 文字 3-gram 집합 — 문장 유사도 판정용 */
+function sentenceShingles(key: string): Set<string> {
+  const out = new Set<string>();
+  for (let i = 0; i + 3 <= key.length; i++) out.add(key.slice(i, i + 3));
+  return out;
+}
+
+function shingleSimilarity(a: Set<string>, b: Set<string>): number {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+/**
+ * QC: 同一文（12字以上）と「ほぼ同じ文」の重複検出 — 章内共通。
+ * 실측: 완전 동일 문장은 드물지만 조사·어미만 바꾼 문장이 섞여 "같은 말 반복"으로 읽혔다.
+ * 문자 3-gram 자카드 0.85 이상이면 중복으로 보고 재작성을 요청한다.
+ */
 function duplicatedSentences(text: string): string[] {
   const sentences = text.split(/[。！？\n]/).map((s) => s.trim()).filter((s) => s.length >= 12);
   const seen = new Map<string, string>();
   const dupes = new Set<string>();
+  const kept: Array<Set<string>> = [];
   for (const sentence of sentences) {
     // 챕터 번호·마크다운만 다른 문장을 같은 문장으로 판정해 반복을 차단한다.
     const key = sentence
@@ -49,8 +99,19 @@ function duplicatedSentences(text: string): string[] {
       .replace(/第[一二三四五六七八九十百0-9]+回/g, "第回")
       .replace(/[|#*`\\s]/g, "")
       .trim();
-    if (seen.has(key)) dupes.add(seen.get(key) ?? sentence);
-    else seen.set(key, sentence);
+    if (seen.has(key)) {
+      dupes.add(seen.get(key) ?? sentence);
+      continue;
+    }
+    seen.set(key, sentence);
+    if (key.length >= 18 && sentence.length <= 140) {
+      const sh = sentenceShingles(key);
+      if (kept.some((prev) => shingleSimilarity(sh, prev) >= 0.85)) {
+        dupes.add(sentence);
+        continue;
+      }
+      kept.push(sh);
+    }
   }
   return [...dupes];
 }
@@ -287,6 +348,8 @@ function buildUserPrompt(opts: {
   dataText: string;
   prevSummary: string;
   retryNote?: string;
+  /** true면 명식 데이터는 system 메시지(고정 prefix)에 이미 들어 있다 — user에는 넣지 않는다. */
+  dataInSystem?: boolean;
 }): string {
   // 데이터 블록에서 연령 정보를 읽어 말투 조절·미성년 규칙의 근거로 GPT에 전달
   const info = (opts.dataText.match(/"birthInfo":\s*{[\s\S]*?}/)?.[0] ?? "");
@@ -299,15 +362,19 @@ function buildUserPrompt(opts: {
     (isMinor
       ? "\n※お客様は18歳未満です。恋愛・異性縁の話題は「友情・信頼・表現力・創作活動」の話題に置き換えてください。"
       : "");
+  // 2026-11-30: 명식 데이터를 system 메시지 맨 앞(고정 prefix)으로 옮겼다.
+  // OpenAI 자동 프롬프트 캐시는 "모든 요청에서 동일한 앞부분"에만 걸리므로,
+  // 챕터마다 바뀌는 user 메시지에 데이터를 두면 30장×3파트 전부 캐시 미스가 되고
+  // 입력 토큰(프리미엄 실측 87만)을 그대로 지불하게 된다. 부모 호출은 dataInSystem=true.
   const parts: string[] = [
     customerLine,
     `【進捗】第${opts.chapterIndex + 1}章／全${opts.totalChapters}章${ageMatch ? `（対象年齢：${ageMatch[1]}歳）` : ""}`,
     "",
-    "【命式データ（計算エンジンの出力・唯一の事実）】",
-    opts.dataText,
-    "",
-    opts.chapterBlock,
   ];
+  if (!opts.dataInSystem) {
+    parts.push("【命式データ（計算エンジンの出力・唯一の事実）】", opts.dataText, "");
+  }
+  parts.push(opts.chapterBlock);
   if (opts.prevSummary) {
     parts.push("", `【前章までの要約（この内容の繰り返しを避け、連続性を保ってください）】\n${opts.prevSummary}`);
   }
@@ -326,10 +393,10 @@ function buildUserPrompt(opts: {
 export async function generateFullReport(input: GenerateReportInput): Promise<ReportResult> {
   const { apiKey, planId, data, userName = "", onProgress } = input;
   const planDef = getPlan(planId, input.productId);
-  const openai = new OpenAI({ apiKey });
+  const openai = createOpenAI(apiKey);
   // productId 전용 질문·상품 계약은 getPlan()의 context에 이미 포함되어 있다.
   // 여기서 다시 붙이지 않아 GPT 입력 토큰을 불필요하게 중복 사용하지 않는다.
-  const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}`;
+  const baseSystemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}`;
 
   const isCompat = planDef.needsCompat;
   // 2026-09-15: 데이터 블록 표기 정규화 — 간체자·납음 이표기가 데이터에 있으면
@@ -339,6 +406,10 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
       ? formatCompatDataForGPT(data as CompatDataBlock)
       : formatSajuDataForGPT(data as SajuDataBlock)
   );
+  // 2026-11-30: 고정 prefix(시스템 + 명식 데이터)를 모든 챕터·모든 재시도에서 동일하게 유지한다.
+  // 계산 엔진의 "공식 판정값"을 여기에 한 번만 넣고, 챕터별 user 메시지는 질문·지시만 담는다.
+  // → (1) 같은 값을 모델이 다시 계산하지 않아 토큰이 줄고 (2) 프롬프트 캐시가 걸린다.
+  const systemPrompt = `${baseSystemPrompt}\n\n【命式データ（計算エンジンの出力・唯一の事実。この値は改変禁止）】\n${dataText}`;
 
   // 忌神（用神を剋す五行）— これを補わせる逆向きの開運助言を章単位で検出する。
   const unfavorableElements: string[] = isCompat
@@ -351,9 +422,13 @@ export async function generateFullReport(input: GenerateReportInput): Promise<Re
   let totalTokens = 0;
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
+  // 分할生成: 이전 슬라이스의 요약·카운터를 이어받는다 (없으면 처음부터)
+  const slice = input.slice;
+  const sliceStart = slice?.startIndex ?? 0;
+  const sliceEnd = slice ? Math.min(planDef.chapters.length, sliceStart + slice.maxChapters) : planDef.chapters.length;
   let prevSummary = "";
   // 全レポートでの「明日から」使用回数カウンタ — 3回を超えたら以後の章で禁止する (2026-09-15)
-  let ashitaKaraUsed = 0;
+  let ashitaKaraUsed = slice?.ashitaKaraUsed ?? 0;
 
   /**
    * 챕터 1장 생성기 — 기존 순차 루프 본문을 그대로 옮겼다.
@@ -413,6 +488,7 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
         dataText,
         prevSummary: priorSummary,
         retryNote,
+        dataInSystem: true,
       });
 
       const completion = await createWithBackoff(openai, {
@@ -451,6 +527,7 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
           dataText,
           prevSummary: "",
           retryNote: part2Note,
+          dataInSystem: true,
         });
         try {
           const completion2 = await createWithBackoff(openai, {
@@ -491,6 +568,7 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
           dataText,
           prevSummary: "",
           retryNote: part3Note,
+          dataInSystem: true,
         });
         try {
           const completion3 = await createWithBackoff(openai, {
@@ -528,6 +606,9 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
       const lengthOk = !tooShort(content, minChars);
       if (defects.length === 0 && evidenceOk && lengthOk) break;
     }
+    // 재시도를 다 써도 남은 기계적 잔재(빈 괄호·필드명)는 여기서 정리한다.
+    // 내용 훼손(한글·간체자)은 sanitize가 못 지우므로 blockingDefects가 그대로 차단한다.
+    content = sanitizeDebugArtifacts(content);
     const finalBlocking = blockingDefects(content);
     const finalStyle = styleDefects(content);
     const finalMissing = missingEvidence(content, requiredAll);
@@ -544,6 +625,7 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
       throw new Error(`CHAPTER_QUALITY_INVALID: ${chapter.title} — ${[
         ...finalBlocking,
         content.trim().length < 300 ? "本文が極端に短い" : "",
+        finalBlocking.includes("空の括弧・内部用語の混入") ? `발췌: ${debugArtifactExcerpt(content)}` : "",
       ].filter(Boolean).join("、")}`);
     }
     for (const w of [
@@ -576,17 +658,17 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
   console.log(`[gpt-service] plan=${planId} chapters=${planDef.chapters.length} concurrency=${CONCURRENCY}`);
 
   if (CONCURRENCY <= 1) {
-    let prior = "";
-    for (let i = 0; i < planDef.chapters.length; i++) {
+    let prior = slice?.priorSummary ?? "";
+    for (let i = sliceStart; i < sliceEnd; i++) {
       const r = await generateOne(i, prior);
       slots[i] = r;
       prior = summaryOf(r.content);
       onProgress?.(i + 1, planDef.chapters.length, planDef.chapters[i].title);
     }
   } else {
-    let prior = "";
-    for (let start = 0; start < planDef.chapters.length; start += CONCURRENCY) {
-      const end = Math.min(start + CONCURRENCY, planDef.chapters.length);
+    let prior = slice?.priorSummary ?? "";
+    for (let start = sliceStart; start < sliceEnd; start += CONCURRENCY) {
+      const end = Math.min(start + CONCURRENCY, sliceEnd);
       const idxs = Array.from({ length: end - start }, (_, k) => start + k);
       const batch = await Promise.all(idxs.map((i) => generateOne(i, prior)));
       batch.forEach((r, k) => {
@@ -598,6 +680,7 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
   }
 
   const results = slots.filter((r): r is ChapterResult => r !== null);
+  const sliceDone = sliceEnd >= planDef.chapters.length;
 
   return {
     planId,
@@ -609,6 +692,14 @@ ${variant ? `\n【この章の行動提案の形】${variant}` : ""}`,
     totalPages: results.length,
     generatedAt: new Date().toISOString(),
     warnings,
+    sliceResult: slice
+      ? {
+          startIndex: sliceEnd,
+          done: sliceDone,
+          priorSummary: results.length ? summaryOf(results[results.length - 1].content) : (slice?.priorSummary ?? ""),
+          ashitaKaraUsed,
+        }
+      : undefined,
   };
 }
 
@@ -621,7 +712,7 @@ export async function generateSingleChapter(
   userName = ""
 ): Promise<ChapterResult> {
   const planDef = getPlan(planId);
-  const openai = new OpenAI({ apiKey });
+  const openai = createOpenAI(apiKey);
   const systemPrompt = `${planDef.systemRole}\n\n${planDef.outputRules}\n\n${planDef.context}`;
   const chapter = planDef.chapters[Math.min(chapterIndex, planDef.chapters.length - 1)];
 

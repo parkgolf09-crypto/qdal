@@ -17,7 +17,14 @@ export const maxDuration = 300;
  */
 export async function POST(req: NextRequest) {
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "OPENAI_API_KEY 미설정" }, { status: 503 });
+  // 고객 화면에 노출되는 문구이므로 일본어로 안내한다(기술 상세는 서버 로그에만).
+  if (!apiKey) {
+    console.error("[report-pdf] OPENAI_API_KEY 미설정 — 발행 불가");
+    return NextResponse.json(
+      { error: "大変申し訳ございません。現在レポートを作成できない状態です。運営までお問い合わせください。" },
+      { status: 503 }
+    );
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -88,8 +95,10 @@ export async function POST(req: NextRequest) {
     orderSaved: outcome.orderSaved,
     engineVersion: outcome.engineVersion,
     // 운영 고객 응답에는 PDF 본문/개인정보를 절대 반환하지 않는다.
-    // 개발 환경에서만 관리자가 템플릿을 점검할 수 있도록 미리보기 페이로드를 남긴다.
-    ...(isProduction ? {} : {
+    // 단, 메일 발송이 실패한 경우에는 화면에서 바로 저장할 수 있어야 한다 —
+    // (메일이 유일한 전달 수단이라 실패하면 결제 고객이 아무것도 못 받는다)
+    // 결제 완료 주문 + 같은 브라우저 세션에서만 도달하는 응답이므로 이때만 예외로 돌려준다.
+    ...(isProduction && outcome.emailSent ? {} : {
       emailSaveReason: outcome.emailSaveReason,
       emailReason: outcome.emailReason,
       orderSaveReason: outcome.orderSaveReason,

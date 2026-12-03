@@ -4,7 +4,7 @@ import { siteUrl } from "@/lib/site-url";
 
 const BASE = siteUrl();
 
-/** sitemap.xml — 랜딩·상품·정책 페이지를 검색/AI 엔진에 노출한다. */
+/** sitemap.xml — 랜딩·상품·정책 페이지를 검색엔진에 노출한다. */
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
   const statics: MetadataRoute.Sitemap = [
@@ -14,6 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE}/refunds`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE}/tokushoho`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${BASE}/support`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
   ];
   const products: MetadataRoute.Sitemap = PRODUCTS.filter((p) => isSellableProduct(p.id)).map((p) => ({
     url: `${BASE}/product/${p.id}`,

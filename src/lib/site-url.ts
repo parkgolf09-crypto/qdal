@@ -2,7 +2,7 @@
  * site-url.ts — SEO 메타데이터용 공개 URL 결정.
  *
  * 2026-10-12: NEXT_PUBLIC_BASE_URL이 localhost인 채로 배포되면
- * sitemap.xml·robots.txt·canonical이 전부 localhost가 되어 검색/AI 엔진에
+ * sitemap.xml·robots.txt·canonical이 전부 localhost가 되어 검색엔진에
  * 아무것도 노출되지 않는다. 그래서 순서대로 판단한다:
  *   1) NEXT_PUBLIC_BASE_URL (localhost가 아닐 때)
  *   2) Vercel이 주입하는 배포 도메인 (VERCEL_PROJECT_PRODUCTION_URL → VERCEL_URL)

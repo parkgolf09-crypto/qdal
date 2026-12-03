@@ -27,3 +27,23 @@ public/zero-api-products/
 
 # PDF 검수 산출물(로컬 확인용)
 .pdfcheck/
+# mp4 재인코딩 원본 보관소 + 작업 중 임시 파일
+.media-backup/
+public/media/*.opt.mp4
+
+# 로컬 성능 감사 로그
+.media-optimize.log
+.verify-facts.log
+.perf-audit.log
+
+# 고객 이메일 로컬 로그 (개인정보 — 커밋 금지)
+/data/customer-log.jsonl
+
+# OpenNext/Cloudflare 빌드 산출물
+.open-next/
+.wrangler/
+
+# 로컬 실행·빌드 잔여물
+*.log
+nul
+.rp.json

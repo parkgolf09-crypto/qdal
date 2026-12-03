@@ -7,6 +7,9 @@ import { enrichZeroApiChapters, type ZeroApiChapter } from "../lib/zero-api-cont
 import { removeRepeatedReportProse } from "../lib/report-content-dedupe";
 import { calculateSaju, calcYearlyLuckRange } from "../engine/saju-engine";
 import { selectYongSin } from "../engine/yong-sin-calculator";
+import { calculateCompatibility, fromSajuResults } from "../engine/compatibility-calculator";
+import { buildFullExclusiveChapters, buildCompatScoreBlock, buildFullLensSection } from "../lib/zero-api-full";
+import { buildYearlyChapters } from "../lib/zero-api-yearly";
 import productQuestions from "../lib/prompts/product-question-coverage.json";
 
 type ProductId = "saju-light" | "saju-standard" | "saju-premium" | "saju-full" | "saju-compat" | "saju-wealth" | "saju-monthly" | "saju-yearly";
@@ -21,7 +24,8 @@ const products: { id: ProductId; template: string; title: string; source: string
   { id: "saju-yearly", template: "new-year-fortune", title: "年間運勢・一年設計鑑定", source: "saju-yearly.json" },
 ];
 const out = join(process.cwd(), "e2e-out", "zero-api-products");
-const publicOut = join(process.cwd(), "public", "zero-api-products");
+// 검수용 샘플 PDF 는 배포물(public/)이 아니라 개발 산출물 폴더에만 둔다.
+const publicOut = join(out, "pdf");
 const jsonOut = join(out, "json");
 mkdirSync(out, { recursive: true });
 mkdirSync(publicOut, { recursive: true });
@@ -53,6 +57,63 @@ async function render(product: typeof products[number], chapters: ZeroApiChapter
     birthText: isCompat ? "Aさん：1990年6月15日 14時／Bさん：1992年3月8日 9時" : "1990年6月15日生まれ女性",
     orderId: `zero-api-${product.id}`,
   });
+}
+
+type SampleRecord = { productId: string; productTitle: string; chapters: number; pages: number; chars: number; duplicates: number };
+
+function writeSampleIndex(results: SampleRecord[]) {
+  const rows = results.map((r) => `  <a class="row" href="${r.productId}.pdf" target="_blank">
+    <span class="n"><span class="t">${r.productTitle}</span><br><span class="m">${r.chapters}章 ／ ${r.chars.toLocaleString("en-US")}字 ／ 中身の重複文 ${r.duplicates}</span></span>
+    <span class="p">${r.pages}<small>ページ</small></span>
+  </a>`).join("\n");
+  const html = `<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>四柱推命 鑑定書サンプル</title>
+<style>
+  :root{--ink:#1c2030;--muted:#6b7280;--line:#e3e7ef;--accent:#6b4eff;--bg:#f5f7fb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Yu Gothic","Noto Sans JP",system-ui,sans-serif;line-height:1.8}
+  main{max-width:880px;margin:0 auto;padding:44px 20px 80px}
+  h1{font-size:26px;margin:0 0 6px;font-weight:600}
+  .lead{color:var(--muted);margin:0 0 26px;font-size:14px}
+  .row{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px;text-decoration:none;color:inherit;transition:.15s}
+  .row:hover{border-color:var(--accent);box-shadow:0 6px 20px #26334a12}
+  .row .n{flex:1;min-width:0}
+  .row .t{font-size:16px;font-weight:600}
+  .row .m{font-size:13px;color:var(--muted)}
+  .row .p{font-size:20px;font-weight:700;color:var(--accent);white-space:nowrap}
+  .row .p small{font-size:12px;color:var(--muted);font-weight:400}
+  .note{margin-top:26px;font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<main>
+  <h1>四柱推命 鑑定書サンプル</h1>
+  <p class="lead">同じ生年月日データ（1990年6月15日 14時・女性）をもとに、商品ごとの章立てで組み立てた販売用PDFです。クリックするとPDFが開きます（右クリック → 保存でダウンロード）。</p>
+
+${rows}
+
+  <p class="note">本文 13.5pt・行間 1.95倍・字間 0.2pt（A4）。8商品の章数・文字数・ページ数を並べて比較できます。</p>
+</main>
+</body>
+</html>
+`;
+  writeFileSync(join(out, "index.html"), html);
+}
+
+function fixCompatStaleYear(content: string): string {
+  // 保存済み相性原稿は2023年基準。現在の年運・年齢に合わせ、事実だけを差し替える。
+  return content
+    .replace(/今年【2023年】、Aさんは「戊寅 印綬（いんじゅ）\s*（胎）」の歳運にあります。この年は新たな始まりを意味し、内面的な成長を促進する時期です。自分の価値観や目標を再評価し、心の中の準備を整える機会となると読みます。例えば、新しい趣味を始めることで、自己理解が深まることがあります。/g,
+      "今年（2026年）、Aさんは「丙午 正官（せいかん） （病）」の歳運にあります。責任ある立場が巡る年で、仕事や家庭で役割が増え、確認と段取りが問われます。")
+    .replace(/今年【2023年】/g, "今年（2026年）")
+    .replace(/来年【2024年】/g, "来年（2027年）")
+    .replace(/【33歳（2023年）】から【38歳（2028年）】/g, "【36歳（2026年）】から【38歳（2030年）】")
+    .replace(/今年（2026年）はBさんが実務的な成果を追求する中で、Aさんが内面的な成長をサポートする役割を果たすと良いと読みます。/g,
+      "今年（2026年）は、Bさんが実務的な成果を追う一方で、Aさんは責任ある役割を引き受ける年です。Bさんの仕事にAさんが段取りと確認を添えると、二人の関係が安定します。");
 }
 
 function buildMeishiki(saju: ReturnType<typeof calculateSaju>) {
@@ -115,14 +176,31 @@ function buildLightEngineFacts() {
 }
 
 async function main() {
-  const results: unknown[] = [];
+  const results: SampleRecord[] = [];
   const lightFacts = buildLightEngineFacts();
+  const sajuA = calculateSaju(1990, 6, 15, 14, "여");
+  const sajuB = calculateSaju(1992, 3, 8, 9, "여");
+  const yongA = selectYongSin({ yearPillar: sajuA.yearPillar, monthPillar: sajuA.monthPillar, dayPillar: sajuA.dayPillar, hourPillar: sajuA.hourPillar, gender: "여" });
+  const yongB = selectYongSin({ yearPillar: sajuB.yearPillar, monthPillar: sajuB.monthPillar, dayPillar: sajuB.dayPillar, hourPillar: sajuB.hourPillar, gender: "여" });
+  const { inputA, inputB } = fromSajuResults(sajuA, sajuB, "여", "여");
+  const compat = calculateCompatibility(
+    inputA, inputB, yongA, yongB,
+    sajuA.gyeokGuk?.name ?? null, sajuB.gyeokGuk?.name ?? null,
+    sajuA.majorLuck, sajuB.majorLuck, 36, 34, "연애",
+  );
   for (const product of products) {
-    const sourcePath = join(process.cwd(), "e2e-out", product.source);
+    // フルは「プレミアム全内容＋専用6章」の商品。下位商品の再パッケージではないことを
+    // 章構成で示すため、プレミアムの完成稿を土台に専用章を足す。
+    const sourcePath = product.id === "saju-full"
+      ? join(process.cwd(), "e2e-out", "zero-api-products", "json", "saju-premium.json")
+      : join(process.cwd(), "e2e-out", product.source);
     if (!existsSync(sourcePath)) throw new Error(`missing saved JSON: ${product.source}`);
     const source = JSON.parse(readFileSync(sourcePath, "utf8")) as { chapters: ZeroApiChapter[]; [key: string]: unknown };
     const questions = (productQuestions as Record<string, string[]>)[product.id] ?? [];
     if (questions.length < 5) throw new Error(`product questions missing: ${product.id}`);
+    if (product.id === "saju-yearly") {
+      source.chapters = buildYearlyChapters(sajuA, 2027);
+    }
     const base = source.chapters.map((c, index) => ({
       ...c,
       chapterId: c.chapterId ?? (c as ZeroApiChapter & { id?: string }).id ?? `CH${String(index + 1).padStart(2, "0")}`,
@@ -139,10 +217,26 @@ async function main() {
     // 렌더링을 여러 번 반복하지 않고, 판매용 본문에 충분한 질문·실천 섹션을 한 번에 보강한다.
     // 이미 긴 Premium/Full 산출물은 불필요하게 부풀리지 않는다.
     const baseChars = base.reduce((sum, chapter) => sum + chapter.content.length, 0);
-    const expanded = baseChars < 125000
+    const shouldEnrich = product.id !== "saju-full" && product.id !== "saju-yearly" && baseChars < 125000;
+    let expanded = shouldEnrich
       ? enrichZeroApiChapters(base, questions, 340000, product.id, product.id === "saju-light" ? lightFacts : undefined)
       : base;
-    const chapters = removeRepeatedReportProse(removeRepeatedReportProse(expanded));
+    if (product.id === "saju-full") {
+      // 継承部分だけを整えた後、フル専用の五年視点と専用章は削らずに足す。
+      expanded = removeRepeatedReportProse(expanded);
+      expanded = expanded.map((chapter, index) => index < 30
+        ? { ...chapter, content: `${chapter.content}\n\n${buildFullLensSection(sajuA, index, chapter.chapterTitle.replace(/^第[^章]+章\s*/, ""), 2027)}` }
+        : chapter);
+      expanded = [...expanded, ...buildFullExclusiveChapters(sajuA, 2027).map((c) => ({ ...c, content: sanitizeForPDF(c.content) }))];
+    }
+    if (product.id === "saju-compat") {
+      expanded = expanded.map((chapter, index) => ({
+        ...chapter,
+        content: `${index === 0 ? `${buildCompatScoreBlock(compat)}\n\n` : ""}${fixCompatStaleYear(chapter.content)}`,
+      }));
+    }
+    // 年鑑は章ごとに月データを引用するため、文単位の重複除去で根拠ごと消さない。
+    const chapters = product.id === "saju-yearly" || product.id === "saju-full" ? expanded : removeRepeatedReportProse(expanded);
     // 중복 제거로 줄어든 분량은 PDF 가독성용 섹션을 추가해 150페이지 목표를 유지한다.
     // 내용이 텅 빈 페이지를 만들지 않도록 모든 보강은 실제 질문·관찰·실천 문장으로 구성한다.
     const finalChapters = chapters;
@@ -174,5 +268,6 @@ async function main() {
     console.log(JSON.stringify(record));
   }
   writeFileSync(join(out, "manifest.json"), JSON.stringify({ generatedWith: "zero-api", minimumPageTarget: 150, products: results }, null, 2));
+  writeSampleIndex(results);
 }
 main().catch((error) => { console.error(error); process.exit(1); });

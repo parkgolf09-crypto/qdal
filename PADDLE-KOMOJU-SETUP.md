@@ -1,5 +1,11 @@
 # Paddle 온보딩 step 3 — 붙여넣을 URL 모음
 
+> **2026-11-30 정정 — 이 문서의 결제 전제는 폐기되었다.**
+> Paddle은 금지 카테고리에 fortune-telling을 명시하고 있어 이 상품에 사용할 수 없다.
+> KOMOJU도 한국 사업자(일본 법인 없음)는 카드·PayPay를 신청할 수 없고,
+> 컨비니·은행송금·Pay-easy·Paidy만 가능하다. 최신 결론은 `PG-JAPAN-OPTIONS.md`를 따른다.
+> 아래 Paddle/KOMOJU 카드 설명은 과거 기록으로만 남긴다.
+
 사이트가 배포된 도메인을 `https://사이트도메인` 이라고 하면, Paddle 온보딩(step 3: 웹사이트 정보)에 아래 5개를 그대로 넣으면 됩니다.
 모든 페이지는 이미 코드에 구현돼 있고 빌드 검증까지 완료된 상태입니다 (`sajujp-site/src/app` 아래).
 
@@ -56,7 +62,7 @@ PayPay는 일본 국내 결제수단이라 Paddle로는 불가하고, **KOMOJU**
 
 ## 2) KOMOJU 계정 만들기
 
-1. https://komoju.com 에서 회원가입 (일본 법인/개사업자 필요 — 일본 내 결제수단이라 일본 사업자 정보 요구)
+1. https://komoju.com 에서 회원가입 (한국 사업자도 가능하지만 컨비니·은행송금·Pay-easy·Paidy만 신청 가능. 카드·PayPay는 일본 법인 필요)
 2. 심사 통과 후 대시보드 활성화 (보통 1~2영업일)
 
 > ⚠️ **Live 신청 시 결제수단 선택 (2026-09-13 실제 사례)**
@@ -133,7 +139,7 @@ KOMOJU 지원팀(대시보드 문의 폼)에 PayPay 활성화를 요청합니다
 기본 결제수단은 `paypay` + `credit_card`입니다. 다르게 쓰려면 환경변수로:
 
 ```bash
-KOMOJU_PAYMENT_TYPES=paypay,credit_card,konbini,paidy
+KOMOJU_PAYMENT_TYPES=konbini,bank_transfer,pay_easy,paidy
 ```
 
 ## 8-1) 카드·PayPay 대체 프로바이더 조사 (2026-09-13)

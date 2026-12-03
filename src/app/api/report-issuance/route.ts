@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { waitUntil } from "@vercel/functions";
 import { getOrder } from "@/lib/orders";
 import { runReportIssuance, type ReportIssuanceOutcome } from "@/lib/report-pipeline";
 
@@ -12,16 +11,21 @@ export const maxDuration = 300;
  *
  * body: { productId, email, orderId, userName?, year?, month?, day?, hour?, gender?, saju? }
  *
- * 응답은 즉시 { started: true } — 실제 생성은 waitUntil로 백그라운드에서 계속되며
- * 고객이 탭을 닫아도 PDF 생성→이메일 발송이 완료된다.
- * (Vercel Functions의 waitUntil은 함수 응답 후에도 실행을 계속 보장한다)
+ * 응답은 즉시 { started: true } — 실제 생성은 동기 실행 또는 폴링으로 처리.
+ * (Cloudflare Workers 호환성을 위해 @vercel/functions waitUntil 제거)
  *
  * 진행 확인: GET /api/report-issuance?order=SJ-...
  * 결제 게이트(paid)·발행 1회 보장(claim)은 runReportIssuance 내부에서 동일 적용 — 우회 불가.
  */
 export async function POST(req: NextRequest) {
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "OPENAI_API_KEY 미설정", status: 503 }, { status: 503 });
+  if (!apiKey) {
+    console.error("[report-issuance] OPENAI_API_KEY 미설정 — 발행 불가");
+    return NextResponse.json(
+      { error: "大変申し訳ございません。現在レポートを作成できない状態です。運営までお問い合わせください。" },
+      { status: 503 }
+    );
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -78,21 +82,26 @@ export async function POST(req: NextRequest) {
     background: true,
   };
 
-  const startedAt = Date.now();
-  waitUntil(
-    runReportIssuance(input)
-      .then((out: ReportIssuanceOutcome) => {
-        if (out.ok) {
-          console.log(
-            `[report-issuance] bg completed ${orderId} in ${Math.round((Date.now() - startedAt) / 1000)}s ` +
-              `chapters=${out.chapterCount} emailSent=${out.emailSent} orderSaved=${out.orderSaved}`
-          );
-        } else {
-          console.error(`[report-issuance] bg failed ${orderId}: ${out.error.slice(0, 160)} (status=${out.status})`);
-        }
-      })
-      .catch((e) => console.error(`[report-issuance] bg crashed ${orderId}:`, e instanceof Error ? e.message : e))
-  );
+  const issuanceTask = runReportIssuance(input).then((out: ReportIssuanceOutcome) => {
+    if (out.ok) {
+      console.log(
+        `[report-issuance] completed ${orderId} in chapters=${out.chapterCount} emailSent=${out.emailSent}`
+      );
+    } else {
+      console.error(`[report-issuance] failed ${orderId}: ${out.error.slice(0, 160)}`);
+    }
+  }).catch((e) => console.error(`[report-issuance] crashed:`, e instanceof Error ? e.message : e));
+
+  // Cloudflare Workers에서는 응답 반환 후 isolate가 종료돼 백그라운드 Promise가 죽는다.
+  // ctx.waitUntil로 실행 컨텍스트를 붙잡아 둬야 리포트 생성(GPT+PDF, 수 분)이 완료된다.
+  // Vercel/Node에서는 waitUntil이 없으므로 그냥 두면 된다(프로세스가 살아있음).
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const { ctx } = getCloudflareContext();
+    ctx.waitUntil(issuanceTask);
+  } catch {
+    /* Workers 컨텍스트가 아니면(Vercel/Node) 백그라운드 실행이 그대로 유지된다 */
+  }
 
   return NextResponse.json({ started: true, orderId });
 }

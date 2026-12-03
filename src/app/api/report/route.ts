@@ -19,6 +19,11 @@ function err(msg: string, status = 400) {
 }
 
 export async function POST(req: NextRequest) {
+  // 레거시 동기 생성 라우트 — 결제 게이트가 없고 Workers CPU 제한으로 어차피 완주 불가.
+  // 무료 플랜 악용(토큰 소모·무결제 리포트) 방지를 위해 비활성화. 로컬 테스트 시에만 ENABLE_LEGACY_REPORT_API=1.
+  if (process.env.ENABLE_LEGACY_REPORT_API !== "1") {
+    return err("このエンドポイントは現在ご利用いただけません。", 403);
+  }
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return err("OPENAI_API_KEY が設定されていません。sajujp-site/.env.local にキーを入れてください。", 503);

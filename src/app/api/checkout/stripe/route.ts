@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createStripeCheckoutSession, stripeConfigured } from "@/lib/stripe";
 import { findProduct, isSellableProduct } from "@/lib/catalog";
 import { createOrder, generateOrderId } from "@/lib/orders";
+import { hasPurchaseConsent } from "@/lib/consent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,9 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    if (!hasPurchaseConsent(body)) {
+      return NextResponse.json({ error: "利用規約・個人情報処理方針・返金ポリシーへの同意と、18歳以上の確認が必要です。" }, { status: 400 });
+    }
     const product = findProduct(String(body.productId ?? ""));
     if (!product || !isSellableProduct(product.id))
       return NextResponse.json({ error: "商品が見つかりません" }, { status: 404 });
@@ -21,7 +25,7 @@ export async function POST(req: NextRequest) {
       const fb = await fetch(`${origin}/api/checkout/komoju`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: product.id, email, sajuInput: body.sajuInput ?? undefined }),
+        body: JSON.stringify({ productId: product.id, email, sajuInput: body.sajuInput ?? undefined, consent: body.consent }),
       });
       const fd = (await fb.json()) as Record<string, unknown>;
       return NextResponse.json(fd, { status: fb.status });

@@ -7,12 +7,12 @@ import { siteUrl } from "@/lib/site-url";
 const BASE = siteUrl();
 
 const DESCRIPTION =
-  "韓国伝統・四柱推命の本格鑑定。生年月日から命式を計算し、恋愛・相性・仕事・金運・一生運を日本語レポート（PDF）で完全解説。四柱推命エンジンの命式計算に基づく鑑定を、決済後すぐにメールでお届けします。";
+  "韓国伝統・四柱推命の本格鑑定。生年月日から命式を計算し、恋愛・相性・仕事・金運・人生の流れを日本語レポート（PDF）で詳しく解説。四柱推命エンジンの命式計算に基づく鑑定を、決済後すぐにメールでお届けします。";
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE),
   title: {
-    default: "四柱推命◆ほしよみ堂の占い - 四柱推命、タロット、相性",
+    default: "四柱推命◆ほしよみ堂の占い - 四柱推命、相性、運勢",
     template: "%s",
   },
   description: DESCRIPTION,
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     locale: "ja_JP",
     url: BASE,
     siteName: COMPANY.serviceName,
-    title: "四柱推命◆ほしよみ堂の占い - 四柱推命、タロット、相性",
+    title: "四柱推命◆ほしよみ堂の占い - 四柱推命、相性、運勢",
     description: DESCRIPTION,
   },
   twitter: {
@@ -56,10 +56,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#111111",
+  themeColor: "#F7F4EE",
 };
 
-/** Organization + WebSite 구조화 데이터 (검색·AI 인용용) */
+/** Organization + WebSite 구조화 데이터 (검색 인용용) */
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
@@ -70,15 +70,18 @@ const jsonLd = {
       legalName: COMPANY.operator,
       url: BASE,
       email: COMPANY.email,
+      telephone: COMPANY.tel,
       address: {
         "@type": "PostalAddress",
         addressCountry: "KR",
+        postalCode: COMPANY.postcode,
         streetAddress: COMPANY.address,
       },
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "customer support",
         email: COMPANY.email,
+        telephone: COMPANY.tel,
         availableLanguage: ["ja", "ko"],
       },
     },
@@ -97,10 +100,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ja">
       <head>
-        <link
-          rel="stylesheet"
-          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
-        />
         <script
           type="application/ld+json"
           // 구조화 데이터는 서버에서 생성한 고정 문자열이다.

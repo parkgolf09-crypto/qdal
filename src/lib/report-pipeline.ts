@@ -25,14 +25,18 @@ import {
   type YearlyLuckItem,
   type SajuDataBlock,
   type CompatDataBlock,
+  type ReportSliceState,
+  type ReportSliceResult,
+  type ReportResult,
 } from "@/lib/prompts";
 import { generateFullReport } from "@/lib/gpt-service";
 import { removeRepeatedReportProse } from "@/lib/report-content-dedupe";
 import { generateReportPdf, type MeishikiComputed } from "@/lib/report-pdf";
-import { sendReportEmail, mailerConfigured } from "@/lib/mailer";
+import { sendReportEmail, mailerConfigured, sendAdminNotice } from "@/lib/mailer";
+import { logCustomerEntry } from "@/lib/customer-log";
 import { saveCustomerEmail, saveOrderRecord } from "@/lib/supabase";
 import { findProduct, TEMPLATE } from "@/lib/catalog";
-import { getOrder, claimIssuance, releaseIssuance } from "@/lib/orders";
+import { getOrder, claimIssuance, releaseIssuance, issuedAtColumnAvailable } from "@/lib/orders";
 import { SAJU_ENGINE_VERSION } from "@/engine/saju-engine";
 import { estimateAiCost, modelForProduct, PRICE_TABLE_VERSION } from "@/lib/ai-costs";
 import { ZIWEI_ENGINE_VERSION } from "@/engine/ziwei-engine";
@@ -58,6 +62,17 @@ export interface RunReportIssuanceInput {
   saju?: SajuResult | null;
   /** 백그라운드 실행 여부 — 페이로드 반환을 생략하고 요약만 기록 */
   background?: boolean;
+  /**
+   * 분할 생성 모드 — Workers CPU 제한(무료 10ms) 대응.
+   * chapterSlice 지정 시 해당 범위의 챕터만 생성하고 sliceOnly=true면
+   * PDF·이메일 없이 챕터만 반환한다 (다음 슬라이스 요청이 상태를 이어받음).
+   */
+  chapterSlice?: ReportSliceState;
+  sliceOnly?: boolean;
+  /** 분할 마무리: 클라이언트가 모은 전체 챕터 — GPT 생성을 생략하고 PDF/이메일만 실행 */
+  precomputedChapters?: { chapterId: string; chapterTitle: string; content: string; tokensUsed?: number }[];
+  /** 분할 마무리: 누적 토큰 (비용 기록용) */
+  tokenTotals?: { input: number; output: number; total: number };
 }
 
 export interface ReportIssuanceResult {
@@ -77,6 +92,10 @@ export interface ReportIssuanceResult {
   chaptersFull: { chapterId: string; chapterTitle: string; content: string }[];
   pdfBase64: string;
   background?: boolean;
+  /** 분할 생성 슬라이스 결과 — sliceOnly 응답에서만 존재 */
+  sliceResult?: ReportSliceResult;
+  /** 분할 생성 슬라이스의 토큰 사용량 — 클라이언트가 누적해 finish에 전달 */
+  sliceTokens?: { input: number; output: number; total: number };
 }
 
 export type ReportIssuanceOutcome =
@@ -84,9 +103,86 @@ export type ReportIssuanceOutcome =
   | { ok: false; error: string; status: number; emailFailReason?: string };
 
 /**
+ * 고객 이메일 추적 — 3중 기록 중 ①로컬 JSONL ②운영자 알림 메일.
+ * (③ Supabase customer_emails/orders 는 saveCustomerEmail/saveOrderRecord 가 담당)
+ *
+ * 목적: Supabase가 미설정·장애여도 "누가 어떤 상품을 결제했고 어디로 발송됐는지"를 남긴다.
+ * 실패해도 발행을 막지 않는다 (로그만 남김).
+ */
+async function recordCustomerDelivery(input: {
+  email: string;
+  productId: string;
+  productName: string;
+  tier: string;
+  orderId: string;
+  emailSent: boolean;
+  emailPath: string | null;
+  emailSaved: boolean;
+  reason?: string | null;
+}): Promise<boolean> {
+  const at = new Date().toISOString();
+  // 운영자 알림을 먼저 시도하고 결과를 로그에 남긴다 (알림이 안 갔는지 나중에 확인 가능하게).
+  let adminNotified = false;
+  try {
+    const notice = await sendAdminNotice({
+      subject: `【四柱推命】${input.emailSent ? "鑑定レポート発送" : "鑑定レポート発送失敗"} — ${input.email}（${input.productName}）`,
+      lines: [
+        `お客様メールアドレス: ${input.email}`,
+        `商品: ${input.productName}（${input.productId}／tier: ${input.tier}）`,
+        `注文番号: ${input.orderId}`,
+        `送信結果: ${input.emailSent ? "成功" : "失敗"}${input.emailPath ? `（${input.emailPath}）` : ""}`,
+        ...(input.reason ? [`失敗理由: ${input.reason}`] : []),
+        `DB保存(Supabase): ${input.emailSaved ? "成功" : "失敗／未設定"}`,
+        `記録時刻: ${at}`,
+        "",
+        "このメールは管理通知です。",
+      ],
+      // 運営者が返信するとお客様に届くようにする
+      replyTo: input.email,
+    });
+    adminNotified = notice.sent;
+    if (!notice.sent) {
+      console.warn(`[customer-log] admin notice failed: ${notice.reason ?? "unknown"}`);
+    } else if (notice.failedTo.length > 0) {
+      console.warn(
+        `[customer-log] admin notice partial: ${notice.failedTo.map((f) => `${f.to} (${f.reason})`).join(" / ")}`
+      );
+    }
+  } catch (e) {
+    console.warn("[customer-log] admin notice error:", e instanceof Error ? e.message : e);
+  }
+
+  const logged = await logCustomerEntry({
+    at,
+    email: input.email,
+    source: `report:${input.tier}:${input.orderId}`,
+    productId: input.productId,
+    productName: input.productName,
+    tier: input.tier,
+    orderId: input.orderId,
+    emailSent: input.emailSent,
+    emailPath: input.emailPath,
+    emailSaved: input.emailSaved,
+    adminNotified,
+    reason: input.reason ?? null,
+  });
+  return logged.logged;
+}
+
+/**
  * 결제 게이트(paid) → 1회 발행 claim → 사주 계산 → 챕터 생성 → PDF → 이메일 → 기록.
  * 동기/백그라운드 어느 경로로 와도 게이트와 claim은 동일하게 적용된다 (우회 불가).
  */
+/**
+ * 발행 대상 연도. 「新年運勢(yearly)」는 10月부터 이듬해분을 팔기 때문에
+ * 클라이언트가 targetYear를 보내지 않아도 상품이 약속한 해(예: 2027)를 분석한다.
+ * 그 외 상품은 당해 연도.
+ */
+export function resolveTargetYear(planId: string, now: Date = new Date()): number {
+  const year = now.getFullYear();
+  return planId === "yearly" && now.getMonth() + 1 >= 10 ? year + 1 : year;
+}
+
 export async function runReportIssuance(input: RunReportIssuanceInput): Promise<ReportIssuanceOutcome> {
   const tag = `[report-pipeline]${input.background ? "[bg]" : ""}`;
   const apiKey = input.apiKey;
@@ -106,6 +202,10 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
   const pillarsOut = "";
   const gyeokGukOut: string | null = null;
   let genderOut: "남" | "여" = "남";
+  /** 이메일 추적 기록이 이미 남았는지 — catch에서 중복 기록을 막기 위한 플래그 */
+  let customerRecorded = false;
+  /** Supabase 이메일 저장 결과 — 실패 경로에서도 실제 결과를 기록하기 위해 바깥에둔다 */
+  let emailSaveResult: { saved: boolean; reason?: string } = { saved: false, reason: "not attempted" };
 
   try {
     // ── 결제 게이트: paid 주문에만 발행 허용 (미결제·실패·취소 무료 발행 차단) ──
@@ -119,6 +219,16 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       };
     }
     orderMethod = paidOrder.method;
+
+    // ── 발행 클레임 컬럼 사전 확인 — 없으면 GPT/PDF 생성 전에 실패시켜 토큰 낭비 방지 ──
+    if (!(await issuedAtColumnAvailable())) {
+      console.error(`${tag} issued_at column missing for ${orderId} — run supabase-migration-issued-at.sql`);
+      return {
+        ok: false,
+        error: "現在レポート発行システムの準備中です。運営までお問い合わせください。",
+        status: 503,
+      };
+    }
 
     // ── 발행 완료 여부 확인(peek, 2026-09-15 수정) ──
     // 이전 설계는 생성 "전"에 claim을 잡아, 백그라운드 프로세스가 강제 종료되면
@@ -144,6 +254,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
 
     // ── 0) 이메일 저장 (리포트 성공 여부와 무관하게 먼저) ──
     const emailSave = await saveCustomerEmail(email, `report:${productId}:${orderId}`);
+    emailSaveResult = emailSave;
 
     // (2026-09-15) 주문서 내용 미저장 원칙에 따라 주문 행의 표시명 폴백은 제거되었다.
     // 표지 이름은 발행 요청(delivery 페이지 폼)에서만 받는다.
@@ -151,8 +262,9 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     // ── 1) 사주 데이터 확보: 직접 입력 or 레거시 페이로드(엔진 버전 검증 후 재계산) ──
     let saju: SajuResult;
     let gender: "남" | "여";
-    const targetYear = input.targetYear ? Number(input.targetYear) : new Date().getFullYear();
-    const targetMonth = input.targetMonth ? Number(input.targetMonth) : new Date().getMonth() + 1;
+    const now = new Date();
+    const targetYear = input.targetYear ? Number(input.targetYear) : resolveTargetYear(planId, now);
+    const targetMonth = input.targetMonth ? Number(input.targetMonth) : now.getMonth() + 1;
 
     if (input.year && input.month && input.day) {
       gender = input.gender === "여" ? "여" : "남";
@@ -418,17 +530,57 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
 
 
     // ── 4) 고품질 챕터 생성 (상품별 프롬프트·챕터 구성) ──
-    const report = await generateFullReport({
-      apiKey,
-      planId,
-      productId,
-      data,
-      userName,
-      onProgress: (done, total, title) => console.log(`${tag} ${done}/${total} ${title}`),
-    });
+    // 분할 마무리 모드: 클라이언트가 모은 챕터를 그대로 사용 — GPT 호출 없음
+    const report: ReportResult = input.precomputedChapters
+      ? {
+          planId,
+          planName: planDef.nameJa,
+          chapters: input.precomputedChapters.map((c) => ({
+            chapterId: c.chapterId,
+            chapterTitle: c.chapterTitle,
+            content: c.content,
+            tokensUsed: c.tokensUsed ?? 0,
+          })),
+          totalTokensUsed: input.tokenTotals?.total ?? 0,
+          inputTokens: input.tokenTotals?.input ?? 0,
+          outputTokens: input.tokenTotals?.output ?? 0,
+          totalPages: input.precomputedChapters.length,
+          generatedAt: new Date().toISOString(),
+          warnings: [] as string[],
+        }
+      : await generateFullReport({
+          apiKey,
+          planId,
+          productId,
+          data,
+          userName,
+          onProgress: (done, total, title) => console.log(`${tag} ${done}/${total} ${title}`),
+          slice: input.chapterSlice,
+        });
     // 발행은 허용했지만 남은 문체 지적은 로그에만 기록한다 (고객 오류로 이어지지 않게).
     if (report.warnings?.length) {
       console.warn(`${tag} style warnings (${report.warnings.length}): ${report.warnings.slice(0, 6).join(" | ")}`);
+    }
+
+    // ── 4-a) 분할 생성 슬라이스 응답 — PDF·이메일 없이 이번 범위 챕터만 반환 ──
+    // Workers 무료 CPU(10ms)에서는 전체 생성을 한 요청에 못 끝낸다.
+    // 클라이언트가 슬라이스를 반복 호출해 챕터를 모은 뒤 /api/report-finish로 마무리한다.
+    if (input.sliceOnly && report.sliceResult) {
+      return {
+        ok: true,
+        planId,
+        planName: report.planName,
+        chapterCount: report.chapters.length,
+        emailSaved: false,
+        emailSent: false,
+        orderSaved: false,
+        engineVersion: SAJU_ENGINE_VERSION,
+        chapters: report.chapters.map((r) => ({ id: r.chapterId, title: r.chapterTitle, chars: r.content.length })),
+        chaptersFull: report.chapters.map((r) => ({ chapterId: r.chapterId, chapterTitle: r.chapterTitle, content: r.content })),
+        pdfBase64: "",
+        sliceResult: report.sliceResult,
+        sliceTokens: { input: report.inputTokens, output: report.outputTokens, total: report.totalTokensUsed },
+      };
     }
 
     // ── 4.5) 출력 스키마 게이트 — 빈/미달/한글 챕터는 절대 발행하지 않는다 ──
@@ -536,6 +688,45 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       }))
     );
 
+    // ── 4.8) 마지막 장 마무리 섹션 — GPT 없이 계산값으로 결정론적 클로징을 붙인다.
+    // 챕터 본문이 sparse하게 끝나지 않도록, 리포트 전체를 닫는 인사 + 다음 행동 +
+    // 재이용 안내를 마지막 챕터 끝에 추가한다 (PDF·이메일 공용 본문).
+    if (cleanedChapters.length > 0) {
+      const solarY = saju.solarDate?.year ?? saju.lunarDate.year;
+      const ageNow = solarY ? new Date().getFullYear() - solarY : 0;
+      const currentLuck = saju.majorLuck.find((d) => d.startAge <= ageNow && ageNow <= d.endAge) ?? null;
+      const elementJaMap: Record<string, string> = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
+      const elementMeaningJa: Record<string, string> = {
+        목: "成長と創造", 화: "情熱と表現", 토: "安定と信頼", 금: "決断と秩序", 수: "知性と柔軟さ",
+      };
+      const dmElementJa = elementJaMap[saju.dayMaster.element] ?? "";
+      const dmMeaningJa = elementMeaningJa[saju.dayMaster.element] ?? "";
+      const yongElementJa = yongSin.yongSin ? (elementJaMap[yongSin.yongSin] ?? yongSin.yongSin) : "";
+      const luckText = currentLuck
+        ? `今の大運は${currentLuck.pillar.stem.han}${currentLuck.pillar.branch.han}（${currentLuck.startAge}〜${currentLuck.endAge}歳の時期）で、${currentLuck.tenGod.han}の気が流れています。`
+        : "";
+      const closing = [
+        `### 最後に — あなたへの贈る言葉`,
+        ``,
+        `${userName ? `${userName}さん、` : ""}ここまで長い鑑定書にお付き合いいただき、ありがとうございました。`,
+        ``,
+        `改めて整理すると、あなたの日主は${saju.dayMaster.han}（${dmElementJa}の気）です。${dmElementJa}は${dmMeaningJa}を司るエネルギーで、${yongElementJa ? `この命式では${yongElementJa}が全体を支える流れとして読み解きました。` : "命式全体のバランスを踏まえて読み解いてきました。"}`,
+        luckText,
+        `この鑑定が伝えたいのは「こうあるべき」という答えではなく、「あなたらしく力を発揮しやすい流れ」です。命式そのものは変わりませんが、流れは季節のように巡ります。今の時期に合った選択を一つずつ重ねるほど、あなたの強みは確かなものになっていきます。`,
+        ``,
+        `今日からできることは、一つだけで十分です。まずは自分の「得意なこと」を一つ書き出し、今週の中でそれを使う場面を一度だけ作ってみてください。小さな実践の積み重ねが、命式の示す本来の輝きを引き出します。`,
+        ``,
+        `また、大切な節目——仕事の転換、人間関係の節目、新しい一年の始まり——にこの鑑定書を見返すと、同じ命式でも景色が違って見えるはずです。そのときは、どうぞもう一度このサイトであなたの命式を開いてみてください。`,
+        ``,
+        `ご不明な点や、鑑定内容についてのご質問は、カスタマーセンター（unmeisaju@gmail.com）までお気軽にご連絡ください。あなたのこれからの道が、少しでも明るく見えますように。`,
+      ].filter((l) => l !== "").join("\n");
+      const lastIdx = cleanedChapters.length - 1;
+      cleanedChapters[lastIdx] = {
+        ...cleanedChapters[lastIdx],
+        content: `${cleanedChapters[lastIdx].content}\n\n${closing}`,
+      };
+    }
+
     // ── 4.9) 원국 일치 게이트 (2026-09-15) — 명령어 4-1 구현 ──
     // 표지(pillarsText)의 4주와 본문 1장 명식표(chapter-1 테이블)가 동일해야 한다.
     // 불일치 = "다른 사람의 명식"이 리포트에 들어간 것이므로 즉시 발행 중단.
@@ -580,7 +771,29 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     if (claim.degraded) console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
 
     // ── 6.5) 이메일 발송 ──
-    const mail = await sendReportEmail({ to: email, userName, productName, pdf, orderId });
+    const mail = await sendReportEmail({
+      to: email,
+      userName,
+      productName,
+      pdf,
+      orderId,
+      chapters: cleanedChapters.map((c) => ({ chapterTitle: c.chapterTitle, content: c.content })),
+    });
+
+    // ── 6.6) 고객 이메일 추적: 로컬 JSONL + 운영자 알림 메일 (2026-11-30) ──
+    // 메일 성공/실패 모두 기록한다 — 실패도 "결제한 고객의 주소"는 남아야 재발송할 수 있다.
+    customerRecorded = await recordCustomerDelivery({
+      email,
+      productId,
+      productName,
+      tier: planId,
+      orderId,
+      emailSent: mail.sent,
+      emailPath: mail.via ?? null,
+      emailSaved: emailSave.saved,
+      reason: mail.sent ? null : mail.reason ?? null,
+    });
+
     if (!mail.sent) {
       await releaseIssuance(orderId);
       throw new Error(`EMAIL_SEND_FAILED: ${mail.reason ?? "unknown"}`);
@@ -654,6 +867,21 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       emailFailReason = raw.slice(0, 300); // 진단용 — 키 값은 포함되지 않는다(전송 결과만)
     }
     console.error(`${tag} raw error:`, raw);
+
+    // ── 실패해도 고객 이메일은 남긴다 (재발송·문의 대응용) — 이미 기록했으면 건너뜀 ──
+    if (!customerRecorded && email) {
+      customerRecorded = await recordCustomerDelivery({
+        email,
+        productId,
+        productName,
+        tier: planId,
+        orderId,
+        emailSent: false,
+        emailPath: null,
+        emailSaved: emailSaveResult.saved,
+        reason: raw.slice(0, 300),
+      });
+    }
 
     // ── 실패 기록: payment_status=paid / report_status=failed — 사주 내용 없이 기록 ──
     try {

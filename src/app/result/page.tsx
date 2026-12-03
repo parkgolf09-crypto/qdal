@@ -2,12 +2,13 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { findProduct, TEMPLATE } from "@/lib/catalog";
+import { findProduct, TEMPLATE } from "../../lib/catalog";
 import {
   STEM_JA, BRANCH_JA, ELEMENT_JA, TEN_GOD_JA, SINSAL_JA, VOID_JA,
   ELEMENT_SENTENCE_JA, containsHangul,
-} from "@/lib/jp";
-import PaymentTrust from "@/components/PaymentTrust";
+} from "../../lib/jp";
+import PaymentTrust from "../../components/PaymentTrust";
+import { PURCHASE_CONSENT_VERSION } from "../../lib/consent";
 
 interface Stem { han: string; kor: string; element: string; }
 interface Pillar { stem: Stem; branch: Stem; }
@@ -49,7 +50,17 @@ interface SajuPayload {
     lunarDate: { year: number; month: number; day: number; isLeapMonth?: boolean } | null;
     solarDate?: { year: number; month: number; day: number } | null;
   };
-  yongSin: { summary?: string; finalSelection?: { element?: string; tenGod?: string } };
+  yongSin: {
+    /** /api/saju 실제 응답: 용신 오행 문자(예: "금") */
+    yongSin?: string;
+    method?: string;
+    reason?: string;
+    interpretation?: string;
+    heeSin?: string[];
+    giSin?: string[];
+    summary?: string;
+    finalSelection?: { element?: string; tenGod?: string };
+  };
   yearlyLuck: { year: number; stem: Stem; branch: Stem; tenGod: { name: string } }[];
   advancedText: string;
   manseryeokText: string;
@@ -81,7 +92,7 @@ function PillarCard({ label, role, pillar, isDay }: { label: string; role: strin
   const stemEl = ELEMENT_JA[pillar.stem.element];
   const branchEl = ELEMENT_JA[pillar.branch.element];
   return (
-    <div className="pcard" style={isDay ? { background: "#111", color: "#fff" } : undefined}>
+    <div className="pcard" style={isDay ? { background: "var(--ink)", color: "var(--paper)" } : undefined}>
       <div className="plabel">{label}</div>
       <div className="phan">{pillar.stem.han}{pillar.branch.han}</div>
       <div className="pkana">{pillarJa(pillar)}</div>
@@ -179,17 +190,12 @@ function ResultInner() {
   const [gptState, setGptState] = useState<"loading" | "done" | "locked" | "error">("loading");
   const [gptError, setGptError] = useState("");
   const [checkout, setCheckout] = useState<{ loading: boolean; url?: string; mode?: string; error?: string; step?: "idle" | "ready" }>({ loading: false, step: "idle" });
+  // 特定商取引法の最終確認・未成年者契約リスク対策。両方にチェックしないと決済へ進めない。
+  const [consentTerms, setConsentTerms] = useState(false);
+  const [consentAge, setConsentAge] = useState(false);
 
   const [userName, setUserName] = useState("");
-  // 결제 수단 선택: "paddle"(크레드카드) | "komoju"(PayPay·컨비니). 기본은 카드(Paddle).
-
-  useEffect(() => {
-    const script = document.createElement("script");
-    script.src = "https://js.tosspayments.com/v2/standard";
-    script.async = true;
-    document.head.appendChild(script);
-    return () => { script.remove(); };
-  }, []);
+  // 결제 수단 선택: KOMOJU(컨비니·은행송금·Pay-easy·Paidy) 기본, PayPal은 설정 시에만 노출.
 
   useEffect(() => {
     const stored = sessionStorage.getItem("sajuResult");
@@ -230,69 +236,49 @@ function ResultInner() {
   };
   void requestGpt; void gpt; void gptError;
 
-  const [payMethod, setPayMethod] = useState<"paddle" | "komoju" | "paypal" | "toss">("komoju");
-
-  // 카드 전용 프로바이더: 서버에 Stripe 키가 설정돼 있으면 카드 결제를 Stripe로 라우팅
-  // (STRIPE_SECRET_KEY 없으면 항상 false → 전부 KOMOJU로 결제, 기존과 동일)
-  const [stripeCard, setStripeCard] = useState(false);
+  const [payMethod, setPayMethod] = useState<"komoju" | "paypal">("komoju");
   // PayPal: 서버에 PayPal 키가 설정돼 있으면 PayPal 버튼 표시 (없으면 숨김)
   const [paypalOn, setPaypalOn] = useState(false);
-  const [tossOn, setTossOn] = useState(false);
-  const [tossProviders, setTossProviders] = useState<string[]>([]);
+  // KOMOJU: sk_live 키가 있어야 실결제 가능 — 테스트 키면 버튼 자체를 숨긴다
+  const [komojuOn, setKomojuOn] = useState(true);
+  // 리포트 생성 가능 여부 — 서버에 생성 키가 없으면 결제 버튼을 잠근다.
+  const [reportOn, setReportOn] = useState(true);
   useEffect(() => {
     fetch("/api/pay-methods")
       .then((r) => r.json())
       .then((d) => {
-        setStripeCard(Boolean(d?.stripe));
-        setPaypalOn(Boolean(d?.paypal));
-        setTossOn(Boolean(d?.toss));
-        setTossProviders(Array.isArray(d?.tossEasyPayProviders) ? d.tossEasyPayProviders.filter((p: unknown): p is string => typeof p === "string") : []);
+        const pp = Boolean(d?.paypal);
+        const kj = d?.komoju !== false;
+        setPaypalOn(pp);
+        setKomojuOn(kj);
+        setReportOn(d?.report !== false);
+        if (!kj && pp) setPayMethod("paypal");
       })
-      .catch(() => setStripeCard(false));
+      .catch(() => setPaypalOn(false));
   }, []);
 
-  const startTossCheckout = async () => {
-    const stored = sessionStorage.getItem("sajuInput");
-    const res = await fetch("/api/checkout/toss", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ productId, sajuInput: stored ? JSON.parse(stored) : undefined }),
-    });
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.error ?? "Toss決済の準備に失敗しました");
-    const sdk = (window as unknown as { TossPayments?: (key: string) => { payment?: (options: { customerKey: string }) => { requestPayment: (options: Record<string, unknown>) => Promise<void> } } }).TossPayments;
-    if (!sdk || !d.clientKey) throw new Error("Toss決済SDKまたは公開キーが設定されていません");
-    const options: Record<string, unknown> = {
-      method: d.easyPayProviders?.length ? "EASY_PAY" : "CARD",
-      amount: { currency: d.currency ?? "JPY", value: d.amount },
-      orderId: d.orderId,
-      orderName: d.orderName,
-      customerEmail: sessionStorage.getItem("sajuEmail") ?? undefined,
-      successUrl: d.successUrl,
-      failUrl: d.failUrl,
-    };
-    // provider를 강제하지 않고 Toss가 가맹점에서 실제 활성화된 수단을 표시하게 합니다.
-    // 따라서 ALIPAY/PAYPAY/WECHATPAY 중 계약에서 승인된 수단만 결제창에 나타납니다.
-    const toss = sdk(d.clientKey);
-    const payment = toss.payment?.({ customerKey: d.orderId });
-    if (!payment) throw new Error("Toss 결제 모듈을 불러오지 못했습니다");
-    await payment.requestPayment(options);
-  };
-
-  // Toss는 서버에서 세션을 만들고 브라우저 SDK가 결제창을 연다. 나머지는 기존 hosted checkout을 사용한다.
   const startCheckout = async () => {
+    if (!reportOn) {
+      setCheckout({ loading: false, step: "idle", error: "現在、鑑定レポートの生成を一時停止しております。復旧まで今しばらくお待ちください。" });
+      return;
+    }
+    if (!consentTerms || !consentAge) {
+      setCheckout({ loading: false, step: "idle", error: "利用規約・個人情報処理方針・返金ポリシーへの同意と、年齢確認が必要です。" });
+      return;
+    }
     setCheckout((c) => ({ ...c, loading: true, step: "ready" }));
     try {
-      if (payMethod === "toss") {
-        await startTossCheckout();
-        return;
-      }
       const stored = sessionStorage.getItem("sajuInput");
-      const endpoint = payMethod === "paypal" && paypalOn ? "/api/checkout/paypal" : stripeCard ? "/api/checkout/stripe" : "/api/checkout/komoju";
+      // PayPal을 선택한 경우에만 PayPal로 보낸다. 그 외에는 반드시 KOMOJU(컨비니·은행송금·Pay-easy·Paidy)로 보낸다.
+      const endpoint = payMethod === "paypal" && paypalOn ? "/api/checkout/paypal" : "/api/checkout/komoju";
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId, sajuInput: stored ? JSON.parse(stored) : undefined }),
+        body: JSON.stringify({
+          productId,
+          sajuInput: stored ? JSON.parse(stored) : undefined,
+          consent: { terms: true, age: true, version: PURCHASE_CONSENT_VERSION },
+        }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "決済セッションの作成に失敗しました");
@@ -314,7 +300,9 @@ function ResultInner() {
   const dmE = ELEMENT_JA[s.dayMaster.element];
   const strongest = (["목", "화", "토", "금", "수"] as const).reduce((a, b) => (ec[a] >= ec[b] ? a : b));
   const weakest = (["목", "화", "토", "금", "수"] as const).reduce((a, b) => (ec[a] <= ec[b] ? a : b));
-  const yongEl = data.yongSin?.finalSelection?.element ?? "";
+  // /api/saju는 yongSin.yongSin(오행 문자)로 내려주고, 일부 경로는 finalSelection 형태를 쓴다.
+  // 두 형태를 모두 받아 用神 섹션이 비어 보이지 않게 한다.
+  const yongEl = data.yongSin?.finalSelection?.element ?? data.yongSin?.yongSin ?? "";
   const yongJa = ELEMENT_SENTENCE_JA[yongEl] ?? yongEl;
   const yongTenGod = data.yongSin?.finalSelection?.tenGod ?? "";
   const yongTenGodJa = TEN_GOD_JA[yongTenGod]?.ja ?? yongTenGod;
@@ -340,8 +328,7 @@ function ResultInner() {
   // 개인화 해석 (모든 상품 공통 — 계산 엔진 기반, GPT 불사용)
   const ps = data.personalSummary;
   // 상품별 CTA — 혜택 중심 문구 (계산값·가격은 그대로 반영)
-  const ctaText = (method?: "カード" | "PayPay") => {
-    void method;
+  const ctaText = () => {
     const yen = product ? `¥${product.price.toLocaleString()}` : "";
     const suffix = `（${yen}）`;
     if (isMonthly) {
@@ -350,9 +337,38 @@ function ResultInner() {
     return `あなたの命式を深く読み解く${suffix}`;
   };
 
+  const paymentLabel = payMethod === "paypal"
+    ? "PayPal（クレジットカード）"
+    : "コンビニ決済・銀行振込・Pay-easy・あと払い（Paidy）";
+
+  // 特定商取引法の最終確認画面。商品・価格・支払方法・引渡し・返金条件を決済直前に再表示する。
+  const purchaseConsent = product ? (
+    <div className="purchase-consent">
+      <p className="pc-title">最終確認</p>
+      <dl className="pc-list">
+        <div><dt>販売者</dt><dd>seoul star</dd></div>
+        <div><dt>商品</dt><dd>{product.name}</dd></div>
+        <div><dt>価格</dt><dd>¥{product.price.toLocaleString()}（税込）</dd></div>
+        <div><dt>支払方法</dt><dd>{paymentLabel}</dd></div>
+        <div><dt>引渡し時期</dt><dd>決済完了後5〜15分（混雑時は最大24時間）</dd></div>
+        <div><dt>返金条件</dt><dd>デジタルコンテンツのため提供後返金不可。システム障害は14日以内に全額返金。</dd></div>
+      </dl>
+      <label className="pc-check">
+        <input type="checkbox" checked={consentTerms} onChange={(e) => setConsentTerms(e.target.checked)} />
+        <span><a href="/terms" target="_blank">利用規約</a>・<a href="/privacy" target="_blank">個人情報処理方針</a>・<a href="/tokushoho" target="_blank">特定商取引法に基づく表記</a>・<a href="/refunds" target="_blank">返金ポリシー</a>に同意します</span>
+      </label>
+      <label className="pc-check">
+        <input type="checkbox" checked={consentAge} onChange={(e) => setConsentAge(e.target.checked)} />
+        <span>私は18歳以上です。18歳未満は購入できません。</span>
+      </label>
+      <p className="pc-disclaimer">鑑定結果は参考情報であり、結果を保証するものではありません。医療・法律・投資の助言ではありません。</p>
+      <p className="pc-contact">お問い合わせ：unmeisaju@gmail.com</p>
+    </div>
+  ) : null;
+
   return (
     <div className="wrap">
-      <h1 className="ttl">四柱推命 鑑定結果</h1>
+      <h1 className="ttl"><span className="seal" aria-hidden="true">命</span>四柱推命 鑑定結果</h1>
       {product && (
         <p className="sub">
           {userName ? `${userName} 様 · ` : ""}{product.name} · {s.solarDate ? `${s.solarDate.year}.${s.solarDate.month}.${s.solarDate.day}生まれ` : ""}{s.lunarDate ? `（旧暦 ${s.lunarDate.year}.${s.lunarDate.month}.${s.lunarDate.day}）` : ""}
@@ -363,7 +379,7 @@ function ResultInner() {
       {product && (
         <div
           className="cover-summary"
-          style={{ backgroundImage: `linear-gradient(rgba(255,255,255,0.82), rgba(255,255,255,0.95)), url(${TEMPLATE(product.template)})` }}
+          style={{ backgroundImage: `linear-gradient(rgba(247,244,238,0.90), rgba(247,244,238,0.96)), url(${TEMPLATE(product.template)})` }}
         >
           <div className="cs-head">
             <span className="cs-product">{userName ? `${userName} 様` : product.name}</span>
@@ -378,64 +394,53 @@ function ResultInner() {
             </p>
             {product && (
               <div className="pay-choice" role="radiogroup" aria-label="お支払い方法">
-                <button
-                  type="button"
-                  className={`pay-opt ${payMethod === "komoju" ? "on" : ""}`}
-                  onClick={() => setPayMethod("komoju")}
-                  aria-pressed={payMethod === "komoju"}
-                >
-                  <span className="pay-opt-t">PayPay</span>
-                  <span className="pay-opt-d">PayPayアプリでお支払い</span>
-                </button>
-                <button
-                  type="button"
-                  className={`pay-opt ${payMethod === "toss" ? "on" : ""}`}
-                  onClick={() => setPayMethod("toss")}
-                  aria-pressed={payMethod === "toss"}
-                  style={{ display: tossOn ? undefined : "none" }}
-                >
-                  <span className="pay-opt-t">Toss Payments</span>
-                  <span className="pay-opt-d">{tossProviders.length ? `${tossProviders.join("・")}・カード` : "カード決済"}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`pay-opt ${payMethod === "paypal" ? "on" : ""}`}
-                  onClick={() => setPayMethod("paypal")}
-                  aria-pressed={payMethod === "paypal"}
-                  style={{ display: paypalOn ? undefined : "none" }}
-                >
-                  <span className="pay-opt-t">PayPal</span>
-                  <span className="pay-opt-d">PayPal残高・カードでお支払い</span>
-                </button>
-                <button
-                  type="button"
-                  className={`pay-opt ${payMethod === "paddle" ? "on" : ""}`}
-                  onClick={() => setPayMethod("paddle")}
-                  aria-pressed={payMethod === "paddle"}
-                >
-                  <span className="pay-opt-t">クレジットカード</span>
-                  <span className="pay-opt-d">VISA・MasterCard・JCB など</span>
-                </button>
+                {komojuOn && (
+                  <button
+                    type="button"
+                    className={`pay-opt ${payMethod === "komoju" ? "on" : ""}`}
+                    onClick={() => setPayMethod("komoju")}
+                    aria-pressed={payMethod === "komoju"}
+                  >
+                    <span className="pay-opt-t">コンビニ・銀行振込</span>
+                    <span className="pay-opt-d">Pay-easy・Paidyも選べます</span>
+                  </button>
+                )}
+                {paypalOn && (
+                  <button
+                    type="button"
+                    className={`pay-opt ${payMethod === "paypal" ? "on" : ""}`}
+                    onClick={() => setPayMethod("paypal")}
+                    aria-pressed={payMethod === "paypal"}
+                  >
+                    <span className="pay-opt-t">PayPal</span>
+                    <span className="pay-opt-d">PayPal残高・カードでお支払い</span>
+                  </button>
+                )}
               </div>
             )}
+            {purchaseConsent}
             {product && (
-              <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>                  {checkout.loading
+              <button className="unlock" onClick={startCheckout} disabled={checkout.loading || !consentTerms || !consentAge}>                  {checkout.loading
                     ? "決済ページへ..."
                     : ctaText()}
               </button>
             )}
             {product && (
               <p className="delivery-note">
-                A4 PDF｜日本語レポート｜メール送付｜決済後に作成<br />コンビニ決済・あと払い（Paidy）も同じ決済ページで選択できます
+                A4 PDF｜日本語レポート｜メール送付（通常5〜15分／混雑時は最大24時間）｜追加料金なし<br />{komojuOn ? "決済方法はコンビニ決済・銀行振込・Pay-easy・あと払い（Paidy）・PayPalです" : "決済方法はPayPalです"}
               </p>
             )}
             {product && <PaymentTrust />}
-            {checkout.step === "ready" && product && (
-              <p className="lockprice">
-                {product.orig > product.price
-                  ? `定価 ¥${product.orig.toLocaleString()} → ¥${product.price.toLocaleString()}（${product.discount}% OFF）`
-                  : `¥${product.price.toLocaleString()}`}
+            {product && (
+              <p className="legal-link">
+                お支払い前に
+                <a href="/tokushoho">特定商取引法に基づく表記</a>・
+                <a href="/refunds">返金ポリシー</a>
+                をご確認ください。
               </p>
+            )}
+            {checkout.step === "ready" && product && (
+              <p className="lockprice">¥{product.price.toLocaleString()}（税込）</p>
             )}
             {checkout.error && <p className="cs-err">{checkout.error}</p>}
           </div>
@@ -465,7 +470,7 @@ function ResultInner() {
       <section className="me">
         <div className="me-head">あなたの生まれ持った本質は…</div>
         <div className="me-body">
-          <span className="me-badge" style={{ background: dmE?.color }}>{dmE?.kanji}（{dmE?.kana}）の日干</span>
+          <span className="me-badge" style={{ borderColor: dmE?.color }}>{dmE?.kanji}（{dmE?.kana}）の日干</span>
           <span className="me-han">{s.dayMaster.han}</span>
         </div>
         <p className="me-desc">{dmE?.desc}を持つ日干です。四柱推命では、この日干が「生まれたときのあなた自身」を表します。</p>
@@ -594,7 +599,7 @@ function ResultInner() {
       </section>
 
       {/* ── 用神 ── */}
-      {data.yongSin?.finalSelection && (
+      {yongEl && (
         <section className="sec">
           <h2>用神（あなたを支える最強のエネルギー）</h2>
           <p className="yg">
@@ -604,7 +609,7 @@ function ResultInner() {
           {data.yongSin.summary && !containsHangul(data.yongSin.summary) && (
             <p className="ygdesc">{data.yongSin.summary}</p>
           )}
-          {containsHangul(data.yongSin.summary ?? "") && (
+          {(!data.yongSin.summary || containsHangul(data.yongSin.summary)) && (
             <p className="ygdesc">
               あなたの命式を整える鍵は「{yongJa}」です。このエネルギーを日常（色・方角・趣味・職業）に取り入れると運気が流れに乗ります。
             </p>
@@ -685,27 +690,33 @@ function ResultInner() {
           <p className="locktitle">このページでは計算結果と無料の解説までをご確認いただけます</p>
           <p className="lockdesc">
             有料レポートでは、無料解説にはない「全大運の時期別解説」「職業・財運・人間関係の詳細」
-            「紫微斗数12宮」「14主星」「生年四化」「期間別アドバイス」までを一冊にまとめ、
-            A4 PDF保存版で発行します。ご購入後すぐこのページに表示され、お客様のメールアドレスにもお送りします。
+            「期間別アドバイス」を一冊にまとめ、A4 PDF保存版で発行します。
+            プレミアムでは「紫微斗数12宮」「14主星」「生年四化」も収録します。
+            ご購入後すぐこのページに表示され、お客様のメールアドレスにもお送りします。
           </p>
+                    {purchaseConsent}
           {product && (
-            <button className="unlock" onClick={startCheckout} disabled={checkout.loading}>                  {checkout.loading
-                    ? "決済ページへ..."
-                    : ctaText(payMethod === "komoju" ? "PayPay" : "カード")}
-              </button>
-            )}
-            {product && (
-              <p className="delivery-note">
-                A4 PDF｜日本語レポート｜メール送付｜決済後に作成<br />コンビニ決済・あと払い（Paidy）も同じ決済ページで選択できます
-              </p>
-            )}
+            <button className="unlock" onClick={startCheckout} disabled={checkout.loading || !consentTerms || !consentAge}>                  {checkout.loading
+              ? "決済ページへ..."
+              : ctaText()}
+            </button>
+          )}
+          {product && (
+            <p className="delivery-note">
+              A4 PDF｜日本語レポート｜メール送付（通常5〜15分／混雑時は最大24時間）｜追加料金なし<br />{komojuOn ? "決済方法はコンビニ決済・銀行振込・Pay-easy・あと払い（Paidy）・PayPalです" : "決済方法はPayPalです"}
+            </p>
+          )}
             {product && <PaymentTrust />}
-            {checkout.step === "ready" && product && (
-              <p className="lockprice">
-                {product.orig > product.price
-                  ? `定価 ¥${product.orig.toLocaleString()} → ¥${product.price.toLocaleString()}（${product.discount}% OFF）`
-                  : `¥${product.price.toLocaleString()}`}
+            {product && (
+              <p className="legal-link">
+                お支払い前に
+                <a href="/tokushoho">特定商取引法に基づく表記</a>・
+                <a href="/refunds">返金ポリシー</a>
+                をご確認ください。
               </p>
+            )}
+            {checkout.step === "ready" && product && (
+              <p className="lockprice">¥{product.price.toLocaleString()}（税込）</p>
             )}
             {checkout.error && <p className="err">{checkout.error}</p>}
           {orderId && <p className="ordnote">注文番号: {orderId}</p>}
@@ -772,190 +783,185 @@ function ResultInner() {
       <button className="home" onClick={() => router.push("/")}>← ホームへ戻る</button>
 
       <style jsx global>{`
-        .wrap { max-width: 480px; margin: 0 auto; padding: 24px 20px 60px; }
-        .ttl { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
-        .sub { font-size: 12px; color: #888; margin-bottom: 16px; }
-        .dimtxt { color: #999; padding: 40px 0; text-align: center; }
-        .cover-summary {
-          position: relative;
-          border-radius: 14px;
-          overflow: hidden;
-          margin-bottom: 18px;
-          box-shadow: 0 6px 18px rgba(0,0,0,0.12);
-          background-size: cover;
-          background-position: center;
-          border: 1px solid #EEE;
-        }
-        .cs-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px; }
-        .cs-product { font-size: 12.5px; font-weight: 800; color: #4E342E; }
-        .cs-date { font-size: 10.5px; color: #8D6E63; }
-        .cs-body { padding: 4px 16px 18px; }
-        .cs-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
-        .cs-note { font-size: 12.5px; color: #5D4037; line-height: 1.85; background: rgba(255,255,255,0.72); border-radius: 10px; padding: 12px 14px; border: 1px solid rgba(255,255,255,0.9); }
-        .cs-err { color: #C62828; font-size: 12px; margin-top: 8px; }
-        .delivery-note { font-size: 10.5px; color: #8D6E63; background: rgba(255,255,255,0.8); border-radius: 8px; padding: 8px 10px; margin-top: 8px; line-height: 1.6; }
-        .pay-choice { display: flex; gap: 8px; margin-top: 12px; }
-        .pay-opt { flex: 1; padding: 10px 8px; border: 1.5px solid #D8D8D8; border-radius: 10px; background: #fff; display: flex; flex-direction: column; gap: 2px; align-items: center; transition: all .15s; }
-        .pay-opt.on { border-color: #111; background: #111; }
-        .pay-opt-t { font-size: 13px; font-weight: 800; color: #111; }
-        .pay-opt-d { font-size: 9.5px; color: #888; }
-        .pay-opt.on .pay-opt-t { color: #fff; }
-        .pay-opt.on .pay-opt-d { color: rgba(255,255,255,0.7); }
-        .cover-summary .ptrust { background: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.95); }
-        .cover-summary .unlock { margin-top: 12px; }
-        .me { background: linear-gradient(135deg, #FFF8F0, #FFF0F5); border: 1px solid #FFE0B2; border-radius: 14px; padding: 16px; margin-bottom: 16px; }
-        .me-head { font-size: 12px; color: #8D6E63; margin-bottom: 8px; }
-        .me-body { display: flex; align-items: center; gap: 10px; }
-        .me-badge { color: #fff; font-weight: 800; font-size: 15px; padding: 6px 14px; border-radius: 999px; }
-        .me-han { font-size: 26px; font-weight: 800; letter-spacing: 3px; }
-        .me-desc { font-size: 12.5px; color: #6D4C41; margin-top: 10px; line-height: 1.8; }
-        .pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-        .pcard { background: #F7F7F7; border-radius: 10px; padding: 12px 4px; text-align: center; }
-        .pcard.dim { opacity: 0.6; }
-        .plabel { font-size: 10px; color: #888; }
-        .phan { font-size: 20px; font-weight: 700; letter-spacing: 2px; margin: 4px 0 2px; }
-        .pkana { font-size: 9.5px; color: #777; line-height: 1.5; }
-        .pelem { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
-        .edot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-        .prole { font-size: 9px; color: #aaa; margin-top: 4px; }
-        .pnone { font-size: 12px; color: #aaa; padding: 18px 0; }
-        .void { font-size: 11px; color: #999; margin-top: 8px; }
-        .sec { margin-top: 26px; }
-        .sec h2 { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
-        .elem { display: flex; gap: 10px; align-items: flex-end; }
-        .elem-col { flex: 1; text-align: center; }
-        .elem-pct { font-size: 10px; color: #888; margin-bottom: 3px; }
-        .elem-bar { width: 100%; border-radius: 6px 6px 0 0; margin: 0 auto 4px; }
-        .elem-l { font-size: 11px; }
-        .elem-me { font-size: 9px; background: #111; color: #fff; border-radius: 999px; padding: 1px 6px; margin-top: 3px; display: inline-block; }
-        .elem-note { font-size: 12px; color: #555; background: #F8F8F8; border-radius: 10px; padding: 10px 12px; margin-top: 12px; line-height: 1.8; }
-        .yg { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-        .yg-badge { background: #111; color: #fff; font-size: 16px; font-weight: 800; padding: 8px 16px; border-radius: 999px; }
-        .yg-tg { font-size: 14px; color: #444; font-weight: 700; }
-        .ygdesc { font-size: 12px; color: #666; margin-top: 8px; line-height: 1.8; }
-        .scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
-        .luck { flex-shrink: 0; background: #FAFAFA; border: 1px solid #F0F0F0; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 118px; max-width: 118px; }
-        .lnum { font-size: 10px; color: #888; }
-        .lhan { font-size: 16px; font-weight: 700; }
-        .ltg { font-size: 11px; color: #444; font-weight: 600; }
-        .ldesc { font-size: 9.5px; color: #999; line-height: 1.5; }
-        .sinsal { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-        .sinsal li { border-radius: 10px; padding: 10px 12px; font-size: 13px; }
-        .ss-good { background: #F1F8E9; border: 1px solid #C5E1A5; }
-        .ss-bad { background: #FFF8F0; border: 1px solid #FFCCBC; }
-        .ss-type { font-size: 10px; padding: 1px 8px; border-radius: 999px; margin-left: 8px; background: rgba(0,0,0,0.08); }
-        .ss-desc { font-size: 11.5px; color: #555; margin-top: 4px; line-height: 1.7; }
-        .gpt { padding: 16px; border-radius: 12px; font-size: 14px; line-height: 1.9; }
-        .gpt.done { background: #FAFAFA; white-space: pre-wrap; }
-        .gpt.loading { color: #888; text-align: center; }
-        .gpt.locked { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; }
-        .locktitle { font-weight: 700; margin-bottom: 6px; }
-        .lockdesc { font-size: 12px; opacity: 0.75; margin-bottom: 14px; }
-        .unlock { display: block; width: 100%; padding: 14px; background: #FFD700; color: #111; font-weight: 700; font-size: 14px; border-radius: 10px; }
-        /* ── 月間運勢セクション ── */
-        .msec { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
-        .mtheme { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; border-radius: 14px; padding: 18px 16px; }
-        .mtheme-label { font-size: 11px; opacity: 0.75; margin-bottom: 8px; }
-        .mtheme-text { font-size: 15.5px; font-weight: 800; line-height: 1.8; margin: 0 0 10px; }
-        .mhook { font-size: 12.5px; line-height: 1.9; margin: 6px 0 0; padding-left: 12px; border-left: 3px solid #FFD700; opacity: 0.95; }
-        /* ── 개인화 해석 (후킹·강점·주의·대운·신살 가이드) ── */
-        .hookbox { background: linear-gradient(135deg, #1a1a2e, #16213e); color: #fff; border-radius: 14px; padding: 18px 16px; margin-bottom: 16px; }
-        .hookbox-label { font-size: 11px; opacity: 0.75; margin-bottom: 10px; }
-        .hookline { font-size: 13px; line-height: 1.95; margin: 0 0 8px; padding-left: 12px; border-left: 3px solid #FFD700; }
-        .hookname { font-size: 14px; font-weight: 800; color: #4E342E; margin-bottom: 8px; }
-        .hookstory { font-size: 13.5px; line-height: 2.05; margin: 0 0 14px; padding: 12px 14px; background: #FFFDF5; border: 1px solid #FFE082; border-radius: 10px; }
-        .toppoint { background: #fff; border: 1px solid #F0E6D8; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
-        .tp-label { font-size: 13.5px; font-weight: 800; color: #4E342E; margin-bottom: 8px; }
-        .tp-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
-        .tp-row:last-child { margin-bottom: 0; }
-        .tp-row p { font-size: 12.5px; line-height: 1.8; color: #5D4037; margin: 0; }
-        .tp-tag { flex-shrink: 0; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
-        .tp-tag-b { background: #E3F2FD; color: #1565C0; }
-        .tp-tag-a { background: #E8F5E9; color: #2E7D32; }
-        .tp-tag-u { background: #FFF3E0; color: #E65100; }
-        .hookline:last-child { margin-bottom: 0; }
-        .me-core { font-size: 12.5px; color: #4E342E; margin-top: 10px; line-height: 1.9; background: rgba(255,255,255,0.7); border-radius: 10px; padding: 10px 12px; }
-        .dynow { background: #FFF8F0; border: 2px solid #FFB74D; border-radius: 12px; padding: 14px 16px; }
-        .dynow-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-        .dynow-han { font-size: 22px; font-weight: 800; }
-        .dynow-tg { font-size: 14px; font-weight: 700; color: #E65100; }
-        .dynow-age { font-size: 11px; color: #8D6E63; margin-left: auto; }
-        .dynow-mean { font-size: 12.5px; color: #5D4037; line-height: 1.85; margin: 0; }
-        .dynow-adv { font-size: 12.5px; color: #33691E; line-height: 1.85; margin: 8px 0 0; font-weight: 600; }
-        .psgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .pscard { background: #fff; border: 1px solid #EEE; border-radius: 12px; padding: 12px; }
-        .pscard .ps-t { display: inline-block; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px; }
-        .pscard p { font-size: 11.5px; color: #555; line-height: 1.8; margin: 0; }
-        .ps-strength { border-left: 4px solid #66BB6A; }
-        .ps-strength .ps-t { color: #2E7D32; background: #E8F5E9; }
-        .ps-worry { border-left: 4px solid #FFB74D; }
-        .ps-worry .ps-t { color: #E65100; background: #FFF3E0; }
-        .ps-career { border-left: 4px solid #42A5F5; }
-        .ps-career .ps-t { color: #1565C0; background: #E3F2FD; }
-        .ps-rel { border-left: 4px solid #AB47BC; }
-        .ps-rel .ps-t { color: #6A1B9A; background: #F3E5F5; }
-        .psaction { background: #E8F5E9; border: 1px solid #C5E1A5; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #33691E; line-height: 1.9; margin-top: 8px; }
-        .elem-cap, .elem-cap2 { font-size: 10.5px; color: #999; margin-top: 6px; }
-        .elem-strength { margin-top: 4px; }
-        .erow { display: flex; gap: 6px; margin-top: 6px; }
-        .ecell { flex: 1; background: #FAFAFA; border: 1px solid #F0F0F0; border-radius: 8px; padding: 6px 4px; text-align: center; }
-        .ecell-k { font-size: 14px; font-weight: 800; display: block; }
-        .ecell-s { font-size: 9.5px; color: #666; }
-        .ss-guide { margin-top: 8px; border-top: 1px dashed rgba(0,0,0,0.1); padding-top: 8px; }
-        .ss-row { display: flex; gap: 6px; align-items: flex-start; font-size: 11.5px; color: #555; line-height: 1.7; margin-bottom: 4px; }
-        .ss-tag { flex-shrink: 0; font-size: 9.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; margin-top: 1px; }
-        .ss-tag-s { background: #E8F5E9; color: #2E7D32; }
-        .ss-tag-c { background: #FFF3E0; color: #E65100; }
-        .ss-tag-a { background: #E3F2FD; color: #1565C0; }
-        .ss-note { font-size: 10.5px; color: #999; margin-top: 10px; line-height: 1.7; }
-        .mflow { background: #FAFAF7; border: 1px solid #EEE; border-radius: 12px; padding: 14px 16px; }
-        .mflow h3 { font-size: 13px; margin: 0 0 6px; }
-        .mflow p { font-size: 12.5px; color: #444; line-height: 1.9; margin: 0; }
-        .mfields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .mfield { background: #fff; border: 1px solid #EEE; border-radius: 12px; padding: 12px; }
-        .mfield-t { display: inline-block; font-size: 11px; font-weight: 800; color: #6D4C41; background: #FFF3E0; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px; }
-        .mfield p { font-size: 11.5px; color: #555; line-height: 1.8; margin: 0; }
-        .maction { background: #E8F5E9; border: 1px solid #C5E1A5; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #33691E; line-height: 1.9; }
-        .mpreview { background: #FFF8F0; border: 1px dashed #FFB74D; border-radius: 12px; padding: 14px 16px; }
-        .mpreview-t { font-size: 12px; font-weight: 800; color: #E65100; margin-bottom: 6px; }
-        .mpreview p { font-size: 12px; color: #5D4037; line-height: 1.9; margin: 0; }
-        .mbasis { font-size: 10.5px; color: #999; line-height: 1.7; }
-        .ordnote { font-size: 11px; opacity: 0.6; margin-top: 10px; }
-        .fallback-note { margin-top: 14px; font-size: 11.5px; color: #999; }
-        .retry { margin-top: 8px; padding: 8px 18px; border: 1px solid #111; color: #111; background: #fff; border-radius: 8px; font-size: 13px; font-weight: 600; }
-        .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid #ccc; border-top-color: #111; border-radius: 50%; animation: sp 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
-        @keyframes sp { to { transform: rotate(360deg); } }
-        .manseryeok { margin-top: 26px; }
-        .manseryeok summary { font-size: 13px; color: #888; cursor: pointer; }
-        .manseryeok pre { margin-top: 10px; background: #F7F7F7; padding: 14px; border-radius: 10px; font-size: 11px; line-height: 1.7; overflow-x: auto; white-space: pre-wrap; }
-        /* ── 만세력 상세 카드 레이아웃 ── */
-        .mdetail { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
-        .mcard { background: #fff; border: 1px solid #EEE; border-radius: 12px; padding: 14px 14px 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-        .mcard-title { font-size: 13.5px; font-weight: 800; color: #1a1a1a; margin-bottom: 8px; line-height: 1.5; }
-        .mcard-data { background: #FAFAF7; }
-        .mcard-data .mcard-title { color: #6D4C41; }
-        .mcard-data pre { margin: 0; background: transparent; padding: 0; font-size: 11.5px; line-height: 1.8; white-space: pre-wrap; }
-        .mcard-guide { border-left: 4px solid #8D6E63; }
-        .mcard-intro { font-size: 12.5px; color: #333; line-height: 1.9; margin-bottom: 8px; }
-        .mrow { display: flex; gap: 8px; margin-top: 8px; align-items: flex-start; }
-        .mrow > div { flex: 1; }
-        .mrow p { font-size: 12px; line-height: 1.8; margin: 0; }
-        .mtag { flex-shrink: 0; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-top: 1px; }
-        .mrow-meaning .mtag { background: #E8F5E9; color: #2E7D32; }
-        .mrow-meaning p { color: #33691E; }
-        .mrow-basis .mtag { background: #E3F2FD; color: #1565C0; }
-        .mrow-basis p { color: #0D47A1; }
-        .mrow-note .mtag { background: #FFF3E0; color: #E65100; }
-        .mrow-note p { color: #795548; }
-        .mcard-note { background: #FAFAFA; }
-        .mcard-note ul { margin: 0; padding-left: 16px; }
-        .mcard-note li { font-size: 11.5px; color: #666; line-height: 1.8; }
-        .mcard-ziwei { background: #F5F3FF; border-color: #D1C4E9; }
-        .mcard-ziwei .mcard-title { color: #4527A0; }
-        .mcard-ziwei pre { margin: 0; background: transparent; padding: 0; font-size: 11.5px; line-height: 1.8; white-space: pre-wrap; }
-        .home { display: block; width: 100%; margin-top: 24px; padding: 14px; border: 1px solid #E1E1E1; border-radius: 10px; font-size: 14px; font-weight: 600; color: #555; }
-        .err { color: #C62828; font-size: 12px; margin-top: 8px; }
-      `}</style>
+.wrap { max-width: 520px; margin: 0 auto; padding: 28px 20px 64px; }
+.ttl { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 24px; font-weight: 500; line-height: 1.4; letter-spacing: 0.01em; }
+.ttl .seal { width: 24px; height: 24px; font-size: 13px; }
+.sub { font-size: 12px; color: var(--ink-3); margin: 6px 0 18px; line-height: 1.8; }
+.dimtxt { color: var(--ink-3); padding: 48px 0; text-align: center; }
+.cover-summary { position: relative; border-radius: var(--r-l); overflow: hidden; margin-bottom: 20px; border: 1px solid var(--line); background-size: cover; background-position: center; }
+.cs-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.cs-product { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.cs-date { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cs-body { padding: 16px; }
+.cs-title { font-family: var(--serif); font-size: 18px; font-weight: 500; margin-bottom: 10px; line-height: 1.55; }
+.cs-note { font-size: 12.5px; color: var(--ink-2); line-height: 1.9; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px 14px; }
+.cs-err { color: var(--err); font-size: 12px; margin-top: 8px; }
+.delivery-note { font-size: 11px; color: var(--ink-3); background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 8px 10px; margin-top: 10px; line-height: 1.75; }
+.legal-link { font-size: 11px; color: var(--ink-3); margin-top: 10px; text-align: center; line-height: 1.75; }
+.legal-link a { text-decoration: underline; }
+.purchase-consent { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--paper-2); padding: 12px 14px; text-align: left; }
+.pc-title { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: var(--ink); }
+.pc-list { margin: 0 0 10px; font-size: 11px; line-height: 1.75; }
+.pc-list > div { display: grid; grid-template-columns: 76px 1fr; gap: 6px; }
+.pc-list dt { color: var(--ink-3); }
+.pc-list dd { margin: 0; color: var(--ink-2); }
+.pc-check { display: flex; gap: 8px; align-items: flex-start; font-size: 11px; line-height: 1.7; color: var(--ink-2); margin-top: 7px; cursor: pointer; }
+.pc-check input { margin-top: 2px; accent-color: var(--ink); flex-shrink: 0; }
+.pc-check a { text-decoration: underline; }
+.pc-disclaimer { margin: 8px 0 0; font-size: 10.5px; line-height: 1.7; color: var(--ink-3); }
+.pc-contact { margin: 4px 0 0; font-size: 10.5px; line-height: 1.7; color: var(--ink-3); }
+.pay-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.pay-opt { padding: 10px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--surface); display: flex; flex-direction: column; gap: 2px; align-items: center; transition: background 0.16s var(--ease), border-color 0.16s var(--ease); }
+.pay-opt.on { border-color: var(--ink); background: var(--ink); }
+.pay-opt-t { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+.pay-opt-d { font-size: 10px; color: var(--ink-3); }
+.pay-opt.on .pay-opt-t { color: var(--paper); }
+.pay-opt.on .pay-opt-d { color: rgba(247, 244, 238, 0.7); }
+.cover-summary .ptrust { background: var(--surface); }
+.cover-summary .unlock { margin-top: 12px; }
+.unlock { display: block; width: 100%; min-height: 48px; padding: 14px; background: var(--ink); color: var(--paper); font-weight: 500; font-size: 14px; border-radius: var(--r-m); transition: background 0.16s var(--ease); }
+.unlock:hover { background: #2e2922; }
+.unlock:disabled { opacity: 0.55; }
+.lockprice { font-size: 12px; color: var(--ink-3); margin-top: 8px; font-variant-numeric: tabular-nums; }
+.me { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 16px; margin-bottom: 16px; }
+.me-head { font-size: 12px; color: var(--ink-3); margin-bottom: 10px; }
+.me-body { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.me-badge { color: var(--ink-2); font-weight: 500; font-size: 13px; padding: 4px 11px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--surface); }
+.me-han { font-family: var(--serif); font-size: 26px; letter-spacing: 0.08em; }
+.me-desc { font-size: 12.5px; color: var(--ink-2); margin-top: 10px; line-height: 1.9; }
+.pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pcard { background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 12px 4px; text-align: center; }
+.pcard.dim { opacity: 0.55; }
+.plabel { font-size: 10px; color: var(--ink-3); }
+.phan { font-family: var(--serif); font-size: 20px; letter-spacing: 0.1em; margin: 4px 0 2px; }
+.pkana { font-size: 9.5px; color: var(--ink-3); line-height: 1.5; }
+.pelem { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
+.edot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.prole { font-size: 9px; color: var(--ink-3); margin-top: 4px; }
+.pnone { font-size: 12px; color: var(--ink-3); padding: 18px 0; }
+.void { font-size: 11px; color: var(--ink-3); margin-top: 8px; }
+.sec { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+.sec h2 { font-family: var(--serif); font-size: 15px; font-weight: 500; margin-bottom: 10px; line-height: 1.6; }
+.elem { display: flex; gap: 10px; align-items: flex-end; }
+.elem-col { flex: 1; text-align: center; }
+.elem-pct { font-size: 10px; color: var(--ink-3); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+.elem-bar { width: 100%; border-radius: 3px 3px 0 0; margin: 0 auto 4px; }
+.elem-l { font-size: 11px; }
+.elem-me { font-size: 9px; background: var(--ink); color: var(--paper); border-radius: 3px; padding: 1px 6px; margin-top: 3px; display: inline-block; }
+.elem-note { font-size: 12px; color: var(--ink-2); background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; margin-top: 12px; line-height: 1.9; }
+.yg { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.yg-badge { background: var(--ink); color: var(--paper); font-family: var(--serif); font-size: 16px; padding: 7px 14px; border-radius: 6px; }
+.yg-tg { font-size: 13.5px; color: var(--ink-2); font-weight: 500; }
+.ygdesc { font-size: 12px; color: var(--ink-2); margin-top: 8px; line-height: 1.9; }
+.scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.luck { flex-shrink: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 118px; max-width: 118px; }
+.lnum { font-size: 10px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.lhan { font-family: var(--serif); font-size: 16px; }
+.ltg { font-size: 11px; color: var(--ink-2); font-weight: 500; }
+.ldesc { font-size: 9.5px; color: var(--ink-3); line-height: 1.55; }
+.sinsal { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sinsal li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; font-size: 12.5px; }
+.ss-good { border-left: 2px solid var(--ok); }
+.ss-bad { border-left: 2px solid var(--seal); }
+.ss-type { font-size: 10px; padding: 1px 6px; border-radius: 3px; margin-left: 8px; background: var(--paper-2); border: 1px solid var(--line); color: var(--ink-2); }
+.ss-desc { font-size: 11.5px; color: var(--ink-2); margin-top: 4px; line-height: 1.75; }
+.gpt { padding: 16px; border-radius: var(--r-m); font-size: 13.5px; line-height: 1.95; }
+.gpt.done { background: var(--surface); border: 1px solid var(--line); white-space: pre-wrap; }
+.gpt.loading { color: var(--ink-3); text-align: center; }
+.gpt.locked { background: var(--ink); color: var(--paper); }
+.locktitle { font-family: var(--serif); font-size: 16px; margin-bottom: 6px; }
+.lockdesc { font-size: 12px; color: rgba(247, 244, 238, 0.72); margin-bottom: 14px; line-height: 1.8; }
+.msec { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+.mtheme { background: var(--ink); color: var(--paper); border-radius: var(--r-l); padding: 18px 16px; }
+.mtheme-label { font-size: 11px; color: rgba(247, 244, 238, 0.64); margin-bottom: 8px; }
+.mtheme-text { font-family: var(--serif); font-size: 16px; font-weight: 500; line-height: 1.8; margin: 0 0 10px; }
+.mhook { font-size: 12.5px; line-height: 1.95; margin: 6px 0 0; padding-left: 12px; border-left: 2px solid rgba(247, 244, 238, 0.4); color: rgba(247, 244, 238, 0.9); }
+.hookbox { background: var(--ink); color: var(--paper); border-radius: var(--r-l); padding: 18px 16px; margin-bottom: 16px; }
+.hookbox-label { font-size: 11px; color: rgba(247, 244, 238, 0.64); margin-bottom: 10px; }
+.hookline { font-size: 12.5px; line-height: 1.95; margin: 0 0 8px; padding-left: 12px; border-left: 2px solid rgba(247, 244, 238, 0.4); }
+.hookname { font-family: var(--serif); font-size: 15px; color: rgba(247, 244, 238, 0.92); margin-bottom: 8px; }
+.hookstory { font-size: 13px; line-height: 2; margin: 0 0 14px; padding: 12px 14px; background: rgba(247, 244, 238, 0.06); border: 1px solid rgba(247, 244, 238, 0.16); border-radius: var(--r-s); }
+.toppoint { background: rgba(247, 244, 238, 0.05); border: 1px solid rgba(247, 244, 238, 0.14); border-radius: var(--r-s); padding: 12px 14px; margin-bottom: 8px; }
+.tp-label { font-size: 13px; font-weight: 500; color: rgba(247, 244, 238, 0.95); margin-bottom: 8px; }
+.tp-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+.tp-row:last-child { margin-bottom: 0; }
+.tp-row p { font-size: 12px; line-height: 1.85; color: rgba(247, 244, 238, 0.78); margin: 0; }
+.tp-tag { flex-shrink: 0; font-size: 10px; font-weight: 500; padding: 3px 7px; border-radius: 3px; white-space: nowrap; background: rgba(247, 244, 238, 0.12); color: rgba(247, 244, 238, 0.82); }
+.tp-tag-b, .tp-tag-a, .tp-tag-u { background: rgba(247, 244, 238, 0.12); color: rgba(247, 244, 238, 0.82); }
+.hookline:last-child { margin-bottom: 0; }
+.me-core { font-size: 12.5px; color: var(--ink-2); margin-top: 10px; line-height: 1.9; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; }
+.dynow { background: var(--surface); border: 1px solid var(--line); border-left: 2px solid var(--seal); border-radius: var(--r-m); padding: 14px 16px; }
+.dynow-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.dynow-han { font-family: var(--serif); font-size: 22px; }
+.dynow-tg { font-size: 13.5px; font-weight: 500; color: var(--seal); }
+.dynow-age { font-size: 11px; color: var(--ink-3); margin-left: auto; font-variant-numeric: tabular-nums; }
+.dynow-mean { font-size: 12.5px; color: var(--ink-2); line-height: 1.9; margin: 0; }
+.dynow-adv { font-size: 12.5px; color: var(--ok); line-height: 1.9; margin: 8px 0 0; font-weight: 500; }
+.psgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pscard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px; }
+.pscard .ps-t { display: inline-block; font-size: 10.5px; font-weight: 500; border-radius: 3px; padding: 2px 8px; margin-bottom: 6px; background: var(--paper-2); border: 1px solid var(--line); color: var(--ink-2); }
+.pscard p { font-size: 11.5px; color: var(--ink-2); line-height: 1.85; margin: 0; }
+.ps-strength { border-left: 2px solid var(--ok); }
+.ps-worry { border-left: 2px solid var(--seal); }
+.ps-career, .ps-rel { border-left: 2px solid var(--line-strong); }
+.psaction { background: var(--surface); border: 1px solid var(--line); border-left: 2px solid var(--ok); border-radius: var(--r-m); padding: 12px 14px; font-size: 12.5px; color: var(--ink-2); line-height: 1.9; margin-top: 8px; }
+.elem-cap, .elem-cap2 { font-size: 10.5px; color: var(--ink-3); margin-top: 6px; }
+.elem-strength { margin-top: 4px; }
+.erow { display: flex; gap: 6px; margin-top: 6px; }
+.ecell { flex: 1; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 4px; text-align: center; }
+.ecell-k { font-family: var(--serif); font-size: 14px; display: block; }
+.ecell-s { font-size: 9.5px; color: var(--ink-3); }
+.ss-guide { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.ss-row { display: flex; gap: 6px; align-items: flex-start; font-size: 11.5px; color: var(--ink-2); line-height: 1.75; margin-bottom: 4px; }
+.ss-tag { flex-shrink: 0; font-size: 9.5px; font-weight: 500; padding: 1px 6px; border-radius: 3px; margin-top: 1px; border: 1px solid var(--line); color: var(--ink-2); background: var(--paper-2); }
+.ss-tag-s, .ss-tag-c, .ss-tag-a { background: var(--paper-2); color: var(--ink-2); }
+.ss-note { font-size: 10.5px; color: var(--ink-3); margin-top: 10px; line-height: 1.75; }
+.mflow { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px 16px; }
+.mflow h3 { font-family: var(--serif); font-size: 14px; font-weight: 500; margin: 0 0 6px; }
+.mflow p { font-size: 12.5px; color: var(--ink-2); line-height: 1.95; margin: 0; }
+.mfields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mfield { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px; }
+.mfield-t { display: inline-block; font-size: 10.5px; font-weight: 500; color: var(--ink-2); background: var(--paper-2); border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px; margin-bottom: 6px; }
+.mfield p { font-size: 11.5px; color: var(--ink-2); line-height: 1.85; margin: 0; }
+.maction { background: var(--surface); border: 1px solid var(--line); border-left: 2px solid var(--ok); border-radius: var(--r-m); padding: 12px 14px; font-size: 12.5px; color: var(--ink-2); line-height: 1.9; }
+.mpreview { background: var(--paper-2); border: 1px dashed var(--line-strong); border-radius: var(--r-m); padding: 14px 16px; }
+.mpreview-t { font-size: 12px; font-weight: 500; color: var(--seal); margin-bottom: 6px; }
+.mpreview p { font-size: 12px; color: var(--ink-2); line-height: 1.95; margin: 0; }
+.mbasis { font-size: 10.5px; color: var(--ink-3); line-height: 1.75; }
+.ordnote { font-size: 11px; color: rgba(247, 244, 238, 0.6); margin-top: 10px; }
+.fallback-note { margin-top: 14px; font-size: 11.5px; color: var(--ink-3); }
+.retry { margin-top: 8px; min-height: 36px; padding: 8px 18px; border: 1px solid var(--line-strong); color: var(--ink); background: var(--surface); border-radius: var(--r-s); font-size: 12.5px; font-weight: 500; }
+.spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line-strong); border-top-color: var(--ink); border-radius: 50%; animation: sp 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.manseryeok { margin-top: 26px; }
+.manseryeok summary { font-size: 12.5px; color: var(--ink-3); cursor: pointer; }
+.manseryeok pre { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); padding: 14px; border-radius: var(--r-s); font-size: 11px; line-height: 1.75; overflow-x: auto; white-space: pre-wrap; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.mdetail { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.mcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px; }
+.mcard-title { font-family: var(--serif); font-size: 14px; font-weight: 500; color: var(--ink); margin-bottom: 8px; line-height: 1.6; }
+.mcard-data { background: var(--paper-2); }
+.mcard-data .mcard-title { color: var(--ink-2); }
+.mcard-data pre { margin: 0; background: transparent; padding: 0; font-size: 11.5px; line-height: 1.85; white-space: pre-wrap; }
+.mcard-guide { border-left: 2px solid var(--line-strong); }
+.mcard-intro { font-size: 12.5px; color: var(--ink-2); line-height: 1.95; margin-bottom: 8px; }
+.mrow { display: flex; gap: 8px; margin-top: 8px; align-items: flex-start; }
+.mrow > div { flex: 1; }
+.mrow p { font-size: 12px; line-height: 1.85; margin: 0; color: var(--ink-2); }
+.mtag { flex-shrink: 0; font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 3px; margin-top: 1px; background: var(--paper-2); border: 1px solid var(--line); color: var(--ink-2); }
+.mrow-meaning .mtag, .mrow-basis .mtag, .mrow-note .mtag { background: var(--paper-2); color: var(--ink-2); }
+.mrow-meaning p { color: var(--ink-2); }
+.mrow-basis p { color: var(--ink-2); }
+.mrow-note p { color: var(--ink-3); }
+.mcard-note { background: var(--paper-2); }
+.mcard-note ul { margin: 0; padding-left: 16px; }
+.mcard-note li { font-size: 11.5px; color: var(--ink-2); line-height: 1.85; }
+.mcard-ziwei { background: var(--surface); border-color: var(--line); }
+.mcard-ziwei .mcard-title { color: var(--ink); }
+.mcard-ziwei pre { margin: 0; background: transparent; padding: 0; font-size: 11.5px; line-height: 1.85; white-space: pre-wrap; }
+.home { display: block; width: 100%; margin-top: 24px; padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--r-m); font-size: 13.5px; font-weight: 500; color: var(--ink-2); text-align: center; background: var(--surface); }
+.err { color: var(--err); font-size: 12px; margin-top: 8px; }
+`}</style>
     </div>
   );
 }

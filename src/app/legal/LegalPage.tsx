@@ -16,44 +16,44 @@ export default function LegalPage({
   sections: Section[];
 }) {
   return (
-    <main
-      style={{
-        maxWidth: 480,
-        margin: "0 auto",
-        padding: "28px 20px 60px",
-        fontFamily:
-          '"Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif',
-        background: "#fff",
-        minHeight: "100vh",
-      }}
-    >
-      <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 28 }}>{title}</h1>
+    <main className="page legal">
+      <div className="legal-head">
+        <span className="seal" aria-hidden="true">
+          命
+        </span>
+        <h1 className="page-h">{title}</h1>
+      </div>
+
       {sections.map((s) => (
         <section key={s.h}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, margin: "28px 0 8px" }}>{s.h}</h2>
+          <h2>{s.h}</h2>
           {s.ps?.map((p, i) => (
-            <p key={i} style={{ fontSize: 14, color: "#333", lineHeight: 1.8, margin: "6px 0" }}>
-              {p}
-            </p>
+            <p key={i}>{p}</p>
           ))}
           {s.ul && (
-            <ul style={{ paddingLeft: 18, margin: "8px 0" }}>
+            <ul>
               {s.ul.map((li, i) => (
-                <li key={i} style={{ fontSize: 14, color: "#333", lineHeight: 1.8 }}>
-                  {li}
-                </li>
+                <li key={i}>{li}</li>
               ))}
             </ul>
           )}
         </section>
       ))}
-      <p style={{ marginTop: 40, color: "#888", fontSize: 13 }}>{LAST_UPDATED}</p>
-      <p style={{ marginTop: 4, color: "#888", fontSize: 13 }}>
-        {COMPANY.serviceName}（運営: {COMPANY.operator}）　
-        <Link href="/" style={{ color: "#555", textDecoration: "underline" }}>
-          トップページへ
-        </Link>
+
+      <p className="meta" style={{ marginTop: 40 }}>
+        {LAST_UPDATED}
       </p>
+      <p className="meta" style={{ marginTop: 4 }}>
+        {COMPANY.serviceName}（運営: {COMPANY.operator}／{COMPANY.email}／{COMPANY.tel}）
+      </p>
+      <nav className="foot-links" style={{ marginTop: 10 }}>
+        <Link href="/tokushoho">特定商取引法表記</Link>
+        <Link href="/terms">利用規約</Link>
+        <Link href="/privacy">個人情報処理方針</Link>
+        <Link href="/refunds">返金ポリシー</Link>
+        <Link href="/support">カスタマーセンター</Link>
+        <Link href="/">トップページ</Link>
+      </nav>
     </main>
   );
 }

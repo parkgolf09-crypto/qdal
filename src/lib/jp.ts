@@ -68,7 +68,7 @@ export const TWELVE_STAGE_JA: Record<string, string> = {
 
 // ── 신살 ──
 export const SINSAL_JA: Record<string, { ja: string; typeJa: "吉星" | "凶星"; descJa: string }> = {
-  "천을귀인": { ja: "天乙貴人（てんおつきじん）", typeJa: "吉星", descJa: "最大の幸運の守護星。ピンチのときに必ず助けてくれる人が現れる" },
+  "천을귀인": { ja: "天乙貴人（てんおつきじん）", typeJa: "吉星", descJa: "大きな助けになりやすい貴人の星。ピンチのときに助けてくれる人が現れやすいといわれる" },
   "천덕귀인": { ja: "天徳貴人（てんとくきじん）", typeJa: "吉星", descJa: "天の徳に守られる星。悪運を穏やかに流してくれる" },
   "월덕귀인": { ja: "月徳貴人（げっとくきじん）", typeJa: "吉星", descJa: "月の徳の守護星。優しさと慈しみに包まれる穏やかな貴人運" },
   "문창귀인": { ja: "文昌貴人（ぶんしょうきじん）", typeJa: "吉星", descJa: "学問・文章・試験に強い聡明の星。文筆や資格試験で力を発揮" },

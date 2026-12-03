@@ -1,8 +1,7 @@
-import { PDFDocument, PDFFont, rgb, StandardFonts } from "pdf-lib";
+import { PDFDocument, PDFFont, PDFOperator, PDFOperatorNames, PDFNumber, PDFPage, rgb, StandardFonts } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
-import { sanitizeForPDF } from "./report-pipeline-sanitize";
+import templateManifest from "./template-manifest.json";
+import { sanitizeForPDF, varyChapterTemplate } from "./report-pipeline-sanitize";
 
 export interface ReportChapter {
   id: string;
@@ -25,18 +24,24 @@ const A4H = 841.89;
  *  이전 4.3배(51.6pt) 행간은 문장마다 거대한 공백을 만들어 "한 줄 걸러 읽히는" 지면이 됐고,
  *  같은 분량이 3배 가까운 페이지로 늘어나 내용이 끊겨 보였다(사용자 지적).
  *  실제 단행본·감정서와 같은 밀도로 조정하고, 연속된 본문 줄은 한 문단으로 병합한다. */
-const MARGIN = 60;
-const MARGIN_TOP = 72;
-const MARGIN_BOTTOM = 64;
-const BODY_SIZE = 12;
-const LINE_H = BODY_SIZE * 1.85; // 22.2pt — 책 본문 수준 행간
+const MARGIN = 66;
+const MARGIN_TOP = 76;
+const MARGIN_BOTTOM = 70;
+/** 가독성 최적화 (2026-12-03): 본문 14pt · 행간 1.95배 · 자간 1.0.
+ *  자간을 넓히면 한 줄 글자 수가 줄어 지면이 넓어지고, 같은 분량이 더 많은
+ *  페이지로 펼쳐져 "페이지가 비어 보이는" 인상을 없앤다(사용자 지적).
+ *  1.0을 넘기면 일본어 문장이 끊겨 읽히므로 이 값이 상한이다. */
+const BODY_SIZE = 14;
+const LINE_H = BODY_SIZE * 1.95; // 27.3pt
+/** 본문 자간(字間) — PDF Tc 오퍼레이터로 적용한다(pdf-lib drawText에는 자간 옵션이 없다). */
+const BODY_TRACKING = 1.0;
 /** 문단 첫 줄 들여쓰기(전각 1자) — 일본어 조판 관례 */
 const PARAGRAPH_INDENT = BODY_SIZE;
 /** 문단 사이 여백 */
-const PARAGRAPH_GAP = 10;
-const H1_SIZE = 19;
-const H2_SIZE = 16;
-const H3_SIZE = 14.5;
+const PARAGRAPH_GAP = 12;
+const H1_SIZE = 21;
+const H2_SIZE = 18;
+const H3_SIZE = 15;
 /** 명식 격자 박스 공용 (어두운 패널 위에도 흰 종이 카드로 읽히게) */
 const COL_BORDER = rgb(0.8, 0.8, 0.8);    // 격자 박스 테두리
 const GRID_INK = rgb(0.09, 0.09, 0.14);   // 격자 박스 안 한자 잉크
@@ -72,15 +77,68 @@ function isLightTemplate(path: string): boolean {
 }
 
 /**
- * 표지 이미지 로드 — JPEG 우선 (pdf-lib 네이티브 지원), PNG도 지원.
+ * public/ 자산을 같은 origin에서 fetch로 읽는다.
+ * - Vercel/Node: next start가 public 파일을 서빙하므로 동일하게 동작
+ * - Cloudflare Workers(OpenNext): public 파일시스템이 없으므로 정적 자산 URL로 가져온다.
+ *   self-fetch는 Workers 정적 자산(ASSETS 바인딩)에서 바로 응답된다.
+ * 기준 origin: SITE_ASSET_ORIGIN > NEXT_PUBLIC_BASE_URL > localhost:3000 (dev)
+ */
+function assetOrigin(): string {
+  const origin =
+    process.env.SITE_ASSET_ORIGIN ||
+    process.env.NEXT_PUBLIC_BASE_URL ||
+    "http://localhost:3000";
+  return origin.replace(/\/+$/, "");
+}
+
+/** 자산 바이트 모듈 캐시 — isolate 수명 동안 재사용 (폰트·템플릿 반복 다운로드 방지) */
+const assetByteCache = new Map<string, Promise<Uint8Array | null>>();
+
+async function fetchAsset(path: string): Promise<Uint8Array | null> {
+  const key = path;
+  const hit = assetByteCache.get(key);
+  if (hit) return hit;
+  const p = (async () => {
+    try {
+      // Cloudflare Workers(OpenNext): ASSETS 바인딩으로 직접 읽는다 —
+      // self-fetch 없이 workers.dev 프리뷰/커스텀 도메인 모두에서 동작.
+      try {
+        const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+        const { env } = getCloudflareContext();
+        const assets = (env as { ASSETS?: { fetch: (r: Request) => Promise<Response> } }).ASSETS;
+        if (assets) {
+          const res = await assets.fetch(new Request(`https://assets.local${path}`));
+          if (res.ok) return new Uint8Array(await res.arrayBuffer());
+        }
+      } catch {
+        /* Workers 컨텍스트가 아니면(Vercel/Node) 아래 HTTP fetch로 진행 */
+      }
+      const res = await fetch(`${assetOrigin()}${path}`);
+      if (!res.ok) return null;
+      const buf = await res.arrayBuffer();
+      return new Uint8Array(buf);
+    } catch {
+      return null;
+    }
+  })();
+  assetByteCache.set(key, p);
+  // 실패(null) 결과는 캐시에서 제거해 일시 장애 후 재시도 가능하게 한다
+  p.then((v) => {
+    if (v === null) assetByteCache.delete(key);
+  });
+  return p;
+}
+
+/**
+ * 표지 이미지 로드 — public-relative URL 경로(`/templates/x`)를 받아
+ * jpg → jpeg → png → 원본 순으로 fetch한다 (pdf-lib은 webp 임베드를 지원하지 않음).
  */
 async function loadCoverImage(imagePath: string): Promise<Uint8Array | null> {
-  const base = imagePath.replace(/\.(webp|png|jpg|jpeg)$/i, "");
-  for (const p of [`${base}.jpg`, `${base}.jpeg`, `${base}.png`, imagePath]) {
-    try {
-      const data = await readFile(p);
-      return new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
-    } catch { /* 다음 후보 */ }
+  const rel = imagePath.startsWith("/") ? imagePath : `/${imagePath}`;
+  const base = rel.replace(/\.(webp|png|jpg|jpeg)$/i, "");
+  for (const p of [`${base}.jpg`, `${base}.jpeg`, `${base}.png`, rel]) {
+    const bytes = await fetchAsset(p);
+    if (bytes) return bytes;
   }
   return null;
 }
@@ -88,6 +146,8 @@ async function loadCoverImage(imagePath: string): Promise<Uint8Array | null> {
 /**
  * 템플릿 풀 — public/templates의 디자인 템플릿 이미지 전부.
  * "항상 같은 템플릿"을 쓰지 않고 주문마다 돌아가면서 사용하기 위한 풀.
+ * 파일시스템 readdir 대신 빌드 시 생성된 template-manifest.json을 사용한다
+ * (Cloudflare Workers에는 런타임 파일시스템이 없다).
  */
 /**
  * 리포트에 절대 사용 금지 이미지 — 웹페이지 전체 스크린샷·프로모션 카드 등
@@ -105,17 +165,11 @@ function isForbiddenTemplate(path: string): boolean {
   return FORBIDDEN_TEMPLATE_PATTERNS.some((re) => re.test(path));
 }
 
-async function loadTemplatePool(): Promise<string[]> {
-  try {
-    const dir = join(process.cwd(), "public", "templates");
-    const files = await readdir(dir);
-    return files
-      .filter((f) => /\.(jpg|jpeg|png)$/i.test(f) && !isForbiddenTemplate(f))
-      .sort()
-      .map((f) => join(dir, f));
-  } catch {
-    return [];
-  }
+function loadTemplatePool(): string[] {
+  const files = (templateManifest as { files?: string[] }).files ?? [];
+  return files.filter(
+    (f) => /\.(jpg|jpeg|png)$/i.test(f) && !isForbiddenTemplate(f)
+  );
 }
 
 /** 주문번호 기반 안정 해시 — 같은 주문은 항상 같은 템플릿 조합, 주문마다 다르게 회전 */
@@ -131,19 +185,24 @@ function stableHash(s: string): number {
 let cachedFont: Uint8Array | null = null;
 let cachedKrFont: Uint8Array | null = null;
 
+async function loadFontFile(path: string): Promise<Uint8Array | null> {
+  return fetchAsset(path);
+}
+
 async function loadJapaneseFont(): Promise<Uint8Array | null> {
   if (cachedFont) return cachedFont;
   const candidates = [
-    join(process.cwd(), "public", "fonts", "YuGothic-Regular.ttf"),
-    join(process.cwd(), "public", "fonts", "meiryo-regular.ttf"),
-    join(process.cwd(), "public", "fonts", "msgothic-regular.ttf"),
+    "/fonts/NotoSerifJP-Regular.ttf",
+    "/fonts/YuGothic-Regular.ttf",
+    "/fonts/meiryo-regular.ttf",
+    "/fonts/msgothic-regular.ttf",
   ];
   for (const p of candidates) {
-    try {
-      const data = await readFile(p);
-      cachedFont = new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+    const data = await loadFontFile(p);
+    if (data) {
+      cachedFont = data;
       return cachedFont;
-    } catch { /* 다음 후보 */ }
+    }
   }
   return null;
 }
@@ -154,13 +213,8 @@ async function loadJapaneseFont(): Promise<Uint8Array | null> {
  */
 async function loadKoreanFont(): Promise<Uint8Array | null> {
   if (cachedKrFont) return cachedKrFont;
-  try {
-    const data = await readFile(join(process.cwd(), "public", "fonts", "NotoSansKR-Regular.ttf"));
-    cachedKrFont = new Uint8Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
-    return cachedKrFont;
-  } catch {
-    return null;
-  }
+  cachedKrFont = await loadFontFile("/fonts/NotoSansKR-Regular.ttf");
+  return cachedKrFont;
 }
 
 /** 텍스트에 한글(가-힣)이 포함돼 있는지 — 폰트 선택용 */
@@ -255,22 +309,45 @@ interface FontLike { widthOfTextAtSize(t: string, s: number): number }
  * 정확한 폰트 메트릭 기반 줄바꿈 (CJK 대응).
  * 기존 글자수 추정 방식은 라틴 문자가 섞이면 넘치거나 여백이 생겼다 — 폭을 직접 잰다.
  */
-function wrapText(text: string, size: number, maxWidth: number, font: FontLike): string[] {
+function wrapText(text: string, size: number, maxWidth: number, font: FontLike, tracking = 0): string[] {
   if (!text) return [""];
-  if (font.widthOfTextAtSize(text, size) <= maxWidth) return [text];
-  const out: string[] = [];
-  let rest = text;
-  while (font.widthOfTextAtSize(rest, size) > maxWidth) {
-    // 이진 탐색 대신 선형 축소 — CJK는 1글자 단위라 충분히 빠름
-    let cut = rest.length;
-    while (cut > 1 && font.widthOfTextAtSize(rest.slice(0, cut), size) > maxWidth) cut--;
-    // 문장부호 앞 줄바꿈 회피 (닫는 괄호·구두점이 줄 끝에 안 오게)
-    while (cut > 1 && "、。」！？）】」・".includes(rest[cut - 1]) === false && "、。」！？）】」".includes(rest[cut])) cut--;
-    out.push(rest.slice(0, cut));
-    rest = rest.slice(cut);
+  const chars = Array.from(text);
+  // 문자별 누적 폭을 한 번만 계산한다. 예전에는 남은 문자열 전체를 매번 다시 재는
+  // O(n²) 방식이라 문단 하나에 수백 ms~수 초가 걸려 PDF 생성이 300초 데드라인을
+  // 위협했다(2026-11-30 실측). 누적 폭 + 이진 탐색으로 O(n log n)으로 줄인다.
+  const cum = new Float64Array(chars.length + 1);
+  for (let i = 0; i < chars.length; i++) {
+    cum[i + 1] = cum[i] + font.widthOfTextAtSize(chars[i], size) + (tracking > 0 && i < chars.length - 1 ? tracking : 0);
   }
-  if (rest) out.push(rest);
+  const total = cum[chars.length];
+  if (total <= maxWidth) return [text];
+  const out: string[] = [];
+  let start = 0;
+  while (start < chars.length) {
+    const base = cum[start];
+    // 폭 안에 들어가는 최대 컷을 이진 탐색으로 찾는다
+    let lo = start + 1;
+    let hi = chars.length;
+    let best = start + 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] - base <= maxWidth) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+    }
+    let cut = Math.max(best, start + 1);
+    // 문장부호 앞 줄바꿈 회피 (닫는 괄호·구두점이 줄 끝에 안 오게)
+    while (cut > start + 1 && !"、。」！？）】」・".includes(chars[cut - 1]) && "、。」！？）】」".includes(chars[cut] ?? "")) cut--;
+    out.push(chars.slice(start, cut).join(""));
+    start = cut;
+  }
   return out;
+}
+
+/** 자간(Tc)을 켠 채 그린다 — 그린 뒤 0으로 되돌려 다음(제목·표) 텍스트에 영향을 주지 않게 한다. */
+function drawWithTracking(pg: PDFPage, tracking: number, draw: () => void): void {
+  if (tracking <= 0) { draw(); return; }
+  pg.pushOperators(PDFOperator.of(PDFOperatorNames.SetCharacterSpacing, [PDFNumber.of(tracking)]));
+  draw();
+  pg.pushOperators(PDFOperator.of(PDFOperatorNames.SetCharacterSpacing, [PDFNumber.of(0)]));
 }
 
 export async function generateReportPdf(opts: {
@@ -287,9 +364,25 @@ export async function generateReportPdf(opts: {
   orderId?: string;
 }): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
+  // 폰트를 먼저 로드해 글리프 커버리지를 검사할 수 있게 한다 (cachedFont라 아래에서 재사용).
+  // GPT 해석문에 이모지·희귀 기호가 섞이면 YuGothic에 글리프가 없어 PDF에 □□□로
+  // 깨져 인쇄된다 — 커버되지 않는 문자만 「・」로 치환해 발행을 오류 없이 완료한다.
+  const jpFontForGlyphs = await loadJapaneseFont();
+  const jpFontkit = jpFontForGlyphs ? await fontkit.create(jpFontForGlyphs) : null;
+  const glyphSafe = (t: string): string => {
+    if (!jpFontkit) return t;
+    const out = Array.from(t)
+      .map((ch) => {
+        if (ch === "\n" || ch === "\t" || /[가-힣]/.test(ch)) return ch; // 개행·탭·한글(전용 폰트)은 유지
+        const cp = ch.codePointAt(0) ?? 0;
+        return jpFontkit.hasGlyphForCodePoint(cp) ? ch : "・";
+      })
+      .join("");
+    return out.replace(/・{3,}/g, "・・"); // 이모지 연속 치환으로 「・・・・」가 되는 것 방지
+  };
   // 테스트용 고객명이 실발행 PDF의 표지·명식·본문에 새지 않도록 최종 출력에서 제거한다.
   // 실제 고객명은 그대로 유지하며, 알려진 테스트 표식만 고객 표시용 문구로 치환한다.
-  const scrubCustomerText = (text: string): string => sanitizeForPDF(text);
+  const scrubCustomerText = (text: string): string => glyphSafe(sanitizeForPDF(text));
   const stripProductMeta = (text: string): string => scrubCustomerText(text)
     .replace(/[（(]\s*\d+章(?:構成)?(?:・[^）)]*)?[）)]/g, "")
     .replace(/[（(]\s*約\d+ページ\s*[）)]/g, "")
@@ -304,22 +397,45 @@ export async function generateReportPdf(opts: {
   // 같은 제목이 한 번 더 인쇄되던 중복(사용자 지적).
   const stripLeadingTitle = (content: string, title: string): string => {
     const lines = content.split("\n");
-    const norm = (s: string) => s.replace(/[\s\u3000#*「」『』]/g, "");
+    // 読み仮名（「（しちゅうげんきょく）」）や記号の有無だけが違う見出しも同一とみなす。
+    // 実測: 本文1行目が「第一章　四柱原局の全体像」、章タイトルが
+    // 「第一章　四柱原局（しちゅうげんきょく）の全体像」で一致せず、ヘッダー直下に
+    // 同じ見出しが二度印刷されていた。
+    const norm = (s: string) =>
+      s
+        .replace(/（[^）]*）|\([^)]*\)/g, "")
+        .replace(/[\s\u3000#*「」『』【】]/g, "");
     let idx = 0;
     while (idx < lines.length && !lines[idx].trim()) idx++;
-    if (idx < lines.length && norm(lines[idx]) === norm(title)) {
+    if (idx >= lines.length) return content;
+    const line = norm(lines[idx]);
+    const target = norm(title);
+    if (line && (line === target || (line.length >= 6 && target.startsWith(line)))) {
       return lines.slice(idx + 1).join("\n").replace(/^\s+/, "");
     }
     return content;
   };
-  const safeChapters = opts.chapters.map((chapter) => {
+  // 본문에 다시 들어온 「第N章 …」 머리글은 지운다 — 장 제목은 헤더 박스가 인쇄한다.
+  // 실측(저장 산출물): 헤더와 같은 제목이 본문에 한 번 더 인쇄된 장이 20장 중 16장(monthly),
+  // 9장(wealth/yearly), 8장(compat)이었고, premium 3장은 헤더 제목과 본문 제목이 달라
+  // 장 구분이 흐려졌다. 이제 장 구분은 헤더 박스 하나로 통일된다.
+  const stripBodyChapterHeadings = (content: string): string =>
+    content
+      .split("\n")
+      .filter((line) => !/^[ \t]*(?:#{1,3}[ \t]*)?第[一二三四五六七八九十百\d]+章(?:[\s\u3000]|$)/.test(line))
+      .join("\n")
+      .replace(/^\s+/, "");
+  const safeChapters = opts.chapters.map((chapter, idx) => {
     const cleanTitle = scrubCustomerText(chapter.title);
+    const body = stripBodyChapterHeadings(
+      stripLeadingTitle(scrubCustomerText(chapter.content), cleanTitle)
+    );
     return {
       ...chapter,
       title: cleanTitle,
-      content: stripLeadingTitle(scrubCustomerText(chapter.content), cleanTitle),
+      content: varyChapterTemplate(body, idx),
     };
-  });
+  }).filter((c) => c.content.trim().length > 0); // 본문이 빈 장은 헤더만 있는 빈 페이지를 만들므로 제외 (목차·장수도 자동으로 일치)
   const jpFont = await loadJapaneseFont();
   const krFont = jpFont ? await loadKoreanFont() : null;
   if (jpFont) pdf.registerFontkit(fontkit);
@@ -333,13 +449,14 @@ export async function generateReportPdf(opts: {
   const maxWidth = A4W - MARGIN * 2;
 
   // ── 템플릿 풀 로드 + 주문별 회전 선택 ──
-  const pool = await loadTemplatePool();
+  const pool = loadTemplatePool();
   const seed = stableHash(opts.orderId ?? (safeUserName || "default"));
   // 표지: 풀에서 시드 선택 (상품 고정 매핑 대신 주문마다 회전 — "같은 템플릿만 사용" 방지)
   const coverIdx = pool.length ? seed % pool.length : -1;
   // 금지 패턴이 걸린 개별 지정은 무시하고 풀에서 대체 선택 (이중 방어)
+  // templatePngPath는 `/templates/x.jpg` 형태의 public 상대 경로 (catalog.TEMPLATE)
   const requestedPath = opts.templatePngPath && !isForbiddenTemplate(opts.templatePngPath)
-    ? join(process.cwd(), "public", opts.templatePngPath.replace(/^[\\/]/, ""))
+    ? (opts.templatePngPath.startsWith("/") ? opts.templatePngPath : `/${opts.templatePngPath}`)
     : "";
   const coverPath = coverIdx >= 0 && !isForbiddenTemplate(pool[coverIdx]) ? pool[coverIdx] : requestedPath;
 
@@ -370,7 +487,7 @@ export async function generateReportPdf(opts: {
         body: rgb(1, 1, 1),
         muted: rgb(0.88, 0.86, 0.82),
         accent: rgb(0.9, 0.72, 0.38),
-        headerBox: { color: rgb(1, 1, 1), opacity: 0.15 },
+        headerBox: { color: rgb(1, 1, 1), opacity: 0.3 },
         headerNum: rgb(0.8, 0.78, 0.74),
         headerTitle: rgb(0.95, 0.8, 0.45),
         divider: rgb(1, 1, 1), dividerOpacity: 0.25,
@@ -588,9 +705,15 @@ export async function generateReportPdf(opts: {
     chart.drawText(w, { x: MARGIN, y: cy, size: 10.5, font, color: theme.muted });
     cy -= 17;
   }
-  chart.drawText("本レポートは、韓国伝統・四柱推命の計算エンジンによる命式分析と、専門的な解釈を組み合わせたものです。", {
-    x: MARGIN, y: 60, size: 9.5, font, color: theme.muted,
-  });
+  // 하단 안내문은 한 줄 drawText라 우측 여백을 넘어갔다 — wrapText로 패널 안에 맞춘다.
+  {
+    const note = "本レポートは、韓国伝統・四柱推命の計算エンジンによる命式分析と、専門的な解釈を組み合わせたものです。";
+    let ny = 62;
+    for (const w of wrapText(note, 9.5, maxWidth, font)) {
+      chart.drawText(w, { x: MARGIN, y: ny, size: 9.5, font, color: theme.muted });
+      ny -= 14;
+    }
+  }
 
   // ── 3) 목차 (TOC) 페이지 — 실제 페이지 번호를 넣기 위해 2-pass 빌드를 사용한다.
   // pass 1: 목차 자리 표시자 1페이지를 두고 전체를 렌더링해 챕터 시작 페이지를 기록
@@ -601,6 +724,9 @@ export async function generateReportPdf(opts: {
 
   const ctx: Partial<Ctx> = {};
   const pageOf = () => ctx.page as Ctx["page"];
+  // 러닝 헤더에 지금 읽고 있는 장을 표시한다 — 이전에는 모든 페이지에 상품명만 반복되어
+  // "이 페이지가 몇 장인지"를 알 수 없었다(장 구분 부재의 주된 원인).
+  let runningChapterLabel = "";
 
   const newBodyPage = () => {
     ctx.page = pdf.addPage([A4W, A4H]);
@@ -608,10 +734,22 @@ export async function generateReportPdf(opts: {
     ctx.y = A4H - MARGIN_TOP - 6;
     // 페이지 번호는 생성 즉시 하단에 (누락·겹침 없음) — 본문 번호는 표지(1)·명식(2)·목차(3) 다음부터
     ctx.page.drawText(`- ${pdf.getPageCount() - 1} -`, { x: A4W / 2 - 14, y: 30, size: 9, font, color: theme.pageNum });
-    // 러닝 헤더 — 상단에 상품명 (풀백: 없으면 브랜드명)
-    const runHead = safeProductName || "四柱推命◆ほしよみ堂の占い";
-    const rhSize = font.widthOfTextAtSize(runHead, 8.5) > maxWidth ? 7.5 : 8.5;
-    ctx.page.drawText(runHead, { x: MARGIN, y: A4H - 40, size: rhSize, font, color: theme.muted, opacity: 0.85 });
+    // 러닝 헤더 — 왼쪽에 현재 장, 오른쪽에 상품명.
+    const productHead = safeProductName || "四柱推命◆ほしよみ堂の占い";
+    const headSize = 8.5;
+    const productW = font.widthOfTextAtSize(productHead, 7.5);
+    let chapterHead = runningChapterLabel;
+    const chapterMaxW = maxWidth - productW - 24;
+    while (chapterHead && font.widthOfTextAtSize(chapterHead, headSize) > chapterMaxW) {
+      chapterHead = chapterHead.slice(0, -2);
+    }
+    if (chapterHead) {
+      ctx.page.drawText(chapterHead, { x: MARGIN, y: A4H - 40, size: headSize, font: fontB, color: theme.muted, opacity: 0.9 });
+      ctx.page.drawText(productHead, { x: MARGIN + maxWidth - productW, y: A4H - 40, size: 7.5, font, color: theme.muted, opacity: 0.7 });
+    } else {
+      const rhSize = font.widthOfTextAtSize(productHead, 8.5) > maxWidth ? 7.5 : 8.5;
+      ctx.page.drawText(productHead, { x: MARGIN, y: A4H - 40, size: rhSize, font, color: theme.muted, opacity: 0.85 });
+    }
     ctx.page.drawLine({ start: { x: MARGIN, y: A4H - 47 }, end: { x: A4W - MARGIN, y: A4H - 47 }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
   };
   const ensure = (h: number) => {
@@ -660,7 +798,8 @@ export async function generateReportPdf(opts: {
         continue;
       }
       const isBodyParagraph = !line.bullet && !line.quote && !line.bold && line.size === BODY_SIZE;
-      const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0) - (isBodyParagraph ? PARAGRAPH_INDENT : 0), font);
+      const tracking = isBodyParagraph ? BODY_TRACKING : 0;
+      const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0) - (isBodyParagraph ? PARAGRAPH_INDENT : 0), font, tracking);
       for (let wi = 0; wi < wrapped.length; wi++) {
         ensure(LINE_H);
         const pg = pageOf();
@@ -668,12 +807,14 @@ export async function generateReportPdf(opts: {
         if (line.quote) {
           pg.drawRectangle({ x: MARGIN, y: ctx.y! - 4, width: 3, height: LINE_H - 5, color: theme.accent });
         }
-        pg.drawText((line.bullet && wi === 0 ? "・" : "") + wrapped[wi], {
-          x: MARGIN + indent,
-          y: ctx.y!,
-          size: line.size,
-          font: line.bold ? fontB : font,
-          color: line.quote ? theme.accent : line.bold && line.size >= H2_SIZE ? theme.headerTitle : theme.body,
+        drawWithTracking(pg, tracking, () => {
+          pg.drawText((line.bullet && wi === 0 ? "・" : "") + wrapped[wi], {
+            x: MARGIN + indent,
+            y: ctx.y!,
+            size: line.size,
+            font: line.bold ? fontB : font,
+            color: line.quote ? theme.accent : line.bold && line.size >= H2_SIZE ? theme.headerTitle : theme.body,
+          });
         });
         ctx.y! -= LINE_H + (line.size > BODY_SIZE ? 4 : 0);
       }
@@ -777,7 +918,8 @@ export async function generateReportPdf(opts: {
   const flowLinesKeepTogether = (line: Line) => {
     if (drawCustomerSectionHeading(line)) return;
     const isBodyParagraph = !line.bullet && !line.quote && !line.bold && line.size === BODY_SIZE;
-    const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0) - (isBodyParagraph ? PARAGRAPH_INDENT : 0), font);
+    const tracking = isBodyParagraph ? BODY_TRACKING : 0;
+    const wrapped = wrapText(line.text, line.size, maxWidth - (line.quote ? 18 : 0) - (line.bullet ? 14 : 0) - (isBodyParagraph ? PARAGRAPH_INDENT : 0), font, tracking);
     // 소제목은 뒤에 본문 3줄이 따라올 공간까지 확보한다 — 페이지 맨 아래에 소제목만 남는 고아 방지.
     const keepWithNext = line.bold && line.size >= H3_SIZE ? LINE_H * 3 : 0;
     const need = line.gap + keepWithNext + wrapped.length * (LINE_H + (line.size > BODY_SIZE ? 4 : 0));
@@ -794,12 +936,14 @@ export async function generateReportPdf(opts: {
       const w = wrapped[wi];
       ensure(LINE_H);
       const pg = pageOf();
-      pg.drawText(w, {
-        x: MARGIN + (line.bullet ? 14 : 0) + (line.quote ? 18 : 0) + (wi === 0 && isBodyParagraph ? PARAGRAPH_INDENT : 0),
-        y: ctx.y!,
-        size: line.size,
-        font: line.bold ? fontB : font,
-        color: line.quote ? theme.accent : line.bold && line.size >= H2_SIZE ? theme.headerTitle : theme.body,
+      drawWithTracking(pg, tracking, () => {
+        pg.drawText(w, {
+          x: MARGIN + (line.bullet ? 14 : 0) + (line.quote ? 18 : 0) + (wi === 0 && isBodyParagraph ? PARAGRAPH_INDENT : 0),
+          y: ctx.y!,
+          size: line.size,
+          font: line.bold ? fontB : font,
+          color: line.quote ? theme.accent : line.bold && line.size >= H2_SIZE ? theme.headerTitle : theme.body,
+        });
       });
       ctx.y! -= LINE_H + (line.size > BODY_SIZE ? 4 : 0);
     }
@@ -811,6 +955,7 @@ export async function generateReportPdf(opts: {
    * 시작 페이지를 chapterPages에 기록해 목차의 실제 페이지 번호로 쓴다.
    */
   const chapterHeader = (title: string, isFirst: boolean, chapterIdx = -1) => {
+    runningChapterLabel = title;
     const boxMax = A4W - MARGIN * 2 - 20;
     const titleSize = font.widthOfTextAtSize(title, 18) > boxMax
       ? Math.max(12, 18 * (boxMax / font.widthOfTextAtSize(title, 18)))
@@ -818,16 +963,16 @@ export async function generateReportPdf(opts: {
     const hasNum = /^第[一二三四五六七八九十百]+章/.test(title);
     // 박스 높이: 2단(번호+제목)은 상하 패딩 포함 산출, 1단은 기존 식
     const boxH = hasNum ? Math.ceil(14 + 12 + titleSize * 0.78 + 8 + 10) : Math.ceil(titleSize * 1.8 + 16);
-    // 챕터는 앞 챕터 뒤에 이어서 배치한다(책과 같은 흐름).
-    // 이전에는 챕터마다 새 페이지를 강제해, 분량이 짧은 장이 끝나면 페이지 절반이
-    // 비는 지면이 생겼다(사용자 지적). 헤더 + 첫 5줄이 들어갈 공간이 없을 때만 새 페이지.
-    const headerNeeds = boxH + 22 + LINE_H * 5;
-    if (ctx.page === undefined || ctx.y! - headerNeeds < MARGIN_BOTTOM + 8) newBodyPage();
-    else ctx.y! -= 16; // 앞 본문과 헤더 사이 여백
+    // 챕터는 항상 새 페이지에서 시작한다 — 이전에는 앞 챕터 뒤에 이어 붙여
+    // 페이지 중간에서 장이 바뀌어 "딸려 읽히는" 지면이 됐다(사용자 지적).
+    // 장 구분이 페이지 경계와 일치해야 감정서처럼 페이지마다 구분돼 보인다.
+    newBodyPage();
     if (chapterIdx >= 0) chapterPages[chapterIdx] = pdf.getPageCount() - 1; // 표시 번호(페이지 인덱스+1)는 하단에서 통일
     const pg = pageOf();
     const boxTop = ctx.y!;
-    pg.drawRectangle({ x: MARGIN, y: boxTop - boxH, width: A4W - MARGIN * 2, height: boxH, color: theme.headerBox.color, opacity: theme.headerBox.opacity });
+    pg.drawRectangle({ x: MARGIN, y: boxTop - boxH, width: A4W - MARGIN * 2, height: boxH, color: theme.headerBox.color, opacity: theme.headerBox.opacity, borderColor: theme.divider, borderWidth: 0.5, borderOpacity: 0.6 });
+    // 왼쪽 악센트 바 — 챕터 시작을 시각적으로 명확히 구분
+    pg.drawRectangle({ x: MARGIN, y: boxTop - boxH, width: 5, height: boxH, color: theme.accent, opacity: 0.9 });
     // 챕터 번호 (「第N章」이 제목에 있으면 그 앞부분을 회색으로 분리 표기)
     const numMatch = title.match(/^(第[一二三四五六七八九十百]+章)([\s\u3000]*)(.*)$/);
     if (numMatch) {
@@ -847,7 +992,7 @@ export async function generateReportPdf(opts: {
     }
     // 챕터 간 구분선 0.5pt #E0E0E0
     pg.drawLine({ start: { x: MARGIN, y: boxTop - boxH - 5 }, end: { x: A4W - MARGIN, y: boxTop - boxH - 5 }, thickness: 0.5, color: theme.divider, opacity: theme.dividerOpacity });
-    ctx.y = boxTop - boxH - 22;
+    ctx.y = boxTop - boxH - 30;
   };
 
   // ── 4+5) 본문 렌더링 ──
@@ -887,7 +1032,9 @@ export async function generateReportPdf(opts: {
   // chapterPages에는 렌더링 당시의 그 값을 기록해 두었으므로 그대로 사용하면
   // 목차 번호 == 실제 하단 번호가 된다 (렌더링은 결정적이므로 위치 변동 없음).
   const tocEntries = safeChapters.map((ch, i) => ({
-    num: (ch.title.match(/^(第[一二三四五六七八九十百]+章)/)?.[1] ?? `第${i + 1}章`),
+    // 「第N章」이 없는 부록(再会編 등)은 아라비아 숫자 「第21章」을 붙이면
+    // 본문 헤더(再会編)와 목차가 어긋난다. 번호 없이 제목만 싣는다.
+    num: (ch.title.match(/^(第[一二三四五六七八九十百]+章)/)?.[1] ?? ""),
     title: ch.title.replace(/^(第[一二三四五六七八九十百]+章)[\s\u3000]*/, ""),
     page: chapterPages[i] ?? 0,
   }));
@@ -912,28 +1059,31 @@ export async function generateReportPdf(opts: {
     pg.drawText("目次", { x: MARGIN, y: A4H - 96, size: 24, font: fontB, color: theme.headerTitle });
     pg.drawText("この鑑定書の構成", { x: MARGIN, y: A4H - 124, size: 11, font, color: theme.muted });
     pg.drawLine({ start: { x: MARGIN, y: A4H - 138 }, end: { x: A4W - MARGIN, y: A4H - 138 }, thickness: 1, color: theme.accent });
-    let ty = A4H - 168;
-    // 30개 챕터까지 한 목차 페이지에 수용하되, 본문보다 작은 행간으로
-    // 제목·페이지 번호가 서로 겹치지 않게 한다.
-    const rowH = 18.5;
+    const startY = A4H - 168;
+    // 36장(フルパッケージ)まで1ページに収める。行間は章数から逆算し、
+    // 32章以下は従来の18.5ptを保つ（読みやすさを落とさない）。
+    const availableH = startY - (MARGIN_BOTTOM + 30);
+    const rowH = Math.min(18.5, availableH / Math.max(1, entries.length));
+    const baseSize = entries.length > 32 ? 10.5 : 11.5;
+    let ty = startY;
     for (const e of entries) {
-      if (ty < MARGIN_BOTTOM + 30) break; // 20~24챕터는 1페이지에 들어감
-      pg.drawText(e.num, { x: MARGIN, y: ty, size: 10.5, font, color: theme.accent });
-      const numW = font.widthOfTextAtSize(e.num, 10.5);
+      if (ty < MARGIN_BOTTOM + 30) break;
+      if (e.num) pg.drawText(e.num, { x: MARGIN, y: ty, size: baseSize - 1, font, color: theme.accent });
+      const numW = e.num ? font.widthOfTextAtSize(e.num, baseSize - 1) : 0;
       const maxTitleW = maxWidth - numW - 46;
-      const tSize = font.widthOfTextAtSize(e.title, 11.5) > maxTitleW
-        ? Math.max(9.5, 11.5 * (maxTitleW / font.widthOfTextAtSize(e.title, 11.5)))
-        : 11.5;
+      const tSize = font.widthOfTextAtSize(e.title, baseSize) > maxTitleW
+        ? Math.max(9.5, baseSize * (maxTitleW / font.widthOfTextAtSize(e.title, baseSize)))
+        : baseSize;
       pg.drawText(e.title, { x: MARGIN + numW + 10, y: ty, size: tSize, font, color: theme.body });
       // 점선 리더 + 페이지 번호
       const tW = font.widthOfTextAtSize(e.title, tSize);
       const dotStart = MARGIN + numW + 10 + tW + 8;
-      const pageW = font.widthOfTextAtSize(String(e.page), 10.5);
+      const pageW = font.widthOfTextAtSize(String(e.page), baseSize - 1);
       const dotEnd = A4W - MARGIN - pageW - 8;
       if (dotEnd > dotStart) {
         pg.drawLine({ start: { x: dotStart, y: ty + 3 }, end: { x: dotEnd, y: ty + 3 }, thickness: 0.7, color: theme.muted, opacity: 0.5, dashArray: [1.5, 3] });
       }
-      pg.drawText(String(e.page), { x: A4W - MARGIN - pageW, y: ty, size: 10.5, font: fontB, color: theme.body });
+      pg.drawText(String(e.page), { x: A4W - MARGIN - pageW, y: ty, size: baseSize - 1, font: fontB, color: theme.body });
 
       // 목차 행 전체를 내부 링크로 만든다. chapterPages는 목차 삽입 전
       // 본문 PDF 배열 인덱스이며, 목차는 그 배열의 index 2에 삽입된다.
@@ -947,7 +1097,7 @@ export async function generateReportPdf(opts: {
         const link = pdf.context.obj({
           Type: "Annot",
           Subtype: "Link",
-          Rect: [MARGIN - 6, ty - 6, A4W - MARGIN + 6, ty + rowH + 4],
+          Rect: [MARGIN - 6, ty - 5, A4W - MARGIN + 6, ty + rowH - 1],
           Border: [0, 0, 0],
           Dest: [target.ref, "Fit"],
         });
@@ -1029,5 +1179,8 @@ export async function generateReportPdf(opts: {
       if (oy < 128) break;
     }
     page.drawText("四柱推命◆ほしよみ堂の占い", { x: MARGIN + 8, y: 88, size: 9.5, font, color: theme.muted });
+    // 구분 페이지도 본문 페이지 번호를 찍는다 — 이전에는 번호가 없어 인쇄 번호가
+    // 7 다음 9로 건너뛰어(고객 입장에서 8페이지가 없어 보이는) 결함이 있었다.
+    page.drawText(`- ${pdf.getPageCount() - 1} -`, { x: A4W / 2 - 14, y: 30, size: 9, font, color: theme.pageNum });
   }
 }

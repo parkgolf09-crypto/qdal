@@ -291,7 +291,7 @@ const CHEONEUL_TABLE: number[][] = [
   [1,7],[0,8],[11,9],[11,9],[1,7],[0,8],[1,7],[2,6],[3,5],[3,5],
 ];
 const MUNCHANG_TABLE: number[] = [5,6,8,9,8,9,11,0,2,3];
-const HONGEOM_TABLE: number[] = [9,8,2,1,2,1,9,8,6,5];
+const HONGEOM_TABLE: number[] = [6,6,2,7,4,4,10,9,0,8]; // 홍염살 표준표 — saju-engine과 동일
 
 // ================================================================
 // 4. ① 일주 궁합
@@ -732,7 +732,7 @@ function scoreSinsal(a: SajuInput, b: SajuInput): CompatibilityItem {
   else if (aDohwa || bDohwa) { score += 3; details.push("한쪽 도화살"); }
 
   // 화개살
-  const hwagae = [10, 4, 1, 7];
+  const hwagae = [4, 10, 1, 7]; // 寅午戌→辰 申子辰→戌 巳酉丑→丑 亥卯未→未 — saju-engine과 동일 표
   const aHwagae = hwagae[samhapGroup(a.yearPillar.branchIndex)] === a.dayPillar.branchIndex;
   const bHwagae = hwagae[samhapGroup(b.yearPillar.branchIndex)] === b.dayPillar.branchIndex;
   if (aHwagae && bHwagae) { score += 10; details.push("양쪽 화개살 — 정신적 교감"); }

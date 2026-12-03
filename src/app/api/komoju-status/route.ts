@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  *   GET /api/komoju-status
  *
  * 응답 예:
- *   { "configured": true, "paypay": true, "active": ["credit_card","paypay"], ... }
+ *   { "configured": true, "paypay": false, "active": ["konbini","bank_transfer","pay_easy","paidy"], ... }
  *
  * - configured=false → KOMOJU_SECRET_KEY 미설정 (환경변수부터)
  * - paypay=false     → 계정에 PayPay 미승인 (KOMOJU 심사/활성화 필요)
@@ -45,6 +45,8 @@ export async function GET() {
     paypay: active.includes("paypay"),
     credit_card: active.includes("credit_card"),
     konbini: active.includes("konbini"),
+    bank_transfer: active.includes("bank_transfer"),
+    pay_easy: active.includes("pay_easy"),
     paidy: active.includes("paidy"),
     active,
   });

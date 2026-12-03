@@ -9,14 +9,26 @@
     "clean": "node -e \"require('fs').rmSync('.next',{recursive:true,force:true});require('fs').rmSync('.next-dev',{recursive:true,force:true})\" && echo cleaned",
     "rebuild": "npm run clean && npm run build",
     "lint": "next lint",
-    "assets": "node scripts/prepare-assets.mjs",
-    "prepayment:check": "npx --yes tsx src/scripts/prepayment-readiness.ts"
+    "assets": "node scripts/prepare-assets.mjs && node scripts/optimize-media.mjs && node scripts/optimize-posters.mjs && node scripts/reencode-mp4.mjs",
+    "media:optimize": "node scripts/optimize-media.mjs",
+    "media:reencode": "node scripts/reencode-mp4.mjs",
+    "media:posters": "node scripts/optimize-posters.mjs",
+    "perf:lcp": "node scripts/measure-lcp.mjs",
+    "prepayment:check": "npx --yes tsx src/scripts/prepayment-readiness.ts",
+    "mail:check": "npx --yes tsx src/scripts/mail-check.ts",
+    "check:zero-api": "node scripts/check-zero-api-output.mjs",
+    "check:repeats": "node scripts/check-report-repeats.mjs",
+    "pages:estimate": "npx --yes tsx src/scripts/page-estimate.ts",
+    "pdf:local": "node scripts/download-pdfs-to-local.mjs",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@paddle/paddle-js": "^1.3.1",
     "@pdf-lib/fontkit": "^1.1.1",
     "@vercel/functions": "^3.9.7",
-    "next": "14.2.15",
+    "next": "^14.2.35",
     "nodemailer": "^10.0.3",
     "openai": "^4.68.0",
     "pdf-lib": "^1.17.1",
@@ -24,10 +36,12 @@
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.15.0",
     "@types/node": "20.14.9",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",
-    "typescript": "5.5.4"
+    "typescript": "5.5.4",
+    "wrangler": "^4.59.2"
   }
 }

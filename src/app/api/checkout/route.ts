@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { PRODUCTS, findProduct, paddlePriceId } from "@/lib/catalog";
 import { createOrder, generateOrderId } from "@/lib/orders";
 import { isSellableProduct } from "@/lib/catalog";
+import { hasPurchaseConsent } from "@/lib/consent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +22,9 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    if (!hasPurchaseConsent(body)) {
+      return err("利用規約・個人情報処理方針・返金ポリシーへの同意と、18歳以上の確認が必要です。");
+    }
     const product = findProduct(String(body.productId ?? ""));
     if (!product || !isSellableProduct(product.id)) return err("商品が見つかりません", 404);
 
