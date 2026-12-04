@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { getAllPosts } from "@/lib/blog";
 import { PRODUCTS, isSellableProduct } from "@/lib/catalog";
 import { siteUrl } from "@/lib/site-url";
 
@@ -15,6 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/refunds`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE}/tokushoho`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE}/support`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${BASE}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
   ];
   const products: MetadataRoute.Sitemap = PRODUCTS.filter((p) => isSellableProduct(p.id)).map((p) => ({
     url: `${BASE}/product/${p.id}`,
@@ -22,5 +24,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     changeFrequency: "weekly" as const,
     priority: 0.8,
   }));
-  return [...statics, ...products];
+  const posts: MetadataRoute.Sitemap = getAllPosts().map((p) => ({
+    url: `${BASE}/blog/${p.slug}`,
+    lastModified: new Date(`${p.date}T00:00:00+09:00`),
+    changeFrequency: "yearly" as const,
+    priority: 0.7,
+  }));
+  return [...statics, ...products, ...posts];
 }

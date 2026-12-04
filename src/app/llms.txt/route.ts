@@ -1,9 +1,11 @@
+import { getAllPosts } from "@/lib/blog";
 import { PRODUCTS, isSellableProduct } from "@/lib/catalog";
 import { COMPANY } from "@/lib/legal";
 import { siteUrl } from "@/lib/site-url";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+// 콘텐츠는 배포 시점 기준 — 블로그 글(fs 로드)을 포함하려면 빌드 타임 프리렌더가 필요
+export const dynamic = "force-static";
 
 /**
  * /llms.txt — LLM(생성형 검색)용 사이트 요약 (AEO/GEO).
@@ -22,6 +24,14 @@ export function GET() {
         `포함: ${p.features.slice(0, 4).join(" / ")}`
     )
     .join("\n");
+
+  const posts = getAllPosts();
+  const postLines = posts.length
+    ? posts
+        .slice(0, 10)
+        .map((p) => `- ${p.title} (${BASE}/blog/${p.slug}): ${p.description}`)
+        .join("\n")
+    : "- （記事準備中）";
 
   const body = `# ${COMPANY.serviceName}
 
@@ -50,6 +60,11 @@ ${items}
 - 返金ポリシー: ${BASE}/refunds
 - 特定商取引法に基づく表記: ${BASE}/tokushoho
 - カスタマーセンター（お問い合わせフォーム）: ${BASE}/support
+- ブログ（四柱推命コラム）: ${BASE}/blog
+- RSSフィード: ${BASE}/blog/feed.xml
+
+## コラム記事（${posts.length}件）
+${postLines}
 
 ## 注意
 - 鑑定結果は伝統命理学と統計に基づく参考情報であり、医学的・法的助言ではありません。
