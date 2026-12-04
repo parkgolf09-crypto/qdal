@@ -30,7 +30,7 @@ import {
   type ReportResult,
 } from "@/lib/prompts";
 import { generateFullReport } from "@/lib/gpt-service";
-import { removeRepeatedReportProse } from "@/lib/report-content-dedupe";
+import { prepareChaptersForPublish } from "@/lib/report-cleaning";
 import { generateReportPdf, type MeishikiComputed } from "@/lib/report-pdf";
 import { sendReportEmail, mailerConfigured, sendAdminNotice } from "@/lib/mailer";
 import { logCustomerEntry } from "@/lib/customer-log";
@@ -602,183 +602,145 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       throw new Error(`OUTPUT_SCHEMA_INVALID: ${schemaErrors.slice(0, 3).join(", ")}`);
     }
 
-    // ── 4.7) GPT 출력 정제 + 글자 수 제한 (2026-09-15) ──
-    // GPT가 간혹 간체자(중국어)·납음 표기 불일치·마크다운 잔재를 출력하므로
-    // PDF에 넣기 전에 기계적으로 정리한다. 결혼(행두·행미 금칙)은 PDF 엔진의 wrapText가 담당.
-    const SIMPLIFIED_TO_JP: Record<string, string> = {
-      转入: "移行", 転入: "移行", 人间: "人間", 恋爱: "恋愛", 运势: "運勢",
-      职业: "職業", 财运: "財運", 财運: "財運", 事业: "事業",
-      命运: "運命", 关系: "関係", 関系: "関係", 占卜: "占い",
-      这是: "これは", 这里: "ここ", 感觉: "感覚", 活动: "活動", 观光: "観光",
-      华盖: "華蓋", 华蓋: "華蓋", 时运: "時運", 时間: "時間",
-    };
-    const sanitizeForPDF = (text: string): string =>
-      text
-        // 시스템 캡처/개발자 도구 알림은 고객 문서에 절대 노출하지 않는다.
-        .replace(/스크린샤[이히][^\n]*(?:복사됨|저장됨)/g, "")
-        .replace(/캡처\s*도구|hardt\s*도구/gi, "")
-        .replace(/클립보드에\s*복사됨|폴더에\s*자동으로\s*저장됨/g, "")
-        .replace(/^\s*-?\s*p\d+\s*-?\s*$/gim, "")
-        // OCR/폰트 오류 정규화.
-        .replace(/ブレtnアム|ブランチアム/g, "プレミアム")
-        .replace(/30金構成/g, "30章構成")
-        .replace(/紀定|四画定/g, "鑑定")
-        .replace(/はじゅうさき/g, "四柱推命")
-        .replace(/横版/g, "構成")
-        // HTML 태그 제거 — GPT가 <table><tbody><tr><td> 등을 출력하면 태그 텍스트로 그려지던 원인
-        .replace(/<[^>]*>/g, "")
-        // 마크다운 잔재 제거 (헤더 #, 볼드, 이탤릭, 인라인 코드)
-        .replace(/^#{1,6}\s+/gm, "")
-        .replace(/\*\*(.*?)\*\*/g, "$1")
-        .replace(/\*(.*?)\*/g, "$1")
-        .replace(/`([^`]*)`/g, "$1")
-        // 2026-09-16 품질 개선: 화살표 요약·행동 라인을 일본어 서적식 마커로 변환
-        // (→ 기호가 한글 폰트에서 □로 렌더링되는 사례 방지 + 판매용 문체)
-        .replace(/^[ \t]*→[ \t]*まとめ[：:]?[ \t]*/gm, "【まとめ】")
-        .replace(/^[ \t]*→[ \t]*行動[：:]?[ \t]*/gm, "【行動】")
-        .replace(/^[ \t]*→[ \t]*具体例[：:]?[ \t]*/gm, "【具体例】")
-        .replace(/^[ \t]*→[ \t]*/gm, "")
-        .replace(/→/g, "、")
-        // 중복 요약 정리 (2026-09-16): 3중 요약(本章のまとめ+新しい視点のまとめ)은 본문과 반복 — 제거하고
-        // 마지막 【まとめ】만 남긴다 (판매용 문서의 결론 3회 반복 방지)
-        .replace(/^##\s*本章のまとめ[\s\S]*?(?=\n##\s|\n###\s|\n【|$)/gm, "")
-        .replace(/^###\s*新しい視点のまとめ[\s\S]*?(?=\n##\s|\n###\s|\n【|$)/gm, "")
-        // 간체자·오기 치환 (납음 표기 통일 포함 + 치환 맵 일괄 적용)
-        .replace(/釵釧金|敘釧金|鍊釦金|釧釵金|釧鈨金/g, "釵釧金")
-        .replace(/转入/g, "移行")
-        .replace(/入間関係/g, "人間関係")
-        // Yu Gothic에 없는 희귀 글리프로 □/NUL이 생기지 않도록, 판매용 문장에서는
-        // 의미를 유지하는 일반 일본어 표현으로 치환한다.
-        .replace(/[貴贵]人/g, "援助者")
-        .replace(/E2E(?:テスト|테스트)(?:太郎)?/gi, "お客様")
-        .replace(/\bE2E\b/gi, "お客様")
-        .replace(/お客様\s*(?:様|さん|さま)/g, "お客様")
-        .replace(/人间|恋爱|运势|职业|财运|财運|事业|命运|关系|関系|占卜|这是|这里|感觉|活动|观光|华盖|华蓋|时运|时間/g, (m) => SIMPLIFIED_TO_JP[m] ?? m)
-        // 고아 줄 병합 — 문장이 。！？로 끝나지 않고 다음 줄이 새 단락이 아니면 이어 붙인다
-        // (페이지 끝 1~2줄 고립 → 빈 페이지처럼 보이는 원인)
-        .replace(/([^。！？\n])\n(?![\n\-#■|>\d【\s])([^\n]+)/g, "$1$2")
-        // 연속 공백·과도한 개행 정리
-        .replace(/\n{3,}/g, "\n\n")
-        .replace(/[ \t]{2,}/g, " ")
-        .trim();
-    // 2026-09-15: 200ページ体制 — 上限切断は廃止（GPTの分量目安を信頼）。
-    // GPTが極端に暴走した場合の安全弁として、plan別の「最大」上限のみ残す（2倍超は想定外）。
-    // 각 플랜 목표 분량의 약 1.6~2배를 상한으로 둔다 (과다 생성 안전밸브 용도).
-    // 기존 standard 2600은 목표(약 3,955字)보다 낮아 QC를 통과한 챕터를 계속 잘라내던 오류 — 정정.
-    const SAFETY_CAP: Record<string, number> = {
-      light: 2600, standard: 8000, premium: 9000, full: 13000,
-      compatibility: 2600, business: 2600, monthly: 2600, yearly: 2600,
-    };
-    const enforceCharLimit = (text: string, plan: string): string => {
-      const limit = SAFETY_CAP[plan] ?? 2600;
-      if (text.length <= limit) return text;
-      // 最終文の境界で切る（文の途中切断の回避）
-      const trimmed = text.substring(0, limit);
-      const lastPeriod = Math.max(trimmed.lastIndexOf("。"), trimmed.lastIndexOf("！"), trimmed.lastIndexOf("？"));
-      return lastPeriod > limit * 0.5 ? trimmed.substring(0, lastPeriod + 1) : trimmed;
-    };
-    const planKey = planId as string;
-    // 2026-10-12: 중복 문단 제거를 실제 발행 경로에도 연결한다.
-    // (기존에는 PDF 재생성 스크립트만 이 모듈을 썼기 때문에 라이브 리포트에
-    //  동일 문단이 남았다 — 챕터 내/챕터 간 12자 이상 동일 문장과 중복 헤딩을 제거)
-    const cleanedChapters = removeRepeatedReportProse(
-      report.chapters.map((c) => ({
-        ...c,
-        content: enforceCharLimit(sanitizeForPDF(c.content), planKey),
-      }))
-    );
-
-    // ── 4.8) 마지막 장 마무리 섹션 — GPT 없이 계산값으로 결정론적 클로징을 붙인다.
-    // 챕터 본문이 sparse하게 끝나지 않도록, 리포트 전체를 닫는 인사 + 다음 행동 +
-    // 재이용 안내를 마지막 챕터 끝에 추가한다 (PDF·이메일 공용 본문).
-    if (cleanedChapters.length > 0) {
-      const solarY = saju.solarDate?.year ?? saju.lunarDate.year;
-      const ageNow = solarY ? new Date().getFullYear() - solarY : 0;
-      const currentLuck = saju.majorLuck.find((d) => d.startAge <= ageNow && ageNow <= d.endAge) ?? null;
-      const elementJaMap: Record<string, string> = { 목: "木", 화: "火", 토: "土", 금: "金", 수: "水" };
-      const elementMeaningJa: Record<string, string> = {
-        목: "成長と創造", 화: "情熱と表現", 토: "安定と信頼", 금: "決断と秩序", 수: "知性と柔軟さ",
-      };
-      const dmElementJa = elementJaMap[saju.dayMaster.element] ?? "";
-      const dmMeaningJa = elementMeaningJa[saju.dayMaster.element] ?? "";
-      const yongElementJa = yongSin.yongSin ? (elementJaMap[yongSin.yongSin] ?? yongSin.yongSin) : "";
-      const luckText = currentLuck
-        ? `今の大運は${currentLuck.pillar.stem.han}${currentLuck.pillar.branch.han}（${currentLuck.startAge}〜${currentLuck.endAge}歳の時期）で、${currentLuck.tenGod.han}の気が流れています。`
-        : "";
-      const closing = [
-        `### 最後に — あなたへの贈る言葉`,
-        ``,
-        `${userName ? `${userName}さん、` : ""}ここまで長い鑑定書にお付き合いいただき、ありがとうございました。`,
-        ``,
-        `改めて整理すると、あなたの日主は${saju.dayMaster.han}（${dmElementJa}の気）です。${dmElementJa}は${dmMeaningJa}を司るエネルギーで、${yongElementJa ? `この命式では${yongElementJa}が全体を支える流れとして読み解きました。` : "命式全体のバランスを踏まえて読み解いてきました。"}`,
-        luckText,
-        `この鑑定が伝えたいのは「こうあるべき」という答えではなく、「あなたらしく力を発揮しやすい流れ」です。命式そのものは変わりませんが、流れは季節のように巡ります。今の時期に合った選択を一つずつ重ねるほど、あなたの強みは確かなものになっていきます。`,
-        ``,
-        `今日からできることは、一つだけで十分です。まずは自分の「得意なこと」を一つ書き出し、今週の中でそれを使う場面を一度だけ作ってみてください。小さな実践の積み重ねが、命式の示す本来の輝きを引き出します。`,
-        ``,
-        `また、大切な節目——仕事の転換、人間関係の節目、新しい一年の始まり——にこの鑑定書を見返すと、同じ命式でも景色が違って見えるはずです。そのときは、どうぞもう一度このサイトであなたの命式を開いてみてください。`,
-        ``,
-        `ご不明な点や、鑑定内容についてのご質問は、カスタマーセンター（unmeisaju@gmail.com）までお気軽にご連絡ください。あなたのこれからの道が、少しでも明るく見えますように。`,
-      ].filter((l) => l !== "").join("\n");
-      const lastIdx = cleanedChapters.length - 1;
-      cleanedChapters[lastIdx] = {
-        ...cleanedChapters[lastIdx],
-        content: `${cleanedChapters[lastIdx].content}\n\n${closing}`,
-      };
+    // ── 4.7~4.9) GPT 출력 정제 + 중복 제거 + 마무리 섹션 + 원국 일치 게이트 ──
+    // 로직은 src/lib/report-cleaning.ts 공유 모듈에 있다 — Cloud Run pdf-service도 동일 함수를 사용.
+    // PDF_SERVICE_URL이 설정되면 이 블록은 서비스 내부에서 실행되므로 여기서는 호출하지 않는다.
+    const pdfServiceUrl = (process.env.PDF_SERVICE_URL ?? "").trim().replace(/\/+$/, "");
+    let cleanedChapters: { chapterId: string; chapterTitle: string; content: string; tokensUsed?: number }[] | null = null;
+    if (!pdfServiceUrl) {
+      cleanedChapters = prepareChaptersForPublish({
+        chapters: report.chapters,
+        planId,
+        expectedChapterCount: expectedChapters,
+        userName,
+        orderId,
+        pillarsText,
+        saju,
+        yongSinElement: yongSin.yongSin,
+      });
     }
 
-    // ── 4.9) 원국 일치 게이트 (2026-09-15) — 명령어 4-1 구현 ──
-    // 표지(pillarsText)의 4주와 본문 1장 명식표(chapter-1 테이블)가 동일해야 한다.
-    // 불일치 = "다른 사람의 명식"이 리포트에 들어간 것이므로 즉시 발행 중단.
-    if (planId !== "compatibility") {
-      const extractPillars = (s: string): string[] =>
-        Array.from(s.matchAll(/(年柱|月柱|日柱|時柱)[::]\s*([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])/g)).map((m) => `${m[1]}:${m[2]}`);
-      const coverPillars = extractPillars(pillarsText);
-      const ch1Text = cleanedChapters.find((c) => c.chapterId === "1")?.content ?? cleanedChapters[0]?.content ?? "";
-      const bodyPillars = extractPillars(ch1Text).map((p) => p.replace(/[::]/, ":"));
-      const coverNorm = coverPillars.map((p) => p.replace(/[::]/, ":"));
-      const mismatched = coverNorm.filter((p) => !bodyPillars.includes(p));
-      if (coverPillars.length >= 3 && bodyPillars.length >= 3 && mismatched.length > 0) {
-        console.error(`${tag} ORIGIN_MISMATCH for ${orderId}: cover=${coverNorm.join(",")} body=${bodyPillars.join(",")}`);
-        throw new Error(`ORIGIN_MISMATCH: 표지 명식(${coverNorm.join("/")})과 본문 명식표(${bodyPillars.join("/")})가 다릅니다 — 발행 중단`);
-      }
-    }
 
-    // ── 5) PDF 생성: 템플릿 풀(8종)에서 주문번호 해시로 회전 선택 — "항상 같은 템플릿" 방지 ──
+    // ── 5)~6.5) PDF 생성 + 발행 claim + 이메일 ──
+    // PDF_SERVICE_URL이 설정되면(Cloudflare Workers 무료 CPU 10ms 대응) 정제·PDF 조판·
+    // 메일 발송을 Cloud Run pdf-service에 위임한다. 서비스가 clean→PDF→메일을 한 번에 처리.
     const templatePath = product ? TEMPLATE(product.template) : "";
-    const pdf = await generateReportPdf({
-      userName,
-      productName,
-      templatePngPath: templatePath,
-      chapters: cleanedChapters.map((c) => ({ id: c.chapterId, title: c.chapterTitle.replace(/[貴贵]人/g, "援助者"), content: c.content })),
-      pillarsText,
-      birthText,
-      detailText,
-      meishiki: meishikiComputed,
-      orderId,
-    });
+    let mail: { sent: boolean; reason?: string; via?: "resend" | "smtp" };
+    let pdfPages = 0;
+    let pdfBytes = 0;
+    let pdfBase64Out = "";
 
-    // ── 6) 발행 1회 보장 claim — 메일을 보내기 전에 선점해 동시 요청 중복 발송을 차단 ──
-    // 이메일 실패 시 claim을 해제해 설정 복구 후 재시도할 수 있게 한다.
-    const claim = await claimIssuance(orderId);
-    if (!claim.claimed) {
-      return {
-        ok: false,
-        error: "この注文のレポートはすでに発行処理中または発行済みです。しばらくしてからメールをご確認ください。",
-        status: 409,
-      };
+    if (pdfServiceUrl) {
+      // 서비스가 이메일까지 보내므로 claim을 먼저 잡아 중복 발송을 차단한다.
+      const claim = await claimIssuance(orderId);
+      if (!claim.claimed) {
+        return {
+          ok: false,
+          error: "この注文のレポートはすでに発行処理中または発行済みです。しばらくしてからメールをご確認ください。",
+          status: 409,
+        };
+      }
+      if (claim.degraded) console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
+
+      let res: Response;
+      try {
+        res = await fetch(`${pdfServiceUrl}/deliver`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(process.env.PDF_SERVICE_TOKEN ? { "x-service-token": process.env.PDF_SERVICE_TOKEN } : {}),
+          },
+          body: JSON.stringify({
+            publish: {
+              chapters: report.chapters,
+              planId,
+              expectedChapterCount: expectedChapters,
+              userName,
+              orderId,
+              pillarsText,
+              saju: {
+                solarDate: saju.solarDate ?? null,
+                lunarDate: saju.lunarDate,
+                dayMaster: saju.dayMaster,
+                majorLuck: saju.majorLuck,
+              },
+              yongSinElement: yongSin.yongSin,
+            },
+            generate: {
+              userName,
+              productName,
+              templatePngPath: templatePath,
+              pillarsText,
+              birthText,
+              detailText,
+              meishiki: meishikiComputed,
+              orderId,
+            },
+            email: { to: email, userName, productName, orderId },
+            includePdfBase64: !input.background,
+          }),
+        });
+      } catch (e) {
+        // 네트워크 실패 — 서비스가 메일을 보냈는지 알 수 없으므로 claim은 유지한다(중복 발송 방지).
+        throw new Error(`PDF_SERVICE_UNREACHABLE: ${e instanceof Error ? e.message : "fetch error"}`);
+      }
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean; sent?: boolean; reason?: string; via?: string;
+        pdfPages?: number; pdfBytes?: number; pdfBase64?: string; stage?: string; error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        // clean/pdf 단계 실패는 메일 미발송이 확실 — claim을 해제해 재시도 가능하게 한다.
+        if (data?.stage !== "mail") {
+          await releaseIssuance(orderId).catch(() => {});
+        }
+        throw new Error(typeof data?.error === "string" && data.error ? data.error : `PDF_SERVICE_${res.status}`);
+      }
+      mail = { sent: !!data.sent, reason: data.reason, via: data.via as "resend" | "smtp" | undefined };
+      pdfPages = data.pdfPages ?? 0;
+      pdfBytes = data.pdfBytes ?? 0;
+      pdfBase64Out = data.pdfBase64 ?? "";
+    } else {
+      // ── 로컬 발행 (PDF_SERVICE_URL 미설정 — Vercel/로컬 개발/유료 Workers) ──
+      const pdf = await generateReportPdf({
+        userName,
+        productName,
+        templatePngPath: templatePath,
+        chapters: (cleanedChapters as NonNullable<typeof cleanedChapters>).map((c) => ({ id: c.chapterId, title: c.chapterTitle.replace(/[貴贵]人/g, "援助者"), content: c.content })),
+        pillarsText,
+        birthText,
+        detailText,
+        meishiki: meishikiComputed,
+        orderId,
+      });
+
+      // ── 6) 발행 1회 보장 claim — 메일을 보내기 전에 선점해 동시 요청 중복 발송을 차단 ──
+      // 이메일 실패 시 claim을 해제해 설정 복구 후 재시도할 수 있게 한다.
+      const claim = await claimIssuance(orderId);
+      if (!claim.claimed) {
+        return {
+          ok: false,
+          error: "この注文のレポートはすでに発行処理中または発行済みです。しばらくしてからメールをご確認ください。",
+          status: 409,
+        };
+      }
+      if (claim.degraded) console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
+
+      // ── 6.5) 이메일 발송 ──
+      mail = await sendReportEmail({
+        to: email,
+        userName,
+        productName,
+        pdf,
+        orderId,
+        chapters: (cleanedChapters as NonNullable<typeof cleanedChapters>).map((c) => ({ chapterTitle: c.chapterTitle, content: c.content })),
+      });
+      pdfBytes = pdf.length;
+      if (!input.background) pdfBase64Out = Buffer.from(pdf).toString("base64");
+      try {
+        const { PDFDocument } = await import("pdf-lib");
+        pdfPages = (await PDFDocument.load(pdf)).getPageCount();
+      } catch { /* 페이지 수 집계 실패는 발행을 막지 않음 */ }
     }
-    if (claim.degraded) console.warn(`${tag} claim degraded for ${orderId}: ${claim.degraded}`);
-
-    // ── 6.5) 이메일 발송 ──
-    const mail = await sendReportEmail({
-      to: email,
-      userName,
-      productName,
-      pdf,
-      orderId,
-      chapters: cleanedChapters.map((c) => ({ chapterTitle: c.chapterTitle, content: c.content })),
-    });
 
     // ── 6.6) 고객 이메일 추적: 로컬 JSONL + 운영자 알림 메일 (2026-11-30) ──
     // 메일 성공/실패 모두 기록한다 — 실패도 "결제한 고객의 주소"는 남아야 재발송할 수 있다.
@@ -800,11 +762,6 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
     }
 
     // ── 7) 운영 기록 (public.orders): 토큰·비용·상태만 — 사주 내용은 저장하지 않는다 ──
-    let pdfPages = 0;
-    try {
-      const { PDFDocument } = await import("pdf-lib");
-      pdfPages = (await PDFDocument.load(pdf)).getPageCount();
-    } catch { /* 페이지 수 집계 실패는 발행을 막지 않음 */ }
     const cost = estimateAiCost(report.inputTokens, report.outputTokens, modelForProduct(productId));
     const orderSave = await saveOrderRecord({
       orderId,
@@ -827,7 +784,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       outputTokens: cost.outputTokens,
       estimatedAiCost: cost.aiCostUsd,
       pdfPages,
-      pdfBytes: pdf.length,
+      pdfBytes,
       emailStatus: mail.sent ? "sent" : "failed",
       errorMessage: null,
     });
@@ -849,7 +806,7 @@ export async function runReportIssuance(input: RunReportIssuanceInput): Promise<
       chaptersFull: input.background
         ? []
         : report.chapters.map((r) => ({ chapterId: r.chapterId, chapterTitle: r.chapterTitle, content: r.content })),
-      pdfBase64: input.background ? "" : Buffer.from(pdf).toString("base64"),
+      pdfBase64: input.background ? "" : pdfBase64Out,
       background: input.background,
     };
   } catch (e: unknown) {
