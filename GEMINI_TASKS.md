@@ -186,6 +186,15 @@ cp affiliate-data/dealstore-data.json Cudal/sajujp/sajujp-site/affiliate-data/de
 git add -A && git commit -m "..." && git push qdal main
 ```
 
+### F. UI/UX 개선 (DealstoreClient.tsx)
+- [ ] "User Rating: Be the first one!" 가짜 리뷰 텍스트 삭제 또는 실제 리뷰 시스템 연동
+- [ ] 니치 인덱스(플랫폼 카드)를 활성 국가에 맞는 플랫폼만 표시하도록 필터링
+- [ ] 검색 박스 추가 (플랫폼/제목 검색)
+- [ ] 정렬 옵션 추가 (할인율/유효기간/플랫폼)
+- [ ] 만료 딜을 하단으로 자동 이동 또는 접기
+- [ ] 각 딜에 "링크 복사" 공유 버튼 추가
+- [ ] platformLogo 맵에 9개 플랫폼 로고 추가 (B 항목 참조)
+
 ---
 
 ## 5. Cudal 동기화 주의사항
