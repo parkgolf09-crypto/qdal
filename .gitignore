@@ -47,3 +47,4 @@ public/media/*.opt.mp4
 *.log
 nul
 .rp.json
+cf-kimfaraim-deploy-token.txt
