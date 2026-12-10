@@ -1,0 +1,111 @@
+{
+  "meta": {
+    "description": "국가별 어필리에이트 플랫폼 순위 — 좋아하는 것/자주 쓰는 것 기준 분석",
+    "updated": "2026-12-10",
+    "segments": ["KR", "JP", "US", "EU", "SEA", "GLOBAL"],
+    "note": "순위는 해당 국가 독자의 선호도, 검색량, 전환율, 쿠키 기간을 종합한 기대 수익 기여도 순."
+  },
+  "segments": {
+    "KR": {
+      "label": "🇰🇷 한국 (ko-KR)",
+      "audience": "한국어 독자, 국내외 여행, 쇼핑",
+      "preferred_categories": ["맛집예약", "투어/체험", "항공/숙소", "여행용품/eSIM", "카드할인", "쿠폰"],
+      "search_behavior": "카드사 할인, 쿠폰코드, '최저가', '할인코드', '프로모션' 키워드 강세. 모바일 결제(카카오페이/토스/네이버페이) 선호.",
+      "ranking": [
+        {"rank": 1, "platform": "Coupang Partners", "category": "여행용품/eSIM", "commission": "3~5%", "cookie": "24h", "why": "한국 독자 1순위 쇼핑, 전환율 3~5%, 위젯 carousel", "search_intent": "여행 준비물, eSIM, 캐리어", "apply_url": "https://partners.coupang.com", "status": "active"},
+        {"rank": 2, "platform": "MyRealTrip", "category": "투어/체험", "commission": "건당", "cookie": "-", "why": "한국 독자 신뢰도 최고, 카드사 할인 풍부", "search_intent": "해외여행, 투어, 항공권 할인", "apply_url": "https://partner.myrealtrip.com", "status": "active"},
+        {"rank": 3, "platform": "Trip.com (KR)", "category": "항공/호텔", "commission": "$5~15/건", "cookie": "30d", "why": "Allianceid 8551376, kr.trip.com", "search_intent": "항공권, 호텔, 기차", "apply_url": "https://www.trip.com/affiliate", "status": "active"},
+        {"rank": 4, "platform": "Klook (KR)", "category": "체험/교통", "commission": "3~6%", "cookie": "30d", "why": "klook.com/ko, 한국어 페이지", "search_intent": "입장권, 교통패스, 체험", "apply_url": "https://affiliates.klook.com", "status": "active"},
+        {"rank": 5, "platform": "Creatrip", "category": "한국여행 체험", "commission": "최대 8%", "cookie": "-", "why": "한국 전용, 1900+ 체험, 스폰서드 방문", "search_intent": "한국여행, K-pop, 맛집", "apply_url": "https://affiliate.creatrip.com", "status": "not_signed_up"},
+        {"rank": 6, "platform": "AutoReserve", "category": "맛집예약", "commission": "$10/건", "cookie": "-", "why": "한국 레스토랑 예약", "search_intent": "맛집 예약, 레스토랑", "apply_url": "https://autoreserve.com/ko", "status": "active"},
+        {"rank": 7, "platform": "GetYourGuide", "category": "투어", "commission": "6~8%", "cookie": "60d", "why": "60일 쿠키로 후속 전환", "search_intent": "투어, 액티비티", "apply_url": "https://partner.getyourguide.com", "status": "active"},
+        {"rank": 8, "platform": "Viator", "category": "투어", "commission": "8%", "cookie": "30~60d", "why": "CJ 경유, 글로벌 재고", "search_intent": "투어, 체험", "apply_url": "https://partners.viator.com", "status": "active"},
+        {"rank": 9, "platform": "Booking.com (APAC)", "category": "호텔", "commission": "3~6%", "cookie": "session", "why": "APAC 프로그램, 한국 포함", "search_intent": "호텔, 숙소", "apply_url": "https://members.cj.com", "status": "pending_cj"},
+        {"rank": 10, "platform": "Agoda (APAC)", "category": "호텔", "commission": "5~7%", "cookie": "1d", "why": "아시아 강세, 한국 포함", "search_intent": "호텔, 숙소", "apply_url": "https://members.cj.com", "status": "pending_cj"}
+      ]
+    },
+    "JP": {
+      "label": "🇯🇵 일본 (ja-JP)",
+      "audience": "일본어 독자, 일본여행, 면세 쇼핑",
+      "preferred_categories": ["여행용품", "료칸/온천", "맛집예약", "체험/교통", "면세쇼핑", "eSIM"],
+      "search_behavior": "'면세', '쿠폰', '할인코드', '楽天', 'アマゾン' 키워드 강세. QR결제, PayPay 선호.",
+      "ranking": [
+        {"rank": 1, "platform": "Amazon Japan", "category": "여행용품/eSIM", "commission": "1~10%", "cookie": "24h", "why": "tag mobfas09-22, PA-API", "search_intent": "여행 준비물, eSIM, 캐리어", "apply_url": "https://affiliate.amazon.co.jp", "status": "active"},
+        {"rank": 2, "platform": "Klook (JP)", "category": "체험/교통", "commission": "3~6%", "cookie": "30d", "why": "klook.com/ja, 일본어", "search_intent": "입장권, 교통패스, USJ", "apply_url": "https://affiliates.klook.com", "status": "active"},
+        {"rank": 3, "platform": "Rakuten Travel", "category": "료칸/온천", "commission": "1.5%", "cookie": "30d", "why": "일본 신뢰도, 료칸 특화", "search_intent": "료칸, 온천, 호텔", "apply_url": "https://affiliate.rakuten.co.jp", "status": "active"},
+        {"rank": 4, "platform": "Trip.com (JP)", "category": "항공/호텔", "commission": "$5~15/건", "cookie": "30d", "why": "jp.trip.com, locale=ja-JP", "search_intent": "항공권, 호텔", "apply_url": "https://www.trip.com/affiliate", "status": "active"},
+        {"rank": 5, "platform": "AutoReserve", "category": "맛집예약", "commission": "$10/건", "cookie": "-", "why": "일본 레스토랑 1순위", "search_intent": "맛집 예약, 레스토랑", "apply_url": "https://autoreserve.com/ko", "status": "active"},
+        {"rank": 6, "platform": "JAPANiCAN", "category": "호텔/료칸", "commission": "-", "cookie": "-", "why": "일본 특화 숙소", "search_intent": "료칸, 호텔, 체험", "apply_url": "https://www.japanican.com", "status": "not_signed_up"},
+        {"rank": 7, "platform": "GetYourGuide", "category": "투어", "commission": "6~8%", "cookie": "60d", "why": "60일 쿠키", "search_intent": "투어, 액티비티", "apply_url": "https://partner.getyourguide.com", "status": "active"},
+        {"rank": 8, "platform": "Viator", "category": "투어", "commission": "8%", "cookie": "30~60d", "why": "글로벌 재고", "search_intent": "투어, 체험", "apply_url": "https://partners.viator.com", "status": "active"},
+        {"rank": 9, "platform": "eBay", "category": "중고/특가", "commission": "-", "cookie": "24h+", "why": "campid 5339267888, 일본 배송 가능 상품", "search_intent": "중고, 특가, 빈티지", "apply_url": "https://partner.ebay.com", "status": "active"},
+        {"rank": 10, "platform": "WAmazing", "category": "일본체험", "commission": "-", "cookie": "-", "why": "일본 체험 특화", "search_intent": "일본 체험, 액티비티", "apply_url": "https://www.wamazing.com", "status": "not_signed_up"}
+      ]
+    },
+    "US": {
+      "label": "🇺🇸 미국 (en-US)",
+      "audience": "영어(미국) 독자, 미국/글로벌 여행",
+      "preferred_categories": ["여행용품", "투어", "항공/숙소", "렌터카", "레스토랑", "보험"],
+      "search_behavior": "'best', 'cheap', 'discount code', 'coupon', 'deals' 키워드 강세. Amazon Prime, eBay 선호.",
+      "ranking": [
+        {"rank": 1, "platform": "Amazon US", "category": "여행용품", "commission": "1~10%", "cookie": "24h", "why": "tag mobfas11-20, PA-API", "search_intent": "travel gear, luggage, eSIM", "apply_url": "https://affiliate-program.amazon.com", "status": "active"},
+        {"rank": 2, "platform": "eBay", "category": "중고/특가", "commission": "-", "cookie": "24h+", "why": "campid 5339267888, US 우선", "search_intent": "used, refurbished, deals", "apply_url": "https://partner.ebay.com", "status": "active"},
+        {"rank": 3, "platform": "Trip.com (US)", "category": "항공/호텔", "commission": "$5~15/건", "cookie": "30d", "why": "www.trip.com, locale=en-US", "search_intent": "flights, hotels", "apply_url": "https://www.trip.com/affiliate", "status": "active"},
+        {"rank": 4, "platform": "GetYourGuide", "category": "투어", "commission": "6~8%", "cookie": "60d", "why": "60일 쿠키, 후속 전환", "search_intent": "tours, activities", "apply_url": "https://partner.getyourguide.com", "status": "active"},
+        {"rank": 5, "platform": "Klook", "category": "체험/교통", "commission": "3~6%", "cookie": "30d", "why": "영어 페이지", "search_intent": "attractions, passes", "apply_url": "https://affiliates.klook.com", "status": "active"},
+        {"rank": 6, "platform": "Viator", "category": "투어", "commission": "8%", "cookie": "30~60d", "why": "CJ/Awin 경유", "search_intent": "tours, experiences", "apply_url": "https://partners.viator.com", "status": "active"},
+        {"rank": 7, "platform": "Booking.com (NA)", "category": "호텔", "commission": "3~6%", "cookie": "session", "why": "North America 프로그램", "search_intent": "hotels, stays", "apply_url": "https://members.cj.com", "status": "pending_cj"},
+        {"rank": 8, "platform": "OpenTable", "category": "레스토랑", "commission": "$1~2/건", "cookie": "-", "why": "미국 레스토랑 예약", "search_intent": "restaurant booking", "apply_url": "https://www.opentable.com/affiliate", "status": "not_signed_up"},
+        {"rank": 9, "platform": "Turo", "category": "렌터카", "commission": "-", "cookie": "-", "why": "미국 렌터카", "search_intent": "car rental", "apply_url": "https://turo.com/affiliate", "status": "not_signed_up"},
+        {"rank": 10, "platform": "DiscoverCars", "category": "렌터카", "commission": "~$20/건", "cookie": "365d", "why": "365일 쿠키, 평균 $20", "search_intent": "car rental comparison", "apply_url": "https://www.discovercars.com/affiliate", "status": "not_signed_up"},
+        {"rank": 11, "platform": "SafetyWing", "category": "여행보험", "commission": "recurring", "cookie": "-", "why": "반복 수익, 노마드 보험", "search_intent": "travel insurance", "apply_url": "https://safetywing.com/affiliate", "status": "not_signed_up"},
+        {"rank": 12, "platform": "Airalo", "category": "eSIM", "commission": "-", "cookie": "-", "why": "글로벌 eSIM", "search_intent": "eSIM, data plan", "apply_url": "https://www.airalo.com/affiliate", "status": "not_signed_up"}
+      ]
+    },
+    "EU": {
+      "label": "🇪🇺 유럽 (en-GB/EU)",
+      "audience": "영어(유럽) 독자, 유럽 여행",
+      "preferred_categories": ["투어", "호텔", "기차", "레스토랑", "항공"],
+      "search_behavior": "'things to do', 'deals', 'cheap flights' 키워드 강세. GetYourGuide 유럽 강세.",
+      "ranking": [
+        {"rank": 1, "platform": "GetYourGuide", "category": "투어", "commission": "6~8%", "cookie": "60d", "why": "유럽 투어 1순위", "search_intent": "things to do, tours", "apply_url": "https://partner.getyourguide.com", "status": "active"},
+        {"rank": 2, "platform": "Viator", "category": "투어", "commission": "8%", "cookie": "30~60d", "why": "유럽 액티비티", "search_intent": "activities, experiences", "apply_url": "https://partners.viator.com", "status": "active"},
+        {"rank": 3, "platform": "Booking.com (EU)", "category": "호텔", "commission": "3~6%", "cookie": "session", "why": "유럽 호텔 강세", "search_intent": "hotels, accommodation", "apply_url": "https://members.cj.com", "status": "pending_cj"},
+        {"rank": 4, "platform": "TheFork", "category": "레스토랑", "commission": "-", "cookie": "-", "why": "유럽 레스토랑 예약", "search_intent": "restaurant booking", "apply_url": "https://www.thefork.com", "status": "not_signed_up"},
+        {"rank": 5, "platform": "Trainline", "category": "기차", "commission": "-", "cookie": "-", "why": "유럽 기차", "search_intent": "train tickets, rail", "apply_url": "https://www.trainline.com/affiliate", "status": "not_signed_up"},
+        {"rank": 6, "platform": "Amazon (EU)", "category": "여행용품", "commission": "1~10%", "cookie": "24h", "why": "국가별 도메인", "search_intent": "travel gear", "apply_url": "https://affiliate-program.amazon.com", "status": "active"},
+        {"rank": 7, "platform": "Trip.com (EU)", "category": "항공/호텔", "commission": "$5~15/건", "cookie": "30d", "why": "유럽 노선", "search_intent": "flights, hotels", "apply_url": "https://www.trip.com/affiliate", "status": "active"},
+        {"rank": 8, "platform": "Tiqets", "category": "입장권", "commission": "-", "cookie": "-", "why": "유럽 박물관/입장권", "search_intent": "museum tickets, attractions", "apply_url": "https://www.tiqets.com/affiliate", "status": "not_signed_up"}
+      ]
+    },
+    "SEA": {
+      "label": "🌏 동남아 (vi/th/id)",
+      "audience": "동남아 여행자, 베트남/태국/인도네시아",
+      "preferred_categories": ["항공", "호텔", "교통", "체험", "eSIM"],
+      "search_behavior": "'cheap flights', 'hotel deals' 강세. Traveloka, Agoda, 12Go.",
+      "ranking": [
+        {"rank": 1, "platform": "Traveloka", "category": "항공/호텔", "commission": "-", "cookie": "-", "why": "동남아 강세", "search_intent": "flights, hotels SEA", "apply_url": "https://www.traveloka.com/affiliate", "status": "not_signed_up"},
+        {"rank": 2, "platform": "Klook", "category": "체험/교통", "commission": "3~6%", "cookie": "30d", "why": "동남아 체험", "search_intent": "activities, passes", "apply_url": "https://affiliates.klook.com", "status": "active"},
+        {"rank": 3, "platform": "Agoda (APAC)", "category": "호텔", "commission": "5~7%", "cookie": "1d", "why": "아시아 호텔 강세", "search_intent": "hotels", "apply_url": "https://members.cj.com", "status": "pending_cj"},
+        {"rank": 4, "platform": "12Go Asia", "category": "교통", "commission": "50%", "cookie": "-", "why": "동남아 교통", "search_intent": "bus, ferry, train", "apply_url": "https://www.12go.asia/en/affiliate", "status": "not_signed_up"},
+        {"rank": 5, "platform": "Trip.com (SEA)", "category": "항공/호텔", "commission": "$5~15/건", "cookie": "30d", "why": "동남아 노선", "search_intent": "flights, hotels", "apply_url": "https://www.trip.com/affiliate", "status": "active"}
+      ]
+    },
+    "GLOBAL": {
+      "label": "🌍 글로벌 (외국인 대상)",
+      "audience": "영어권 글로벌 독자",
+      "preferred_categories": ["투어", "호텔", "항공", "보험", "eSIM", "여행용품"],
+      "search_behavior": "'best', 'top', 'review', 'vs' 키워드 강세. 비교/리뷰 콘텐츠 선호.",
+      "ranking": [
+        {"rank": 1, "platform": "Trip.com (Global)", "category": "항공/호텔", "commission": "$5~15/건", "cookie": "30d", "why": "글로벌 노선, 다국어", "search_intent": "flights, hotels, trains", "apply_url": "https://www.trip.com/affiliate", "status": "active"},
+        {"rank": 2, "platform": "GetYourGuide (INT)", "category": "투어", "commission": "6~8%", "cookie": "60d", "why": "글로벌 투어", "search_intent": "tours, activities", "apply_url": "https://partner.getyourguide.com", "status": "active"},
+        {"rank": 3, "platform": "Viator", "category": "투어", "commission": "8%", "cookie": "30~60d", "why": "글로벌 재고", "search_intent": "experiences", "apply_url": "https://partners.viator.com", "status": "active"},
+        {"rank": 4, "platform": "Booking.com (Global)", "category": "호텔", "commission": "3~6%", "cookie": "session", "why": "글로벌 호텔", "search_intent": "hotels", "apply_url": "https://members.cj.com", "status": "pending_cj"},
+        {"rank": 5, "platform": "Travelpayouts", "category": "네트워크", "commission": "up to 80%", "cookie": "-", "why": "90+ 브랜드 통합", "search_intent": "travel comparison", "apply_url": "https://www.travelpayouts.com", "status": "not_signed_up"},
+        {"rank": 6, "platform": "Skyscanner", "category": "항공검색", "commission": "20~40%", "cookie": "-", "why": "항공 검색 강세", "search_intent": "cheap flights", "apply_url": "https://www.skyscanner.net/affiliates", "status": "not_signed_up"},
+        {"rank": 7, "platform": "Hostelworld", "category": "호스텔", "commission": "-", "cookie": "-", "why": "배낭여행자", "search_intent": "hostels, budget travel", "apply_url": "https://www.hostelworld.com/affiliate", "status": "not_signed_up"},
+        {"rank": 8, "platform": "SafetyWing", "category": "여행보험", "commission": "recurring", "cookie": "-", "why": "노마드 보험 반복수익", "search_intent": "travel insurance, nomad", "apply_url": "https://safetywing.com/affiliate", "status": "not_signed_up"}
+      ]
+    }
+  }
+}

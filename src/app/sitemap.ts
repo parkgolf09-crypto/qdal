@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getAllPosts } from "@/lib/blog";
 import { PRODUCTS, isSellableProduct } from "@/lib/catalog";
 import { siteUrl } from "@/lib/site-url";
+import deals from "@/../affiliate-data/dealstore-data.json";
 
 const BASE = siteUrl();
 
@@ -17,7 +18,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/tokushoho`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${BASE}/support`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     { url: `${BASE}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${BASE}/dealstore`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
   ];
+  const nichePlatforms = new Set<string>();
+  Object.values(deals.stores as Record<string, { deals: { platform: string }[] }>).forEach((s) =>
+    s.deals.forEach((d) => nichePlatforms.add(d.platform))
+  );
+  const slugify = (n: string) => n.toLowerCase().replace(/[^a-z0-9가-힣]+/g, "-").replace(/^-|-$/g, "");
+  const niche: MetadataRoute.Sitemap = [...nichePlatforms].map((p) => ({
+    url: `${BASE}/dealstore/${slugify(p)}`,
+    lastModified: now,
+    changeFrequency: "weekly" as const,
+    priority: 0.6,
+  }));
   const products: MetadataRoute.Sitemap = PRODUCTS.filter((p) => isSellableProduct(p.id)).map((p) => ({
     url: `${BASE}/product/${p.id}`,
     lastModified: now,
@@ -30,5 +43,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     changeFrequency: "yearly" as const,
     priority: 0.7,
   }));
-  return [...statics, ...products, ...posts];
+  return [...statics, ...products, ...posts, ...niche];
 }

@@ -541,3 +541,418 @@ button {
   line-height: 1.9;
   margin-bottom: 14px;
 }
+
+/* ── ディールストア（クーポン） ── */
+.dealstore-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.dealstore-nav-link {
+  font-size: 12px;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  transition: all 0.15s var(--ease);
+}
+.dealstore-nav-link:hover {
+  color: var(--seal);
+  border-color: var(--seal);
+}
+.dealstore-section {
+  margin-top: 32px;
+}
+.dealstore-h2 {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+.dealstore-sub {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 1.8;
+}
+.dealstore-updated {
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+.dealstore-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 16px;
+}
+.dealstore-cat {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 2px 8px;
+}
+.dealstore-list {
+  list-style: none;
+}
+.deal-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  padding: 16px;
+  margin-bottom: 14px;
+  background: var(--surface);
+}
+.deal-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.deal-type {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  border-radius: 3px;
+  padding: 2px 7px;
+  color: var(--paper);
+  background: var(--ink-2);
+}
+.deal-type--coupon {
+  background: var(--seal);
+}
+.deal-type--deal {
+  background: var(--ok);
+}
+.deal-platform {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.deal-platform-logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: contain;
+  background: #fff;
+}
+.deal-country {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.deal-discount {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--seal);
+}
+.deal-title {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.deal-desc {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 1.8;
+  margin-top: 4px;
+}
+.deal-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.deal-meta dt {
+  font-size: 10px;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+.deal-meta dd {
+  font-size: 12px;
+  color: var(--ink);
+  margin-top: 2px;
+}
+.deal-code {
+  font-family: monospace;
+  background: var(--raise);
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11.5px;
+}
+.deal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.deal-btn {
+  flex: 1;
+  min-height: 40px;
+  padding: 9px 14px;
+  border-radius: var(--r-s);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+  transition: background 0.15s var(--ease), transform 0.1s var(--ease);
+}
+.deal-btn--copy {
+  background: var(--ink);
+  color: var(--paper);
+}
+.deal-btn--copy:hover {
+  background: #2e2922;
+}
+.deal-btn--go {
+  background: var(--seal);
+  color: var(--paper);
+}
+.deal-btn--go:hover {
+  background: #8a2e24;
+}
+.dealstore-usage {
+  margin-top: 32px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.dealstore-usage h2 {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 500;
+  margin: 20px 0 10px;
+}
+.deal-usage {
+  border-top: 1px solid var(--line);
+  padding: 16px 2px;
+}
+.deal-usage--open {
+  background: var(--surface);
+  border-radius: var(--r-m, 10px);
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+}
+.deal-usage-title {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.deal-usage-steps {
+  margin: 10px 0 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.deal-usage-step {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper, #faf7f2);
+}
+.deal-usage-step-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.deal-usage-num {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink, #222);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.deal-usage-text {
+  flex: 1 1 auto;
+  line-height: 1.5;
+}
+.deal-usage-fig {
+  margin: 8px 0 0 32px;
+}
+.deal-usage-img {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.deal-usage-guide {
+  margin: 12px 0 20px;
+}
+.deal-usage-guide-img {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.dealstore-faq {
+  margin-top: 40px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.dealstore-faq h2 {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 500;
+  margin: 20px 0 10px;
+}
+.dealstore-faq details {
+  border-top: 1px solid var(--line);
+  padding: 12px 2px;
+}
+.dealstore-faq summary {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+.dealstore-faq details p {
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.9;
+  margin-top: 8px;
+}
+
+/* ── ディールストア 追加 ── */
+.dealstore-rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.dealstore-stars { color: var(--seal); letter-spacing: 2px; }
+.dealstore-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 6px;
+}
+.dealstore-filter {
+  font-size: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: all 0.15s var(--ease);
+}
+.dealstore-filter.is-active {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.dealstore-nav-link.is-active {
+  color: var(--seal);
+  border-color: var(--seal);
+  background: var(--raise);
+}
+.deal-expired-badge {
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--ink-3);
+  color: var(--paper);
+  border-radius: 3px;
+  padding: 2px 7px;
+}
+.deal-card--expired { opacity: 0.6; }
+.deal-btn--disabled { pointer-events: none; background: var(--ink-3); }
+.dealstore-summary {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.dealstore-summary-h {
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+.dealstore-summary-list {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.dealstore-summary-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.dealstore-summary-list a { color: var(--ink); }
+.dealstore-summary-disc { color: var(--seal); font-weight: 600; font-size: 11.5px; }
+
+/* ── ニッチページ & 高級感 ── */
+.niche-hero {
+  padding: 28px 24px;
+  margin: 8px 0 24px;
+  border-radius: var(--r-l, 16px);
+  background: linear-gradient(135deg, var(--raise) 0%, var(--surface) 100%);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.04);
+}
+.niche-title { font-size: 26px; letter-spacing: 0.02em; }
+.dealstore-niche-index { margin: 24px 0; }
+.dealstore-niche-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.dealstore-niche-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m, 12px);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.dealstore-niche-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.06);
+  border-color: var(--seal);
+  color: var(--seal);
+}
+.dealstore-niche-arrow { color: var(--ink-3); }
+.deal-card {
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.deal-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+}
+.deal-type { box-shadow: 0 1px 2px rgba(0,0,0,0.08); }

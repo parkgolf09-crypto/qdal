@@ -1,0 +1,1013 @@
+{
+  "meta": {
+    "description": "쿠폰/딜 스토어 데이터 — 국가별 쿠폰 수신 및 운영",
+    "reference": "https://xn--bk1b700b1cz40buif.com/dealstore/myrealtrip/",
+    "updated": "2026-12-10",
+    "countries": [
+      "JP",
+      "KR",
+      "GLOBAL"
+    ],
+    "note": "승인된 어필리에이트 링크만 포함. ID 없는 링크 추가 금지."
+  },
+  "stores": {
+    "JP": {
+      "title": "日本向けクーポン・割引コードまとめ",
+      "subtitle": "旅行・ショッピング・グルメの最新クーポンを国別に整理",
+      "updated": "2026-12-10",
+      "categories": [
+        "旅行",
+        "ホテル",
+        "ツアー",
+        "グルメ",
+        "ショッピング",
+        "eSIM",
+        "保険"
+      ],
+      "deals": [
+        {
+          "id": "jp-tripcom-flight",
+          "type": "coupon",
+          "platform": "Trip.com",
+          "title": "Trip.com 海外航空券 3% 割引コード",
+          "description": "全世界の航空券が3%割引。予約期間内に適用。",
+          "code": "LPF3",
+          "min_purchase": "なし",
+          "discount": "3%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://jp.trip.com/flights/?Allianceid=8551376&SID=317856498",
+          "button_label": "割引コードをコピー",
+          "country": "JP",
+          "rank": 1,
+          "usage_steps": [
+            "クーポンの条件（最低購入金額・有効期限）を確認します。",
+            "「コードをコピー」ボタンでコードをコピーします。",
+            "プロモーションページへ移動します。",
+            "航空券/ホテル/商品を選択し予約ページへ進みます。",
+            "決済画面のクーポン入力欄にコードを貼り付け「適用」を押します。",
+            "割引金額が反映されたことを確認してから決済を完了します。"
+          ],
+          "usage_images": [
+            "/usage/tripcom-1.webp",
+            "/usage/tripcom-2.webp",
+            "/usage/tripcom-3.webp",
+            "/usage/tripcom-4.webp",
+            "/usage/tripcom-5.webp"
+          ]
+        },
+        {
+          "id": "jp-tripcom-hotel",
+          "type": "coupon",
+          "platform": "Trip.com",
+          "title": "Trip.com ホテル 5% 割引コード",
+          "description": "全世界のホテルが5%割引（最大15,000円）。",
+          "code": "TRIPH5",
+          "min_purchase": "なし",
+          "discount": "5%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://jp.trip.com/hotels/?Allianceid=8551376&SID=317856498",
+          "button_label": "割引コードをコピー",
+          "country": "JP",
+          "rank": 2,
+          "usage_steps": [
+            "クーポンの条件（最低購入金額・有効期限）を確認します。",
+            "「コードをコピー」ボタンでコードをコピーします。",
+            "プロモーションページへ移動します。",
+            "航空券/ホテル/商品を選択し予約ページへ進みます。",
+            "決済画面のクーポン入力欄にコードを貼り付け「適用」を押します。",
+            "割引金額が反映されたことを確認してから決済を完了します。"
+          ],
+          "usage_images": [
+            "/usage/tripcom-1.webp",
+            "/usage/tripcom-2.webp",
+            "/usage/tripcom-3.webp",
+            "/usage/tripcom-4.webp",
+            "/usage/tripcom-5.webp"
+          ]
+        },
+        {
+          "id": "jp-klook-japan",
+          "type": "coupon",
+          "platform": "Klook",
+          "title": "Klook 日本ホテル & カード会社限定割引",
+          "description": "日本ホテル最大16万円割引 + 三井住友/三菱UFJカード限定。",
+          "code": "KLOOKJP",
+          "min_purchase": "50,000円以上",
+          "discount": "最大16,000円",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.klook.com/ja/?aid=119996",
+          "button_label": "プロモーションページへ",
+          "country": "JP",
+          "rank": 3,
+          "usage_steps": [
+            "クーポンの条件（最低購入金額・有効期限）を確認します。",
+            "「コードをコピー」ボタンでコードをコピーします。",
+            "プロモーションページへ移動します。",
+            "航空券/ホテル/商品を選択し予約ページへ進みます。",
+            "決済画面のクーポン入力欄にコードを貼り付け「適用」を押します。",
+            "割引金額が反映されたことを確認してから決済を完了します。"
+          ],
+          "usage_images": [
+            "/usage/klook-1.webp",
+            "/usage/klook-2.webp",
+            "/usage/klook-3.webp"
+          ]
+        },
+        {
+          "id": "jp-rakuten-ryokan",
+          "type": "deal",
+          "platform": "Rakuten Travel",
+          "title": "楽天トラベル 京都・大阪 旅館最大25%OFF",
+          "description": "楽天トラベル経由で京都・大阪の旅館・ホテルが最大25%割引。",
+          "code": null,
+          "min_purchase": "なし",
+          "discount": "最大25%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://hb.afl.rakuten.co.jp/ichiba/54d17fc3.bd0c4954.54d17fc4.fd5e5cc4/",
+          "button_label": "公式サイトへ",
+          "country": "JP",
+          "rank": 4,
+          "usage_steps": [
+            "楽天トラベルのプロモーションページへ移動します。",
+            "条件を確認後、対象の旅館・ホテルを選択します。",
+            "予約画面で割引が適用されていることを確認します。",
+            "予約を確定します。"
+          ],
+          "usage_images": [
+            "/usage/rakuten-1.webp",
+            "/usage/rakuten-2.webp",
+            "/usage/rakuten-3.webp",
+            "/usage/rakuten-4.webp",
+            "/usage/rakuten-5.webp"
+          ]
+        },
+        {
+          "id": "jp-autoreverse",
+          "type": "deal",
+          "platform": "AutoReserve",
+          "title": "AutoReserve 日本レストラン予約 $10キャッシュバック",
+          "description": "AutoReserve経由のレストラン予約で$10キャッシュバック。",
+          "code": null,
+          "min_purchase": "なし",
+          "discount": "$10",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://autoreserve.com/ko/restaurants/?medium_slug=ZFNrrngHxs87",
+          "button_label": "予約する",
+          "country": "JP",
+          "rank": 5,
+          "usage_steps": [
+            "プロモーションページへ移動します。",
+            "条件（有効期限・対象商品）を確認します。",
+            "希望の商品を選んで予約/購入します。",
+            "割引は自動適用または決済時に反映されます。"
+          ],
+          "usage_images": [
+            "/usage/autoreverse-guide.webp"
+          ]
+        },
+        {
+          "id": "jp-amazon-jp-gear",
+          "type": "deal",
+          "platform": "Amazon Japan",
+          "title": "Amazon.co.jp 旅行用品・スーツケース特集",
+          "description": "旅行用品・スーツケース・eSIMが最大30%OFF。",
+          "code": null,
+          "min_purchase": "なし",
+          "discount": "最大30%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.amazon.co.jp/dp/B08XXXX?tag=mobfas09-22",
+          "button_label": "Amazonで見る",
+          "country": "JP",
+          "rank": 6,
+          "usage_steps": [
+            "Amazon.co.jpのプロモーションページへ移動します。",
+            "条件を確認後、対象商品をカートに追加します。",
+            "決済時に割引が適用されていることを確認します。",
+            "注文を確定します。"
+          ],
+          "usage_images": [
+            "/usage/amazonjp-1.webp",
+            "/usage/amazonjp-2.webp",
+            "/usage/amazonjp-3.webp",
+            "/usage/amazonjp-4.webp",
+            "/usage/amazonjp-5.webp"
+          ]
+        },
+        {
+          "id": "jp-booking-jp",
+          "type": "deal",
+          "platform": "Booking.com",
+          "title": "Booking.com 日本・海外ホテル検索",
+          "description": "日本・海外のホテルを最安値で検索・予約。無料キャンセル多数。",
+          "code": null,
+          "min_purchase": "なし",
+          "discount": "3~6%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.booking.com/index.html?aid=7864295",
+          "button_label": "ホテルを検索",
+          "country": "JP",
+          "rank": 8,
+          "usage_steps": [
+            "プロモーションページへ移動します。",
+            "条件（有効期限・対象商品）を確認します。",
+            "希望の商品を選んで予約/購入します。",
+            "割引は自動適用または決済時に反映されます。"
+          ],
+          "usage_images": [
+            "/usage/booking-1.webp",
+            "/usage/booking-2.webp",
+            "/usage/booking-3.webp"
+          ]
+        },
+        {
+          "id": "jp-agoda-jp",
+          "type": "deal",
+          "platform": "Agoda",
+          "title": "Agoda アジアホテル最大7%割引",
+          "description": "アジアのホテル予約で最大7%割引。",
+          "code": null,
+          "min_purchase": "なし",
+          "discount": "最大7%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.agoda.com/?cid=7538034",
+          "button_label": "ホテルを検索",
+          "country": "JP",
+          "rank": 9,
+          "usage_steps": [
+            "プロモーションページへ移動します。",
+            "条件（有効期限・対象商品）を確認します。",
+            "希望の商品を選んで予約/購入します。",
+            "割引は自動適用または決済時に反映されます。"
+          ],
+          "usage_images": [
+            "/usage/agoda-1.webp",
+            "/usage/agoda-2.webp",
+            "/usage/agoda-3.webp",
+            "/usage/agoda-4.webp",
+            "/usage/agoda-5.webp"
+          ]
+        },
+        {
+          "id": "jp-getyourguide-jp",
+          "type": "deal",
+          "platform": "GetYourGuide",
+          "title": "GetYourGuide 日本・海外ツアー60日Cookie",
+          "description": "日本・海外ツアー・アクティビティ予約で6~8%キャッシュバック。",
+          "code": null,
+          "min_purchase": "なし",
+          "discount": "6~8%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://gyg.me/YUiEuOLJ",
+          "button_label": "ツアーを探す",
+          "country": "JP",
+          "rank": 10,
+          "usage_steps": [
+            "プロモーションページへ移動します。",
+            "条件（有効期限・対象商品）を確認します。",
+            "希望の商品を選んで予約/購入します。",
+            "割引は自動適用または決済時に反映されます。"
+          ],
+          "usage_images": [
+            "/usage/gyg-1.webp",
+            "/usage/gyg-2.webp",
+            "/usage/gyg-3.webp",
+            "/usage/gyg-4.webp"
+          ]
+        },
+        {
+          "id": "jp-viator-jp",
+          "type": "deal",
+          "platform": "Viator",
+          "title": "Viator 体験・ツアー8%還元",
+          "description": "世界中の体験・ツアーを予約で8%還元。",
+          "code": null,
+          "min_purchase": "なし",
+          "discount": "8%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.viator.com/?pid=P00305607",
+          "button_label": "体験を探す",
+          "country": "JP",
+          "rank": 11,
+          "usage_steps": [
+            "プロモーションページへ移動します。",
+            "条件（有効期限・対象商品）を確認します。",
+            "希望の商品を選んで予約/購入します。",
+            "割引は自動適用または決済時に反映されます。"
+          ],
+          "usage_images": [
+            "/usage/viator-1.webp",
+            "/usage/viator-2.webp",
+            "/usage/viator-3.webp",
+            "/usage/viator-4.webp"
+          ]
+        },
+        {
+          "id": "jp-ebay-jp",
+          "type": "deal",
+          "platform": "eBay",
+          "title": "eBay 日本配送可能商品特価",
+          "description": "日本配送可能な中古・特価商品を検索。",
+          "code": null,
+          "min_purchase": "なし",
+          "discount": "-",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.ebay.com/?campid=5339267888",
+          "button_label": "eBayで見る",
+          "country": "JP",
+          "rank": 12,
+          "usage_steps": [
+            "プロモーションページへ移動します。",
+            "条件（有効期限・対象商品）を確認します。",
+            "希望の商品を選んで予約/購入します。",
+            "割引は自動適用または決済時に反映されます。"
+          ],
+          "usage_images": [
+            "/usage/ebay-1.webp",
+            "/usage/ebay-2.webp"
+          ]
+        },
+        {
+          "id": "jp-klook-jp-pass",
+          "type": "coupon",
+          "platform": "Klook",
+          "title": "Klook 日本交通パス・USJチケット割引",
+          "description": "日本交通パス・USJチケットが最大16,000円割引。",
+          "code": "KLOOKJP",
+          "min_purchase": "50,000円以上",
+          "discount": "最大16,000円",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.klook.com/ja/?aid=119996",
+          "button_label": "プロモーションページへ",
+          "country": "JP",
+          "rank": 13,
+          "usage_steps": [
+            "クーポンの条件（最低購入金額・有効期限）を確認します。",
+            "「コードをコピー」ボタンでコードをコピーします。",
+            "プロモーションページへ移動します。",
+            "航空券/ホテル/商品を選択し予約ページへ進みます。",
+            "決済画面のクーポン入力欄にコードを貼り付け「適用」を押します。",
+            "割引金額が反映されたことを確認してから決済を完了します。"
+          ],
+          "usage_images": [
+            "/usage/klook-1.webp",
+            "/usage/klook-2.webp",
+            "/usage/klook-3.webp"
+          ]
+        }
+      ]
+    },
+    "KR": {
+      "title": "한국인 대상 쿠폰·할인코드 모음",
+      "subtitle": "여행·쇼핑·맛집 최신 쿠폰을 국가별로 정리",
+      "updated": "2026-12-10",
+      "categories": [
+        "여행",
+        "호텔",
+        "투어",
+        "맛집",
+        "쇼핑",
+        "eSIM",
+        "보험"
+      ],
+      "deals": [
+        {
+          "id": "kr-myrealtrip-flight",
+          "type": "coupon",
+          "platform": "MyRealTrip",
+          "title": "마이리얼트립 항공권 최대 20% 할인",
+          "description": "마이리얼트립에서 항공권 결제 시 최대 20% 즉시 할인.",
+          "code": "MRT20",
+          "min_purchase": "200,000원 이상",
+          "discount": "최대 20%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://myrealt.rip/S3YG0a",
+          "button_label": "할인코드 복사",
+          "country": "KR",
+          "rank": 1,
+          "usage_steps": [
+            "쿠폰 조건과 유효기간을 확인합니다.",
+            "'할인코드 복사' 버튼으로 코드를 복사하고 프로모션 페이지로 이동합니다.",
+            "예약 페이지에서 쿠폰 입력란을 활성화합니다.",
+            "복사한 코드를 입력 후 적용합니다.",
+            "쿠폰함에 미리 저장할 수도 있습니다."
+          ],
+          "usage_images": [
+            "/usage/myrealtrip-1.webp",
+            "/usage/myrealtrip-2.webp"
+          ]
+        },
+        {
+          "id": "kr-myrealtrip-hotel",
+          "type": "coupon",
+          "platform": "MyRealTrip",
+          "title": "마이리얼트립 해외 호텔 2% 할인코드",
+          "description": "해외 숙소 전용, 구매 금액별 1~3천원 할인.",
+          "code": "LPSTAY1000",
+          "min_purchase": "50,000원 이상",
+          "discount": "1,000원",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://myrealt.rip/oJiD5b",
+          "button_label": "할인코드 복사",
+          "country": "KR",
+          "rank": 2,
+          "usage_steps": [
+            "쿠폰 조건과 유효기간을 확인합니다.",
+            "'할인코드 복사' 버튼으로 코드를 복사하고 프로모션 페이지로 이동합니다.",
+            "예약 페이지에서 쿠폰 입력란을 활성화합니다.",
+            "복사한 코드를 입력 후 적용합니다.",
+            "쿠폰함에 미리 저장할 수도 있습니다."
+          ],
+          "usage_images": [
+            "/usage/myrealtrip-1.webp",
+            "/usage/myrealtrip-2.webp"
+          ]
+        },
+        {
+          "id": "kr-tripcom-kr",
+          "type": "coupon",
+          "platform": "Trip.com",
+          "title": "트립닷컴 항공권 3% 할인코드",
+          "description": "전세계 항공권 3% 할인.",
+          "code": "LPF3",
+          "min_purchase": "없음",
+          "discount": "3%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://kr.trip.com/flights/?Allianceid=8551376&SID=317856498",
+          "button_label": "할인코드 복사",
+          "country": "KR",
+          "rank": 3,
+          "usage_steps": [
+            "쿠폰 조건(최소 구매금액, 유효기간)을 확인합니다.",
+            "'할인코드 복사' 버튼으로 코드를 복사합니다.",
+            "프로모션 페이지로 이동합니다.",
+            "상품/항공/호텔을 선택해 예약 페이지로 진행합니다.",
+            "결제 단계의 쿠폰 입력란에 코드를 붙여넣고 '적용'을 누릅니다.",
+            "할인 금액이 반영된 것을 확인한 뒤 결제를 완료합니다."
+          ],
+          "usage_images": [
+            "/usage/tripcom-1.webp",
+            "/usage/tripcom-2.webp",
+            "/usage/tripcom-3.webp",
+            "/usage/tripcom-4.webp",
+            "/usage/tripcom-5.webp"
+          ]
+        },
+        {
+          "id": "kr-klook-kr",
+          "type": "coupon",
+          "platform": "Klook",
+          "title": "클룩 12월 최대 7천원 할인코드",
+          "description": "클룩 모든 상품 구매 금액별 2천원~7천원 할인.",
+          "code": "클룩할인267000",
+          "min_purchase": "200,000원 이상",
+          "discount": "7,000원",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.klook.com/ko/?aid=119996",
+          "button_label": "할인코드 복사",
+          "country": "KR",
+          "rank": 4,
+          "usage_steps": [
+            "쿠폰 조건(최소 구매금액, 유효기간)을 확인합니다.",
+            "'할인코드 복사' 버튼으로 코드를 복사합니다.",
+            "프로모션 페이지로 이동합니다.",
+            "상품/항공/호텔을 선택해 예약 페이지로 진행합니다.",
+            "결제 단계의 쿠폰 입력란에 코드를 붙여넣고 '적용'을 누릅니다.",
+            "할인 금액이 반영된 것을 확인한 뒤 결제를 완료합니다."
+          ],
+          "usage_images": [
+            "/usage/klook-1.webp",
+            "/usage/klook-2.webp",
+            "/usage/klook-3.webp"
+          ]
+        },
+        {
+          "id": "kr-coupang-travel",
+          "type": "deal",
+          "platform": "Coupang",
+          "title": "쿠팡 여행용품·캐리어 특가",
+          "description": "여행용품, 캐리어, eSIM 최대 40% 할인.",
+          "code": null,
+          "min_purchase": "없음",
+          "discount": "최대 40%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.coupang.com/np/search?q=여행용품&partner_id=AF5238959",
+          "button_label": "쿠팡에서 보기",
+          "country": "KR",
+          "rank": 5,
+          "usage_steps": [
+            "쿠팡 프로모션 페이지로 이동합니다.",
+            "조건을 확인 후 대상 상품을 장바구니에 담습니다.",
+            "결제 시 할인이 적용되는지 확인합니다.",
+            "주문을 완료합니다."
+          ],
+          "usage_images": [
+            "/usage/coupang-1.webp",
+            "/usage/coupang-2.webp",
+            "/usage/coupang-3.webp",
+            "/usage/coupang-4.webp"
+          ]
+        },
+        {
+          "id": "kr-creatrip",
+          "type": "deal",
+          "platform": "Creatrip",
+          "title": "Creatrip 한국여행 체험 최대 8% 캐시백",
+          "description": "한국 여행 체험 1,900+ 예약 시 최대 8% 캐시백.",
+          "code": null,
+          "min_purchase": "없음",
+          "discount": "최대 8%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://creatrip.com/en?utm_source=AFF-cvqr3iq&aff_id=AFF-cvqr3iq",
+          "button_label": "체험 예약하기",
+          "country": "KR",
+          "rank": 6,
+          "usage_steps": [
+            "프로모션 페이지로 이동합니다.",
+            "조건(유효기간, 대상 상품)을 확인합니다.",
+            "원하는 상품을 선택해 예약/구매합니다.",
+            "할인은 자동 적용되거나 결제 시 반영됩니다."
+          ],
+          "usage_images": [
+            "/usage/creatrip-guide.webp"
+          ]
+        },
+        {
+          "id": "kr-agoda-apac",
+          "type": "deal",
+          "platform": "Agoda",
+          "title": "Agoda 아시아 호텔 최대 7% 할인",
+          "description": "Agoda 아시아 호텔 예약 시 최대 7% 할인.",
+          "code": null,
+          "min_purchase": "없음",
+          "discount": "최대 7%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.agoda.com/?cid=7538034",
+          "button_label": "호텔 검색",
+          "country": "KR",
+          "rank": 7,
+          "usage_steps": [
+            "프로모션 페이지로 이동합니다.",
+            "조건(유효기간, 대상 상품)을 확인합니다.",
+            "원하는 상품을 선택해 예약/구매합니다.",
+            "할인은 자동 적용되거나 결제 시 반영됩니다."
+          ],
+          "usage_images": [
+            "/usage/agoda-1.webp",
+            "/usage/agoda-2.webp",
+            "/usage/agoda-3.webp",
+            "/usage/agoda-4.webp",
+            "/usage/agoda-5.webp"
+          ]
+        },
+        {
+          "id": "kr-booking-kr",
+          "type": "deal",
+          "platform": "Booking.com",
+          "title": "Booking.com 한국·해외 호텔 검색",
+          "description": "한국·해외 호텔을 최저가로 검색·예약. 무료 취소 다수.",
+          "code": null,
+          "min_purchase": "없음",
+          "discount": "3~6%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.booking.com/index.html?aid=7864295",
+          "button_label": "호텔 검색",
+          "country": "KR",
+          "rank": 8,
+          "usage_steps": [
+            "프로모션 페이지로 이동합니다.",
+            "조건(유효기간, 대상 상품)을 확인합니다.",
+            "원하는 상품을 선택해 예약/구매합니다.",
+            "할인은 자동 적용되거나 결제 시 반영됩니다."
+          ],
+          "usage_images": [
+            "/usage/booking-1.webp",
+            "/usage/booking-2.webp",
+            "/usage/booking-3.webp"
+          ]
+        },
+        {
+          "id": "kr-agoda-kr",
+          "type": "deal",
+          "platform": "Agoda",
+          "title": "Agoda 아시아 호텔 최대7% 할인",
+          "description": "아시아 호텔 예약 시 최대 7% 할인.",
+          "code": null,
+          "min_purchase": "없음",
+          "discount": "최대7%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.agoda.com/?cid=7538034",
+          "button_label": "호텔 검색",
+          "country": "KR",
+          "rank": 9,
+          "usage_steps": [
+            "프로모션 페이지로 이동합니다.",
+            "조건(유효기간, 대상 상품)을 확인합니다.",
+            "원하는 상품을 선택해 예약/구매합니다.",
+            "할인은 자동 적용되거나 결제 시 반영됩니다."
+          ],
+          "usage_images": [
+            "/usage/agoda-1.webp",
+            "/usage/agoda-2.webp",
+            "/usage/agoda-3.webp",
+            "/usage/agoda-4.webp",
+            "/usage/agoda-5.webp"
+          ]
+        },
+        {
+          "id": "kr-getyourguide-kr",
+          "type": "deal",
+          "platform": "GetYourGuide",
+          "title": "GetYourGuide 투어 60일 Cookie",
+          "description": "해외 투어·액티비티 예약 시 6~8% 캐시백 (60일 쿠키).",
+          "code": null,
+          "min_purchase": "없음",
+          "discount": "6~8%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://gyg.me/YUiEuOLJ",
+          "button_label": "투어 찾기",
+          "country": "KR",
+          "rank": 10,
+          "usage_steps": [
+            "프로모션 페이지로 이동합니다.",
+            "조건(유효기간, 대상 상품)을 확인합니다.",
+            "원하는 상품을 선택해 예약/구매합니다.",
+            "할인은 자동 적용되거나 결제 시 반영됩니다."
+          ],
+          "usage_images": [
+            "/usage/gyg-1.webp",
+            "/usage/gyg-2.webp",
+            "/usage/gyg-3.webp",
+            "/usage/gyg-4.webp"
+          ]
+        },
+        {
+          "id": "kr-viator-kr",
+          "type": "deal",
+          "platform": "Viator",
+          "title": "Viator 체험 8% 환급",
+          "description": "전 세계 체험·투어 예약 시 8% 환급.",
+          "code": null,
+          "min_purchase": "없음",
+          "discount": "8%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.viator.com/?pid=P00305607",
+          "button_label": "체험 찾기",
+          "country": "KR",
+          "rank": 11,
+          "usage_steps": [
+            "프로모션 페이지로 이동합니다.",
+            "조건(유효기간, 대상 상품)을 확인합니다.",
+            "원하는 상품을 선택해 예약/구매합니다.",
+            "할인은 자동 적용되거나 결제 시 반영됩니다."
+          ],
+          "usage_images": [
+            "/usage/viator-1.webp",
+            "/usage/viator-2.webp",
+            "/usage/viator-3.webp",
+            "/usage/viator-4.webp"
+          ]
+        },
+        {
+          "id": "kr-ebay-kr",
+          "type": "deal",
+          "platform": "eBay",
+          "title": "eBay 한국 배송 가능 상품 특가",
+          "description": "한국 배송 가능한 중고·특가 상품 검색.",
+          "code": null,
+          "min_purchase": "없음",
+          "discount": "-",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.ebay.com/?campid=5339267888",
+          "button_label": "eBay에서 보기",
+          "country": "KR",
+          "rank": 12,
+          "usage_steps": [
+            "프로모션 페이지로 이동합니다.",
+            "조건(유효기간, 대상 상품)을 확인합니다.",
+            "원하는 상품을 선택해 예약/구매합니다.",
+            "할인은 자동 적용되거나 결제 시 반영됩니다."
+          ],
+          "usage_images": [
+            "/usage/ebay-1.webp",
+            "/usage/ebay-2.webp"
+          ]
+        },
+        {
+          "id": "kr-klook-kr-attractions",
+          "type": "coupon",
+          "platform": "Klook",
+          "title": "클룩 12월 전상품 할인코드",
+          "description": "클룩 전 상품 구매 금액별 2천원~7천원 할인.",
+          "code": "클룩할인267000",
+          "min_purchase": "200,000원 이상",
+          "discount": "7,000원",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.klook.com/ko/?aid=119996",
+          "button_label": "할인코드 복사",
+          "country": "KR",
+          "rank": 13,
+          "usage_steps": [
+            "쿠폰 조건(최소 구매금액, 유효기간)을 확인합니다.",
+            "'할인코드 복사' 버튼으로 코드를 복사합니다.",
+            "프로모션 페이지로 이동합니다.",
+            "상품/항공/호텔을 선택해 예약 페이지로 진행합니다.",
+            "결제 단계의 쿠폰 입력란에 코드를 붙여넣고 '적용'을 누릅니다.",
+            "할인 금액이 반영된 것을 확인한 뒤 결제를 완료합니다."
+          ],
+          "usage_images": [
+            "/usage/klook-1.webp",
+            "/usage/klook-2.webp",
+            "/usage/klook-3.webp"
+          ]
+        }
+      ]
+    },
+    "GLOBAL": {
+      "title": "Global Coupon & Deal Store (Foreigners)",
+      "subtitle": "Travel deals and coupons for international travelers",
+      "updated": "2026-12-10",
+      "categories": [
+        "Travel",
+        "Hotels",
+        "Tours",
+        "Flights",
+        "Insurance",
+        "eSIM"
+      ],
+      "deals": [
+        {
+          "id": "gl-tripcom",
+          "type": "coupon",
+          "platform": "Trip.com",
+          "title": "Trip.com Global Flight 5% Off",
+          "description": "Worldwide flights 5% off with code.",
+          "code": "TRIP5",
+          "min_purchase": "None",
+          "discount": "5%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.trip.com/flights/?Allianceid=8551376&SID=317856498",
+          "button_label": "Copy Code",
+          "country": "GLOBAL",
+          "rank": 1,
+          "usage_steps": [
+            "Check coupon conditions (min purchase, validity).",
+            "Copy the code with the 'Copy Code' button.",
+            "Go to the promotion page.",
+            "Select your product/flight/hotel and proceed to booking.",
+            "Paste the code in the coupon field at checkout and click Apply.",
+            "Confirm the discount and complete payment."
+          ],
+          "usage_images": [
+            "/usage/tripcom-1.webp",
+            "/usage/tripcom-2.webp",
+            "/usage/tripcom-3.webp",
+            "/usage/tripcom-4.webp",
+            "/usage/tripcom-5.webp"
+          ]
+        },
+        {
+          "id": "gl-getyourguide",
+          "type": "deal",
+          "platform": "GetYourGuide",
+          "title": "GetYourGuide Tours Up to 8% Cashback",
+          "description": "Tours and activities worldwide with up to 8% cashback.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "Up to 8%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://gyg.me/YUiEuOLJ",
+          "button_label": "Book Now",
+          "country": "GLOBAL",
+          "rank": 2,
+          "usage_steps": [
+            "Go to the promotion page.",
+            "Check conditions (validity, eligible items).",
+            "Select your product and book/purchase.",
+            "Discount applies automatically or at checkout."
+          ],
+          "usage_images": [
+            "/usage/gyg-1.webp",
+            "/usage/gyg-2.webp",
+            "/usage/gyg-3.webp",
+            "/usage/gyg-4.webp"
+          ]
+        },
+        {
+          "id": "gl-viator",
+          "type": "deal",
+          "platform": "Viator",
+          "title": "Viator Experiences 8% Commission",
+          "description": "Book experiences worldwide, 8% affiliate commission.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "8%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.viator.com/?pid=P00305607",
+          "button_label": "Explore",
+          "country": "GLOBAL",
+          "rank": 3,
+          "usage_steps": [
+            "Go to the promotion page.",
+            "Check conditions (validity, eligible items).",
+            "Select your product and book/purchase.",
+            "Discount applies automatically or at checkout."
+          ],
+          "usage_images": [
+            "/usage/viator-1.webp",
+            "/usage/viator-2.webp",
+            "/usage/viator-3.webp",
+            "/usage/viator-4.webp"
+          ]
+        },
+        {
+          "id": "gl-booking",
+          "type": "deal",
+          "platform": "Booking.com",
+          "title": "Booking.com Global Hotels",
+          "description": "Hotels worldwide, free cancellation.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "3~6%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.booking.com/?aid=7864295",
+          "button_label": "Search Hotels",
+          "country": "GLOBAL",
+          "rank": 4,
+          "usage_steps": [
+            "Go to the promotion page.",
+            "Check conditions (validity, eligible items).",
+            "Select your product and book/purchase.",
+            "Discount applies automatically or at checkout."
+          ],
+          "usage_images": [
+            "/usage/booking-1.webp",
+            "/usage/booking-2.webp",
+            "/usage/booking-3.webp"
+          ]
+        },
+        {
+          "id": "gl-safetywing",
+          "type": "deal",
+          "platform": "SafetyWing",
+          "title": "SafetyWing Nomad Insurance",
+          "description": "Travel medical insurance for nomads, recurring commission.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "Recurring",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://safetywing.com/nomad-insurance?referenceID=26654574&campaign=d&utm_campaign=d&utm_source=26654574&utm_medium=Ambassador",
+          "button_label": "Get Insured",
+          "country": "GLOBAL",
+          "rank": 5,
+          "usage_steps": [
+            "Go to the promotion page.",
+            "Check conditions (validity, eligible items).",
+            "Select your product and book/purchase.",
+            "Discount applies automatically or at checkout."
+          ],
+          "usage_images": [
+            "/usage/safetywing-1.webp",
+            "/usage/safetywing-2.webp",
+            "/usage/safetywing-3.webp",
+            "/usage/safetywing-4.webp",
+            "/usage/safetywing-5.webp",
+            "/usage/safetywing-6.webp"
+          ]
+        },
+        {
+          "id": "gl-agoda",
+          "type": "deal",
+          "platform": "Agoda",
+          "title": "Agoda Global Hotels up to 7% Off",
+          "description": "Hotels worldwide with up to 7% discount.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "Up to 7%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.agoda.com/?cid=7538034",
+          "button_label": "Search Hotels",
+          "country": "GLOBAL",
+          "rank": 7,
+          "usage_steps": [
+            "Go to the promotion page.",
+            "Check conditions (validity, eligible items).",
+            "Select your product and book/purchase.",
+            "Discount applies automatically or at checkout."
+          ],
+          "usage_images": [
+            "/usage/agoda-1.webp",
+            "/usage/agoda-2.webp",
+            "/usage/agoda-3.webp",
+            "/usage/agoda-4.webp",
+            "/usage/agoda-5.webp"
+          ]
+        },
+        {
+          "id": "gl-ebay",
+          "type": "deal",
+          "platform": "eBay",
+          "title": "eBay Global Deals & Refurbished",
+          "description": "Global deals, refurbished and used items.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "-",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.ebay.com/?campid=5339267888",
+          "button_label": "Shop eBay",
+          "country": "GLOBAL",
+          "rank": 8,
+          "usage_steps": [
+            "Go to the promotion page.",
+            "Check conditions (validity, eligible items).",
+            "Select your product and book/purchase.",
+            "Discount applies automatically or at checkout."
+          ],
+          "usage_images": [
+            "/usage/ebay-1.webp",
+            "/usage/ebay-2.webp"
+          ]
+        },
+        {
+          "id": "gl-amazon-us",
+          "type": "deal",
+          "platform": "Amazon US",
+          "title": "Amazon US Travel Gear & eSIM",
+          "description": "Travel gear, luggage and eSIM with up to 30% off.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "Up to 30%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.amazon.com/?tag=mobfas11-20",
+          "button_label": "Shop Amazon",
+          "country": "GLOBAL",
+          "rank": 9,
+          "usage_steps": [
+            "Go to the Amazon promotion page.",
+            "Check conditions, then add eligible items to cart.",
+            "Confirm the discount at checkout.",
+            "Place the order."
+          ],
+          "usage_images": [
+            "/usage/amazonus-1.webp",
+            "/usage/amazonus-2.webp",
+            "/usage/amazonus-3.webp",
+            "/usage/amazonus-4.webp",
+            "/usage/amazonus-5.webp"
+          ]
+        },
+        {
+          "id": "gl-klook",
+          "type": "deal",
+          "platform": "Klook",
+          "title": "Klook Global Attractions & Passes",
+          "description": "Attractions and passes worldwide.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "3~6%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.klook.com/?aid=119996",
+          "button_label": "Explore",
+          "country": "GLOBAL",
+          "rank": 10,
+          "usage_steps": [
+            "Go to the promotion page.",
+            "Check conditions (validity, eligible items).",
+            "Select your product and book/purchase.",
+            "Discount applies automatically or at checkout."
+          ],
+          "usage_images": [
+            "/usage/klook-1.webp",
+            "/usage/klook-2.webp",
+            "/usage/klook-3.webp"
+          ]
+        },
+        {
+          "id": "gl-booking-global",
+          "type": "deal",
+          "platform": "Booking.com",
+          "title": "Booking.com Worldwide Hotels",
+          "description": "Hotels worldwide with free cancellation.",
+          "code": null,
+          "min_purchase": "None",
+          "discount": "3~6%",
+          "valid_until": "2026-12-31",
+          "affiliate_url": "https://www.booking.com/index.html?aid=7864295",
+          "button_label": "Search Hotels",
+          "country": "GLOBAL",
+          "rank": 11,
+          "usage_steps": [
+            "Go to the promotion page.",
+            "Check conditions (validity, eligible items).",
+            "Select your product and book/purchase.",
+            "Discount applies automatically or at checkout."
+          ],
+          "usage_images": [
+            "/usage/booking-1.webp",
+            "/usage/booking-2.webp",
+            "/usage/booking-3.webp"
+          ]
+        }
+      ]
+    }
+  }
+}

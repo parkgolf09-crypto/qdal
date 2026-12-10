@@ -1,0 +1,1483 @@
+{
+  "meta": {
+    "description": "CJ Affiliate 프로그램 데이터 — 국가별 할인쿠폰 어필리에이트 링크 관리",
+    "cj_account": "kimfaraim@gmail.com",
+    "publisher_id": "7978692",
+    "cid": "7978692",
+    "created": "2026-12-10",
+    "status": "pending_approval",
+    "note": "모든 프로그램은 CJ에서 신청 완료 (PENDING). 승인 후 CJ에서 affiliate 링크 생성하여 links 필드에 채워넣을 것.",
+    "updated": "2026-12-10",
+    "total_cj_programs": 67,
+    "total_direct_accounts": 14,
+    "total_pending_signup": 16
+  },
+  "platforms": {
+    "booking.com": {
+      "name": "Booking.com",
+      "cj_advertiser": "Booking.com",
+      "commission": "3~6%",
+      "min_payout": "EUR100",
+      "programs": [
+        {
+          "id": "7854081",
+          "region": "APAC",
+          "countries": [
+            "Australia",
+            "New Zealand",
+            "Singapore",
+            "Japan",
+            "Korea",
+            "Thailand",
+            "Vietnam",
+            "Malaysia",
+            "Indonesia",
+            "Philippines",
+            "Hong Kong",
+            "Taiwan"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "4297311",
+          "region": "United Kingdom",
+          "countries": [
+            "UK"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "4347392",
+          "region": "MEA",
+          "countries": [
+            "UAE",
+            "Saudi Arabia",
+            "Egypt",
+            "South Africa",
+            "Israel",
+            "Turkey",
+            "Qatar",
+            "Kuwait"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "7854073",
+          "region": "Brazil",
+          "countries": [
+            "Brazil"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "4297289",
+          "region": "DACH",
+          "countries": [
+            "Germany",
+            "Austria",
+            "Switzerland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "4297313",
+          "region": "France",
+          "countries": [
+            "France"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "4347401",
+          "region": "Italy",
+          "countries": [
+            "Italy"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "7864295",
+          "region": "North America",
+          "countries": [
+            "USA",
+            "Canada"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "7864353",
+          "region": "Australia",
+          "countries": [
+            "Australia"
+          ],
+          "status": "notjoined",
+          "links": {}
+        }
+      ]
+    },
+    "expedia": {
+      "name": "Expedia",
+      "cj_advertiser": "Expedia, Inc",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "1874913",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5288967",
+          "region": "United Kingdom",
+          "countries": [
+            "UK"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5288969",
+          "region": "Ireland",
+          "countries": [
+            "Ireland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5288974",
+          "region": "France",
+          "countries": [
+            "France"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5289017",
+          "region": "Italy",
+          "countries": [
+            "Italy"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5289019",
+          "region": "Spain",
+          "countries": [
+            "Spain"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5289014",
+          "region": "Belgium & Netherlands",
+          "countries": [
+            "Belgium",
+            "Netherlands"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5289015",
+          "region": "Germany/Austria/Switzerland",
+          "countries": [
+            "Germany",
+            "Austria",
+            "Switzerland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5289022",
+          "region": "Norway",
+          "countries": [
+            "Norway"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5289024",
+          "region": "Sweden",
+          "countries": [
+            "Sweden"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5289026",
+          "region": "Denmark",
+          "countries": [
+            "Denmark"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5289029",
+          "region": "Finland",
+          "countries": [
+            "Finland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5256787",
+          "region": "Brazil",
+          "countries": [
+            "Brazil"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5261370",
+          "region": "Canada",
+          "countries": [
+            "Canada"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5261371",
+          "region": "Argentina",
+          "countries": [
+            "Argentina"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5263716",
+          "region": "Mexico",
+          "countries": [
+            "Mexico"
+          ],
+          "status": "notjoined",
+          "links": {}
+        }
+      ]
+    },
+    "hotels.com": {
+      "name": "Hotels.com",
+      "cj_advertiser": "Hotels.com",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "1702763",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "2612819",
+          "region": "APAC",
+          "countries": [
+            "Australia",
+            "New Zealand",
+            "Singapore",
+            "Japan",
+            "Korea",
+            "Thailand",
+            "Vietnam",
+            "Malaysia",
+            "Indonesia",
+            "Philippines",
+            "Hong Kong",
+            "Taiwan"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275606",
+          "region": "Germany/Austria/Switzerland",
+          "countries": [
+            "Germany",
+            "Austria",
+            "Switzerland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275619",
+          "region": "Norway",
+          "countries": [
+            "Norway"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "4687839",
+          "region": "Latin America",
+          "countries": [
+            "Brazil",
+            "Argentina",
+            "Mexico",
+            "Colombia",
+            "Chile",
+            "Peru"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275628",
+          "region": "Turkey & Middle East",
+          "countries": [
+            "Turkey",
+            "UAE",
+            "Saudi Arabia",
+            "Egypt",
+            "Israel",
+            "Qatar",
+            "Kuwait"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275603",
+          "region": "France",
+          "countries": [
+            "France"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275605",
+          "region": "Belgium & Netherlands",
+          "countries": [
+            "Belgium",
+            "Netherlands"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275610",
+          "region": "Spain & Portugal",
+          "countries": [
+            "Spain",
+            "Portugal"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275622",
+          "region": "Finland",
+          "countries": [
+            "Finland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275623",
+          "region": "Poland",
+          "countries": [
+            "Poland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275597",
+          "region": "United Kingdom",
+          "countries": [
+            "UK"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275614",
+          "region": "Sweden",
+          "countries": [
+            "Sweden"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275615",
+          "region": "Denmark",
+          "countries": [
+            "Denmark"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275598",
+          "region": "Ireland",
+          "countries": [
+            "Ireland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5275609",
+          "region": "Italy",
+          "countries": [
+            "Italy"
+          ],
+          "status": "notjoined",
+          "links": {}
+        }
+      ]
+    },
+    "priceline": {
+      "name": "Priceline",
+      "cj_advertiser": "Priceline.com / Priceline.com Europe",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "1464653",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "notjoined",
+          "links": {},
+          "note": "신청 거절됨"
+        },
+        {
+          "id": "4441431",
+          "region": "Europe",
+          "countries": [
+            "UK",
+            "France",
+            "Germany",
+            "Italy",
+            "Spain",
+            "Netherlands",
+            "Belgium",
+            "Sweden",
+            "Norway",
+            "Denmark",
+            "Finland",
+            "Poland",
+            "Portugal",
+            "Austria",
+            "Switzerland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        }
+      ]
+    },
+    "agoda": {
+      "name": "Agoda",
+      "cj_advertiser": "Agoda",
+      "commission": "5~7%",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "7538034",
+          "region": "APAC",
+          "countries": [
+            "Australia",
+            "New Zealand",
+            "Singapore",
+            "Japan",
+            "Korea",
+            "Thailand",
+            "Vietnam",
+            "Malaysia",
+            "Indonesia",
+            "Philippines",
+            "Hong Kong",
+            "Taiwan",
+            "India"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5338237",
+          "region": "EU",
+          "countries": [
+            "UK",
+            "France",
+            "Germany",
+            "Italy",
+            "Spain",
+            "Netherlands",
+            "Belgium",
+            "Sweden",
+            "Norway",
+            "Denmark",
+            "Finland",
+            "Poland",
+            "Portugal",
+            "Austria",
+            "Switzerland",
+            "Ireland"
+          ],
+          "status": "notjoined",
+          "links": {}
+        },
+        {
+          "id": "5338238",
+          "region": "UK",
+          "countries": [
+            "UK"
+          ],
+          "status": "notjoined",
+          "links": {}
+        }
+      ]
+    },
+    "trip.com": {
+      "name": "Trip.com",
+      "cj_advertiser": "Trip.com (Global)",
+      "commission": "항공 $5~15 / 호텔 3~5%",
+      "min_payout": "$100",
+      "programs": [
+        {
+          "id": "4368684",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "getyourguide": {
+      "name": "GetYourGuide",
+      "cj_advertiser": "GetYourGuide US + INT",
+      "commission": "7%",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "6774658",
+          "region": "US",
+          "countries": [
+            "USA",
+            "Canada"
+          ],
+          "status": "pending",
+          "links": {}
+        },
+        {
+          "id": "5566445",
+          "region": "INT",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "trainpal": {
+      "name": "TrainPal",
+      "cj_advertiser": "TrainPal",
+      "commission": "2%",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "6403655",
+          "region": "Global",
+          "countries": [
+            "UK",
+            "Europe"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "gotogate": {
+      "name": "Gotogate",
+      "cj_advertiser": "Gotogate",
+      "commission": "3%",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "7122257",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "mytrip": {
+      "name": "Mytrip",
+      "cj_advertiser": "Mytrip",
+      "commission": "USD 5.00/booking",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "7122258",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "12go": {
+      "name": "12GO",
+      "cj_advertiser": "12GO",
+      "commission": "50%",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "7503853",
+          "region": "Asia",
+          "countries": [
+            "Thailand",
+            "Vietnam",
+            "Cambodia",
+            "Laos",
+            "Myanmar",
+            "Malaysia",
+            "Singapore",
+            "Indonesia",
+            "Philippines"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "carla_car_rental": {
+      "name": "Carla Car Rental",
+      "cj_advertiser": "Carla Car Rental",
+      "commission": "25%",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "7466061",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "lot_global_esim": {
+      "name": "LOT Global (eSIM)",
+      "cj_advertiser": "LOT Global",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "7220092",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "onetravel": {
+      "name": "OneTravel",
+      "cj_advertiser": "OneTravel",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "2725075",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "heymondo": {
+      "name": "Heymondo Travel Insurance",
+      "cj_advertiser": "Heymondo Travel Insurance (US, UK, CA, AUS, FR)",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "6810155",
+          "region": "US/UK/CA/AU/FR",
+          "countries": [
+            "USA",
+            "UK",
+            "Canada",
+            "Australia",
+            "France"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "world_nomads": {
+      "name": "World Nomads",
+      "cj_advertiser": "World Nomads",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "6159036",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "travelex_insurance": {
+      "name": "Travelex Insurance",
+      "cj_advertiser": "Travelex Insurance",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "4047032",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "airhelp": {
+      "name": "AirHelp",
+      "cj_advertiser": "airhelp.com INT",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "5185191",
+          "region": "INT",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "vrbo": {
+      "name": "Vrbo",
+      "cj_advertiser": "Vrbo + Vrbo Canada",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "2691607",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        },
+        {
+          "id": "5337709",
+          "region": "Canada",
+          "countries": [
+            "Canada"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "city_sightseeing": {
+      "name": "City Sightseeing",
+      "cj_advertiser": "City Sightseeing USD",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "5013340",
+          "region": "USD",
+          "countries": [
+            "USA"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "big_bus_tours": {
+      "name": "Big Bus Tours",
+      "cj_advertiser": "Big Bus Tours",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "4698022",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "g_adventures": {
+      "name": "G Adventures",
+      "cj_advertiser": "G Adventures",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "2343701",
+          "region": "Global",
+          "countries": [
+            "Global"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "pariscityvision": {
+      "name": "ParisCityVision",
+      "cj_advertiser": "ParisCityVision.com",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "4009935",
+          "region": "Paris",
+          "countries": [
+            "France"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    },
+    "golden_tours": {
+      "name": "Golden Tours",
+      "cj_advertiser": "Golden Tours",
+      "commission": "varies",
+      "min_payout": "varies",
+      "programs": [
+        {
+          "id": "5887846",
+          "region": "London",
+          "countries": [
+            "UK"
+          ],
+          "status": "pending",
+          "links": {}
+        }
+      ]
+    }
+  },
+  "country_index": {
+    "Korea": [
+      "booking.com:APAC",
+      "expedia:Global",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Japan": [
+      "booking.com:APAC",
+      "expedia:Global",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Australia": [
+      "booking.com:APAC",
+      "booking.com:Australia",
+      "expedia:Global",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "USA": [
+      "booking.com:North America",
+      "expedia:Global",
+      "hotels.com:Global",
+      "trip.com:Global"
+    ],
+    "Canada": [
+      "booking.com:North America",
+      "expedia:Canada",
+      "hotels.com:Global",
+      "trip.com:Global"
+    ],
+    "UK": [
+      "booking.com:United Kingdom",
+      "expedia:United Kingdom",
+      "hotels.com:United Kingdom",
+      "priceline:Europe",
+      "agoda:EU",
+      "agoda:UK",
+      "trip.com:Global"
+    ],
+    "Germany": [
+      "booking.com:DACH",
+      "expedia:Germany/Austria/Switzerland",
+      "hotels.com:Germany/Austria/Switzerland",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "France": [
+      "booking.com:France",
+      "expedia:France",
+      "hotels.com:France",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Italy": [
+      "booking.com:Italy",
+      "expedia:Italy",
+      "hotels.com:Italy",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Spain": [
+      "expedia:Spain",
+      "hotels.com:Spain & Portugal",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Netherlands": [
+      "expedia:Belgium & Netherlands",
+      "hotels.com:Belgium & Netherlands",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Belgium": [
+      "expedia:Belgium & Netherlands",
+      "hotels.com:Belgium & Netherlands",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Sweden": [
+      "expedia:Sweden",
+      "hotels.com:Sweden",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Norway": [
+      "expedia:Norway",
+      "hotels.com:Norway",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Denmark": [
+      "expedia:Denmark",
+      "hotels.com:Denmark",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Finland": [
+      "expedia:Finland",
+      "hotels.com:Finland",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Poland": [
+      "hotels.com:Poland",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Ireland": [
+      "expedia:Ireland",
+      "hotels.com:Ireland",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Brazil": [
+      "booking.com:Brazil",
+      "expedia:Brazil",
+      "hotels.com:Latin America",
+      "trip.com:Global"
+    ],
+    "Argentina": [
+      "expedia:Argentina",
+      "hotels.com:Latin America",
+      "trip.com:Global"
+    ],
+    "Mexico": [
+      "expedia:Mexico",
+      "hotels.com:Latin America",
+      "trip.com:Global"
+    ],
+    "Turkey": [
+      "booking.com:MEA",
+      "hotels.com:Turkey & Middle East",
+      "trip.com:Global"
+    ],
+    "UAE": [
+      "booking.com:MEA",
+      "hotels.com:Turkey & Middle East",
+      "trip.com:Global"
+    ],
+    "Singapore": [
+      "booking.com:APAC",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Thailand": [
+      "booking.com:APAC",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Vietnam": [
+      "booking.com:APAC",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Malaysia": [
+      "booking.com:APAC",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Indonesia": [
+      "booking.com:APAC",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Philippines": [
+      "booking.com:APAC",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Hong Kong": [
+      "booking.com:APAC",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Taiwan": [
+      "booking.com:APAC",
+      "hotels.com:APAC",
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "India": [
+      "agoda:APAC",
+      "trip.com:Global"
+    ],
+    "Austria": [
+      "booking.com:DACH",
+      "expedia:Germany/Austria/Switzerland",
+      "hotels.com:Germany/Austria/Switzerland",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Switzerland": [
+      "booking.com:DACH",
+      "expedia:Germany/Austria/Switzerland",
+      "hotels.com:Germany/Austria/Switzerland",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Portugal": [
+      "hotels.com:Spain & Portugal",
+      "priceline:Europe",
+      "agoda:EU",
+      "trip.com:Global"
+    ],
+    "Colombia": [
+      "hotels.com:Latin America",
+      "trip.com:Global"
+    ],
+    "Chile": [
+      "hotels.com:Latin America",
+      "trip.com:Global"
+    ],
+    "Peru": [
+      "hotels.com:Latin America",
+      "trip.com:Global"
+    ],
+    "Saudi Arabia": [
+      "booking.com:MEA",
+      "hotels.com:Turkey & Middle East",
+      "trip.com:Global"
+    ],
+    "Egypt": [
+      "booking.com:MEA",
+      "hotels.com:Turkey & Middle East",
+      "trip.com:Global"
+    ],
+    "South Africa": [
+      "booking.com:MEA",
+      "trip.com:Global"
+    ],
+    "Israel": [
+      "booking.com:MEA",
+      "hotels.com:Turkey & Middle East",
+      "trip.com:Global"
+    ],
+    "Qatar": [
+      "booking.com:MEA",
+      "hotels.com:Turkey & Middle East",
+      "trip.com:Global"
+    ],
+    "Kuwait": [
+      "booking.com:MEA",
+      "hotels.com:Turkey & Middle East",
+      "trip.com:Global"
+    ]
+  },
+  "link_template": {
+    "booking.com": "https://www.booking.com/hotel/{city}.html?aid={affiliate_id}&label={tracking_label}",
+    "expedia": "https://www.expedia.com/{city}.Hotel-Information?affcid={affiliate_id}",
+    "hotels.com": "https://www.hotels.com/ho{hotel_id}/?pos={region}&locale={locale}",
+    "priceline": "https://www.priceline.com/relax/at/{city}?refid={affiliate_id}",
+    "agoda": "https://www.agoda.com/{city}/hotels.html?cid={affiliate_id}",
+    "trip.com": "https://kr.trip.com/hotels/{city}.html?Allianceid={alliance_id}&SID={sid}"
+  },
+  "instructions": {
+    "when_approved": "1. CJ Pending Applications 페이지에서 승인 확인 → 2. CJ에서 각 프로그램의 affiliate 링크 생성 → 3. links 필드에 URL 채워넣기 → 4. country_index에서 해당 국가의 프로그램 링크 참조 → 5. 블로그/사이트에 적용"
+  },
+  "declined": [
+    {
+      "id": "1544502",
+      "name": "Travel Guard",
+      "reason": "Application declined",
+      "date": "2026-12-10"
+    }
+  ],
+  "direct_accounts": {
+    "coupang": {
+      "name": "Coupang Partners",
+      "id": "AF5238959",
+      "countries": [
+        "Korea"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "myrealtrip": {
+      "name": "MyRealTrip",
+      "id": "1696108",
+      "countries": [
+        "Korea"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "trip_com_direct": {
+      "name": "Trip.com (Direct)",
+      "id": "8551376",
+      "countries": [
+        "Global"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "klook": {
+      "name": "Klook",
+      "id": "119996",
+      "countries": [
+        "Global"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "getyourguide_direct": {
+      "name": "GetYourGuide (Direct)",
+      "id": "ZQH2FRP",
+      "countries": [
+        "Global"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "viator_direct": {
+      "name": "Viator (Direct)",
+      "id": "P00305607",
+      "countries": [
+        "Global"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "autoreserve": {
+      "name": "AutoReserve",
+      "id": "ZFNrrngHxs87",
+      "countries": [
+        "Japan"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "amazon_us": {
+      "name": "Amazon US",
+      "id": "mobfas11-20",
+      "countries": [
+        "USA"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "amazon_jp": {
+      "name": "Amazon JP",
+      "id": "mobfas09-22",
+      "countries": [
+        "Japan"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "amazon_es": {
+      "name": "Amazon ES",
+      "id": "mobfas04-21",
+      "countries": [
+        "Spain"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "ebay": {
+      "name": "eBay",
+      "id": "5339267888",
+      "countries": [
+        "Global"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "rakuten_travel": {
+      "name": "Rakuten Travel",
+      "id": "54d17fc3",
+      "countries": [
+        "Japan"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "3hours_ago": {
+      "name": "세시간전",
+      "id": "443899",
+      "countries": [
+        "Korea"
+      ],
+      "status": "active",
+      "links": {}
+    },
+    "priceline_declined": {
+      "name": "Priceline.com (Declined)",
+      "id": "1464653",
+      "countries": [
+        "USA"
+      ],
+      "status": "declined",
+      "links": {}
+    }
+  },
+  "pending_signup": {
+    "yanolja": {
+      "name": "야놀자",
+      "countries": [
+        "Korea"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.yanolja.com/partner",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "yeogi": {
+      "name": "여기어때",
+      "countries": [
+        "Korea"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.yeogi.com",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "chope": {
+      "name": "Chope",
+      "countries": [
+        "Asia"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.chope.co",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "opentable": {
+      "name": "OpenTable",
+      "countries": [
+        "USA"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.opentable.com/affiliate",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "turo": {
+      "name": "Turo",
+      "countries": [
+        "USA"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://turo.com/affiliate",
+      "note": "CJ에 없음 - 직접 가입 필요 (Carla Car Rental은 CJ에 있음)"
+    },
+    "skyscanner": {
+      "name": "Skyscanner",
+      "countries": [
+        "Global"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.skyscanner.net/affiliates",
+      "note": "CJ에 없음 - Gotogate/Mytrip은 CJ에 있음"
+    },
+    "traveloka": {
+      "name": "Traveloka",
+      "countries": [
+        "Southeast Asia"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.traveloka.com/affiliate",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "jalan": {
+      "name": "Jalan",
+      "countries": [
+        "Japan"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.jalan.net",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "thefork": {
+      "name": "TheFork",
+      "countries": [
+        "Europe"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.thefork.com",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "trainline": {
+      "name": "Trainline",
+      "countries": [
+        "UK",
+        "Europe"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.trainline.com/affiliate",
+      "note": "CJ에 없음 - TrainPal은 CJ에 있음"
+    },
+    "kkday": {
+      "name": "KKday",
+      "countries": [
+        "Asia"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.kkday.com/affiliate",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "hostelworld": {
+      "name": "Hostelworld",
+      "countries": [
+        "Global"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.hostelworld.com/affiliate",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "japanican": {
+      "name": "JAPANiCAN",
+      "countries": [
+        "Japan"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.japanican.com",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "safetywing": {
+      "name": "SafetyWing",
+      "countries": [
+        "Global"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://safetywing.com/affiliate",
+      "note": "CJ에 없음 - 직접 가입 필요"
+    },
+    "airalo": {
+      "name": "Airalo",
+      "countries": [
+        "Global"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.airalo.com/affiliate",
+      "note": "CJ에 없음 - LOT Global은 CJ에 있음"
+    },
+    "12go_direct": {
+      "name": "12Go Asia (Direct)",
+      "countries": [
+        "Southeast Asia"
+      ],
+      "status": "not_signed_up",
+      "signup_url": "https://www.12go.asia/en/affiliate",
+      "note": "CJ에 12GO 있음 - 직접 가입도 가능"
+    }
+  }
+}
